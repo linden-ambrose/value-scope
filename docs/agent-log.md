@@ -67,3 +67,31 @@ Scope decision: the user chose Option B. M1 here = validators + public contracts
 | qa-3 (API validators/errors/fixtures + seam review) | sonnet | PASS after correction cycles 1 and 2 (Retry-After resetsAt requires nowMs) | last resume 46.9k |
 Correction cycles: 2 at most on any component (no issue repeated three times). Accepted residual LOW items: rate_limited retryAfterSeconds is not clamped to 35 days; no test runs buildApiError output against error fixtures or request-body fixtures through validators.
 Final checks: typecheck exit 0; npm test 28 files, 1076 passed, 1 skipped; build exit 0; uv run pytest 1608 passed, 2 xfailed (run before the last errors.ts edit; Python code untouched). QA records for qa-1/2/3 re-checked: fresh.
+
+## M2 (pure domain modules) delegations, 2026-10-10. Routing: offline fallback (`fallback:no_key`; the key was deliberately removed from the router subprocess because live GLiDE use beyond the single approved smoke test was not authorised). No live Fastino call during M2.
+Scope: the approved plan's M2 (docs/implementation-plan.md) is larger than the prompt's four areas: also matching (SequenceMatcher port) and ranking gating/materialisation; both done. Measured values are harness notification tokens of the LAST resume of each agent (not cumulative, not cost); no per-message transcript analysis or list-price estimate was computed for M2, so no cost comparison with M0 or M1 is claimed.
+| Agent | Model | Work | Cycles | Harness tokens (last resume) |
+|---|---|---|---|---|
+| product-developer | sonnet | pagination.ts + tests | 0 | 41k |
+| platform-developer | sonnet | freshness.ts, search-status.ts + tests (path override of the ownership matrix, by Overseer) | 0 (+2 Overseer edits) | 48k |
+| data-developer | sonnet | budget.ts + tests | 2 | 87k |
+| nutrition-developer | sonnet | matching.ts (+golden), ranking.ts + tests | matching 1, ranking 1 | 49k / 117k |
+| qa pagination | sonnet; haiku re-check of a docstring fix | PASS | 1 | 27k / 11k |
+| qa freshness | sonnet | PASS | 0 (re-covered by the ranking review) | 37k |
+| qa matching | sonnet | qualified PASS then PASS after fix | 1 | 52k / 65k |
+| qa budget | opus (hazard paid_api_charges => critical floor) | qualified PASS, FAIL (narrow), PASS | 2 | 66k / 91k / 111k |
+| qa ranking | opus | qualified PASS then PASS after fixes (also re-reviewed freshness edits) | 1 | 99k / 110k |
+| qa seam review | sonnet | PASS | 0 | 56k |
+Correction cycles never exceeded 2 for one issue class (budget fail-open validation: cycles 1 and 2). Residuals are recorded in the M2 completion report.
+
+### M2 closeout pass (same day). Routing: fallback (`fallback:no_key`; key deliberately withheld from the router; GLiDE not contacted).
+Harness tokens of the last resume of each agent (not cumulative, not cost; no list-price estimate, no M0/M1 comparison claimed).
+| Agent | Model | Work | Cycles | Tokens |
+|---|---|---|---|---|
+| product-developer | sonnet | page-hint string parity, R7/R8 comments | 0 | 26k |
+| nutrition-developer | sonnet | number-parity goldens (new files); matching size-ambiguity cap + xN/dozen | 1 (reason text) | 62k / 61k |
+| platform-developer | sonnet | public-leakage test (new); toPublicResult allowlist rewrite | 0 | 34k / 62k |
+| data-developer | sonnet | validateBudgetConfig, publicResetsAt, 2 rounds of QA lows | 1 | 99k / 105k |
+| qa budget | opus | qualified PASS, then PASS | 1 | 45k / 56k |
+| qa freshness+leakage, pagination+matching, number parity, seam | sonnet | PASS (parity: qualified, values hand-verified because the QA guard blocks Python execution) | 0 | 28k / 51k / 77k / 38k |
+Real defect found by the new leakage test: toPublicResult passed extra input properties through (5 places); fixed. Plan section 3.1 gap found: numeric-string page hints; fixed.

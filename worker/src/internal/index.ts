@@ -7,5 +7,6 @@ export * from "./queue";
 export * from "./freshness";
 export * from "./providers";
 export * from "./budget";
+export * from "./materialised";
 export * from "./validate-queue";
 export * from "./validate-pages";

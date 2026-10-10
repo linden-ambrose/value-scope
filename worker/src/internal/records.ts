@@ -15,7 +15,7 @@ export interface ProviderRawRecord {
 export interface PageHint {
   readonly page: number | null; // 1-based, from the provider's explicit page field; null if absent or out of range
   readonly positionOnPage: number | null; // informational
-  readonly evidence: PageEvidenceKind; // 'provider_page_field' iff page !== null, else 'none'
+  readonly evidence: PageEvidenceKind; // 'provider_page_field' iff the provider page field gave page; 'single_page_request' when pagesRequested = 1 (data-contracts R1); else 'none'
 }
 
 export interface ObservedOffer {

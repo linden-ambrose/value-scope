@@ -135,6 +135,8 @@ Vectors, each checked by hand against the final rules (hint US = decimal `.`, gr
 | `"12.999"` | US, price | rule 6: `.` once, 3 digits follow but `.` is not `hint.group` -> decimal 12.999; `parsePriceMinor`: 3 decimals, last digit not zero | `price_invalid` |
 | `"12.990"` | US, price | as above; trailing zero ignored | 1299 minor |
 
+Known limitation (M2 QA, deliberately NOT changed in the M0 parser): the generic parser returns the FIRST numeric token after stripping words, so free text with several numbers parses to the first one (`"per 100g: 21.5g"` -> 100, `"1 lb 4 oz"` -> 1, `"5 to 10"` -> 5, `"Was $10.00 now $8.00"` -> 10), like the prototype. Free-text sources (`listing_embedded`, titles) can never be `verified` (section 9), so this cannot create a verified ranking; the M4 listing-nutrition adapter MUST reject text containing a second numeric token or use unit-anchored extraction before calling the parser.
+
 The adapter prefers a structured numeric price field over parsing text. Currency symbols/codes in text only set `currency` when unambiguous (`$` -> `USD` only for marketplace `US`).
 
 ### 4.2 Quantity and packaging cues (title and structured text)

@@ -337,7 +337,7 @@ Counting convention: every stored count is POST-dedupe, i.e. a count of `search_
 | `unattributed` | every page is `attribution_unknown` (no record could be attributed) |
 | `partial` | anything else (at least one page `incomplete`, `failed` or `attribution_unknown`, or a mix) |
 
-Derivation rules (pure function `derivePageStates(input): { pages: PageFetchState[]; evidence: PaginationEvidence; coverage: PageCoverage }`):
+Derivation rules (pure function `derivePageStates(input): { pages: PageFetchState[]; evidence: PaginationEvidence | null; coverage: PageCoverage }`). `evidence` is `null` exactly for R7 and R8: `PaginationEvidence` is per completed snapshot fetch (it carries a non-null `fetchedAt` and `snapshotRef`) and R7/R8 prove nothing, so no evidence is invented; persistence writes the page rows with `evidence_kind = 'none'` (H9) and `fetch_snapshots.evidence_kind` NULL/`none`. R8 pages keep their persisted row counts in `PageFetchState.recordCount` (they may be > 0) but are `incomplete` and never fresh or attributable:
 
 | # | Situation | Resulting page states |
 |---|---|---|
@@ -436,7 +436,7 @@ Confidence tiers (thresholds are initial values to be calibrated on the labelled
 | Tier | Rule |
 |---|---|
 | `verified` | `barcode_exact` only: the product's normalised GTIN-14 equals the candidate's. Nothing else is ever `verified` (a `label_extraction` is never `verified`; its fields become `verified` only through human or barcode-bound confirmation) |
-| `high` | (a) `fuzzy_title_brand` with score >= 90 AND brand present on both sides with brand similarity >= 85 AND no pack-size conflict; or (b) `listing_embedded` with an identified basis whose record does not list variations; or (c) `label_extraction` with `extractionConfidence >= 0.9`, a stated basis, an image belonging to the same listing and no field confidence below 0.8 (provider-budget.md section 15) |
+| `high` | (a) `fuzzy_title_brand` with score >= 90 AND brand present on both sides with brand similarity >= 85 AND no pack-size conflict AND no unresolved size-range ambiguity (a stated size range such as '3-5 lb' on one side while the other side states a different size or range: caps at `medium`, recorded as `cappedBySizeAmbiguity`); or (b) `listing_embedded` with an identified basis whose record does not list variations; or (c) `label_extraction` with `extractionConfidence >= 0.9`, a stated basis, an image belonging to the same listing and no field confidence below 0.8 (provider-budget.md section 15) |
 | `medium` | (a) `fuzzy_title_brand` with score >= 80 that is not `high` (this includes score >= 90 with brand similarity < 85, a missing brand on one side, or a pack-size conflict; e.g. title 100 and brand 60 give 0.82 x 100 + 0.18 x 60 = 92.8 -> `medium`); or (b) `listing_embedded` when the record lists variations (observed field `variations`); or (c) `label_extraction` below the `high` thresholds but with extraction confidence >= 0.7 |
 | `low` | `fuzzy_title_brand` with 72 <= score < 80 (72 = prototype `min_match_score`), regardless of brand or pack conflicts; or `label_extraction` with extraction confidence < 0.7 |
 | none | score < 72: no match stored, lookup ends `no_match` |
@@ -820,17 +820,19 @@ export interface MaterialisedResult {
  *  3. attach warnings: price_stale (price stale), nutrition_stale (now > matchedAt + nutritionMatched.freshMs),
  *     page_attribution_unknown;
  *  4. classify nutrition freshness from matchedAt/expiresAt against policy.nutritionMatched;
- *  5. rebuild sections, sort (ordering below), renumber `rank`, recompute counts;
+ *  5. rebuild sections, sort on UNROUNDED metrics (ordering below), renumber `rank`, recompute counts, then apply the display
+ *     rounding of nutrition-normalization.md section 8 to `metrics` (`rank` is authoritative: clients never re-sort on displayed numbers);
  *  6. compute search-level `freshness` from `asOf` with the effective window of rule SX (section 12);
  *  7. convert every EpochMs to IsoTimestamp.
  */
 export function toPublicResult(m: MaterialisedResult, ctx: {
   now: EpochMs; policy: FreshnessPolicy; searchId: SearchId; sourceSearchId: SearchId;
   servedFrom: 'this_search' | 'previous_search'; effectiveSearchWindow: FreshnessWindow;
+  staleReason?: CapacityReason | null;   // why no refresh happened (decideRefresh); default null; independent of freshness.state
 }): RankedSearchResult;
 ```
 
-Consistency rule: search-level and item-level freshness are derived by the same `classifyFreshness` on observation times with the policy windows (`offerPrice` and `searchList` are both 24 h / 72 h by default); because the search `asOf` is the snapshot time and an item's `priceObservedAt` is never older than the snapshot that listed it, an item can be fresher than the list (shared product refreshed elsewhere) but never staler, except when the product was listed without a price (then it is `unrankable: price_missing` regardless). `RankedSearchResult.computedAt` is the materialisation time, informational only.
+Consistency rule: search-level and item-level freshness are derived by the same `classifyFreshness` on observation times with the policy windows (`offerPrice` and `searchList` are both 7 d / 90 d by default, section 12 table); because the search `asOf` is the snapshot time and an item's `priceObservedAt` is never older than the snapshot that listed it, an item can be fresher than the list (shared product refreshed elsewhere) but never staler, except when the product was listed without a price (then it is `unrankable: price_missing` regardless). `RankedSearchResult.computedAt` is the materialisation time, informational only.
 
 ## 12. Freshness and expiry policy (SHARED types, INTERNAL policy values)
 
