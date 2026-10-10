@@ -23,3 +23,11 @@ htmlcov/
 
 # Local Claude settings
 .claude/settings.local.json
+
+# Node / Workers local tooling
+node_modules/
+.wrangler/
+.dev.vars
+worker/.dev.vars
+dist/
+*.tsbuildinfo

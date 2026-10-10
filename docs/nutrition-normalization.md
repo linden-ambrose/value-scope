@@ -304,7 +304,7 @@ Gate:
 
 - `ranked`: match confidence in {`verified`, `high`} (a listing-embedded panel is `high` at best) AND every *gating field* is `verified` AND identity kind is `asin` AND price `state = 'verified'`. Gating fields: protein amount, basis, and each quantity input of the chosen formula (`N_t` or `S`, `C`). `C = 1` by M5 is exempt.
 - `ranked_unverified`: all inputs present and consistent (computable) but at least one gating field is `unverified`, OR match confidence is `medium`, OR identity is `url`/`raw`, OR price is `unverified`. The item lists its `unverifiedReasons`: `match_confidence_medium`, `quantity_inferred` (title-parsed `N`), `quantity_approximate`, `pack_count_inferred`, `servings_inferred`, `currency_assumed`, `price_unverified`, `identity_not_asin`, `unit_scope_unconfirmed` (item-weight quantities, label cross-check disagreement), `label_extracted` (future `label_extraction` values without human or barcode confirmation). Every `UnverifiedWhy` of a gating field maps to exactly one of these (mapping table in data-contracts.md section 11), so `unverifiedReasons` is never empty for a `ranked_unverified` item.
-- `ambiguous` or `missing` anywhere -> `unrankable`. Confidence `low` -> `unrankable: low_confidence_match` (a `low` guess is never shown as a ranked number).
+- `ambiguous` or `missing` anywhere -> `unrankable`, where "anywhere" means among the gating fields above (protein amount, basis, and each quantity input of the CHOSEN formula). An ambiguous or missing net quantity does not block F3/F4 when the servings `S` (and pack count `C`) are resolved, because net quantity is not an input there; it does block F1/F2, where it is `N_t` (Overseer decision, M0). Confidence `low` -> `unrankable: low_confidence_match` (a `low` guess is never shown as a ranked number).
 
 Non-gating warnings (`RankWarning`) attached to any ranked or unverified item: `price_stale` (price older than `offerPrice.freshMs` but not expired), `nutrition_stale` (match older than `nutritionMatched.freshMs`), `page_attribution_unknown` (the item's `page` is null).
 
@@ -386,7 +386,7 @@ S3: `m = 12` (title cue, `unverified`), `p = 1`, `S = 12`. Total 240 g, `ppd = 1
 **E2. Per-100g with net weight (prototype's biggest error).**
 USDA branded, `barcode_exact`, basis `per_100g`, protein 80 g (fixture of `test_nutrition.py`), serving 30 g (info). Structured net content 2 lb, `C = 1`, price 2999.
 F1: `N_t = 2 * 453.59237 = 907.18474 g`; `total = 80 * 907.18474 / 100 = 725.747792 g`; `ppd = 72574.7792 / 2999 = 24.200` (24.19966...). `ranked`.
-Prototype: `80 / 29.99 = 2.667`.
+Prototype: `80 / 29.99 = 2.66756`, i.e. 2.668 at three decimals (the earlier 2.667 was truncated).
 
 **E3. 4-pack of 16 oz.**
 `per_100g` protein 33, structured `C = 4`, `N_u = 16 oz` (verified), price 3996, match `verified`.

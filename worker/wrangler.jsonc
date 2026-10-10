@@ -1,0 +1,41 @@
+{
+  // LOCAL bindings only. No remote database, no secrets, no routes, no assets.
+  "name": "valuescope",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "valuescope-local",
+      // Placeholder id: local dev/test only. Never a real remote database id.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "queues": {
+    "producers": [
+      { "binding": "SEARCH_QUEUE", "queue": "vs-search" },
+      { "binding": "NUTRITION_QUEUE", "queue": "vs-nutrition" }
+    ],
+    "consumers": [
+      {
+        "queue": "vs-search",
+        "max_batch_size": 1,
+        "max_retries": 80,
+        "dead_letter_queue": "vs-search-dlq"
+      },
+      {
+        "queue": "vs-nutrition",
+        "max_batch_size": 1,
+        "max_retries": 20,
+        "dead_letter_queue": "vs-nutrition-dlq"
+      }
+    ]
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *", "0 * * * *", "0 3 * * *"]
+  },
+  "vars": {
+    "SCRAPING_ENABLED": "false"
+  }
+}

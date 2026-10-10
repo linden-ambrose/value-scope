@@ -1,0 +1,24 @@
+{
+  "name": "value-scope",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "workspaces": [
+    "packages/*",
+    "worker"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p packages/contracts/tsconfig.json && npm run typecheck -w worker",
+    "test": "npm run test -w worker",
+    "build": "WRANGLER_SEND_METRICS=false npm run build -w worker"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.4.0",
+    "@cloudflare/workers-types": "5.20261010.1",
+    "typescript": "6.0.3",
+    "vitest": "4.1.11",
+    "wrangler": "4.149.0"
+  }
+}
