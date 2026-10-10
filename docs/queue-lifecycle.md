@@ -74,7 +74,7 @@ validate -> normalize -> searchKey
   -> latest finished run, classify with effectiveSearchWindow (data-contracts.md rule SX) at NOW:
         fresh (<= 7 d)           -> 200 cached; THROTTLED recent_queries upsert (H4); requests_since_scrape + 1.
         stale / expired          -> decideRefresh (provider-budget.md section 8.3):
-                                      serve_cached (default) -> 200 previous search, labelled, results.staleReason + capacity set
+                                      serve_cached (default) -> 200 previous search, labelled, results.staleReason + SearchSummary.capacity set
                                       refresh                -> create a new search (below) with previous_search_id
         none                     -> create (below)
   -> create path, in order (all reads before any write):
@@ -222,13 +222,15 @@ Reasons for materialising rather than ranking on read: reproducible results (sha
 
 | `SearchStatus` | Stages | Frontend behaviour |
 |---|---|---|
-| `queued` | listing `pending` | show "queued"; if `results.servedFrom = 'previous_search'`, show stale list with a "refreshing" notice |
-| `fetching` | listing `running` | progress text only ("collecting listings"); no new results; keep polling per `poll.intervalMs` |
+| `queued` | listing `pending` | show "queued"; if `results.servedFrom = 'previous_search'`, show stale list with the `results_refreshing` notice (`SearchSummary.notices`, data-contracts.md section 14) |
+| `fetching` | listing `running` | progress text only ("collecting listings"); no new results; keep polling per `poll.intervalMs`; while `results.servedFrom = 'previous_search'` the stale list stays with the `results_refreshing` notice |
 | `enriching` | listing `done`, nutrition `running` | show the listing immediately; `ranked`/`rankedUnverified` sections grow; `unrankable` items with `nutrition_pending` show a spinner; `progress.nutritionResolved / productsTotal` drives a progress bar |
-| `complete` | both `done`, `page_coverage = full` | final; stop polling; `Cache-Control: public, max-age=60` |
-| `partial` | (a) nutrition settled but `page_coverage` is `partial` or `unattributed` (some requested page `incomplete`, `attribution_unknown` or `failed`), or (b) nutrition deadline passed with unresolved items | final-for-now; show a banner chosen by `pageCoverage` and the deadline via `SearchSummary.notices` (data-contracts.md section 14), never one generic "incomplete data" text: coverage `partial` -> `pages_incomplete` ("some result pages could not be confirmed, so the list may be missing products"); coverage `unattributed` -> `pages_unattributed` ("page numbers are unavailable; products are shown as returned, without per-page grouping", not a claim that anything is missing); deadline -> `nutrition_deadline_passed`. `pages[]` and items with `nutrition_lookup_failed`/`nutrition_pending` provide detail. Case (b) can still upgrade to `complete` when late lookups finish; case (a) never upgrades |
-| (any status) with allowance exhausted / scraping off / boundary guard | n/a | cached searches keep being served with `freshness` and `results.staleReason`; the frontend shows the labelled age and a `CapacityNotice`; uncached queries show the `search_capacity_reached` message with `resetsAt` and `suggestions` (provider-budget.md section 8.5) |
-| `failed` | listing `failed` | `failure.code`, `retryable`, `retryAfter`; show previous stale results if the response carries them |
+| `complete` | both `done`, `page_coverage = full` | final; stop polling; `Cache-Control: public, max-age=60` only while F = `fresh`, otherwise `no-store` (data-contracts.md GetSearchResponse headers) |
+| `partial` | (a) nutrition settled but `page_coverage` is `partial` or `unattributed` (some requested page `incomplete`, `attribution_unknown` or `failed`), or (b) nutrition deadline passed with unresolved items | final-for-now; show a banner chosen by `pageCoverage` and the deadline via `SearchSummary.notices` (data-contracts.md section 14), never one generic "incomplete data" text: coverage `partial` -> `pages_incomplete` ("some result pages could not be confirmed, so the list may be missing products"); coverage `unattributed` -> `pages_unattributed` ("page numbers are unavailable; products are shown as returned, without per-page grouping", not a claim that anything is missing); deadline -> `nutrition_deadline_passed`. (The fourth code, `results_refreshing`, is never emitted for `partial`; see the `queued`/`fetching` rows.) `pages[]` and items with `nutrition_lookup_failed`/`nutrition_pending` provide detail. Case (b) can still upgrade to `complete` when late lookups finish; case (a) never upgrades |
+| (any status) with allowance exhausted / scraping off / boundary guard | n/a | cached searches keep being served with `freshness` and `results.staleReason`; on create and poll the frontend shows the labelled age and the `CapacityNotice` from `SearchSummary.capacity`; for a refused uncached query the `CapacityNotice` comes from `ApiError.error.capacity`; uncached queries show the `search_capacity_reached` message with `resetsAt` and `suggestions` (provider-budget.md section 8.5) |
+| `failed` | listing `failed` | `failure.code`, `retryable`, `retryAfter`; show previous stale results if the response carries them (no `results_refreshing` notice: nothing is refreshing any more) |
+
+Item verification labels (which badge may be shown for each ranked, ranked_unverified or unrankable item): nutrition-normalization.md section 9.1, driven by `ItemVerification` (data-contracts.md section 11).
 
 Partial page failure: pages that are `failed`/`incomplete`/`attribution_unknown` never appear as fresh or empty; `coverage` is disclosed and (per the status rule) makes the search `partial`, but the list is still served and cached while it is `fresh` (data-contracts.md sections 7 and 12), so a coverage-partial search does not trigger repeat scrapes.
 
@@ -367,8 +369,8 @@ Admin recovery actions (bearer-authenticated): cancel search; late-ingest of a `
 |---|---|
 | Endpoint | `GET /api/searches/{searchId}` (types: data-contracts.md section 14) |
 | Intervals (`poll.intervalMs`) | `queued`/`fetching`: 3,000 ms for the first 30 s after `requestedAt`, then 5,000 ms, then 10,000 ms after 3 min; `enriching`: 3,000 ms; terminal: `poll = null` |
-| Headers | non-terminal: `Cache-Control: no-store`, `Retry-After: <ceil(intervalMs/1000)>`; terminal: `Cache-Control: public, max-age=60`, `ETag` |
-| ETag | `"<searchId>-v<version>-<limit>-<section>"`; `If-None-Match` match -> `304` after reading only `searches.version` (H5 note) |
+| Headers | non-terminal: `Cache-Control: no-store`, `Retry-After: <ceil(intervalMs/1000)>`; terminal: `Cache-Control: public, max-age=60` only when F = `fresh` (never with a CapacityNotice), else `no-store`; `ETag`; a `partial` of case (b) may later be superseded by `complete`, which the 60 s max-age bounds |
+| ETag | `"<searchId>-v<version>-<limit>-<section>-<F>-<C>"`; F = `fresh|stale|expired` derived from `asOf` and the freshness windows (no extra read); C = CapacityNotice reason or `0`, read from `budget_periods` + `runtime_flags` only when F is not `fresh`. The handler first reads `searches.version`/`status`/`as_of` (H5 note), computes F (and C when needed), then compares `If-None-Match`; match -> `304`. Freshness changes and capacity notices therefore change the ETag even when `version` does not |
 | Give up | `poll.giveUpAfter` = `jobs.deadline_at` (+ nutrition deadline when enriching); the server guarantees a terminal status by then (sweeper) |
 | Client rules | honour `Retry-After`/`poll.intervalMs`; stop at a terminal status; never poll faster than 2 s; back off exponentially on 429/5xx |
 | Cost | A poll is one Worker request and ~2 D1 row reads. A client following the intervals above polls about 60 times for a typical cold 1-page search (fetching ~3 minutes = 30 s / 3 s = 10 polls + 150 s / 5 s = 30 polls = 40; enrichment ~1 minute at 3 s = 20; total ~60, ~120 rows read) and about 80 for a 3-page search (enrichment ~2 minutes = 40). Range ~40 to ~150 depending on how long fetching (a 20-minute fetch adds ~100 polls at 10 s) and enrichment take. Against the Free request budget (100,000/day, verified 2026-10-09) this is ~0.1 percent per search; see architecture.md section 6.2 |

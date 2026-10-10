@@ -38,7 +38,7 @@ Rules: an owner's unit tests live in `worker/test/unit/<module>/`, fixtures in `
 
 ## 3. Dynamic model selection
 
-**Mechanism (explicit override verified for haiku, §9; sonnet observed only as the frontmatter default; opus uses the same parameter but is untested):** the `Agent` tool takes a per-invocation `model` parameter (`haiku` | `sonnet` | `opus`; also `fable`). Claude Code's documented resolution order is: per-invocation parameter > agent frontmatter `model` > `CLAUDE_CODE_SUBAGENT_MODEL` > main model (only the first two steps were exercised in our demo; the rest, the `fable` value and the `_FORCE` variable are per the Claude Code docs, untested here). So each of the six agent files keeps ONE default (`sonnet`) and the Overseer overrides per call. No duplicate agents. Do not set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` (it would disable routing).
+**Mechanism (explicit override verified for haiku, sonnet and opus, §9; prompt text alone changes nothing; an unsupported value is rejected):** the `Agent` tool takes a per-invocation `model` parameter (`haiku` | `sonnet` | `opus`; also `fable`). Claude Code's documented resolution order is: per-invocation parameter > agent frontmatter `model` > `CLAUDE_CODE_SUBAGENT_MODEL` > main model (only the first two steps were exercised in our demo; the rest, the `fable` value and the `_FORCE` variable are per the Claude Code docs, untested here). So each of the six agent files keeps ONE default (`sonnet`) and the Overseer overrides per call. No duplicate agents. Do not set `CLAUDE_CODE_SUBAGENT_MODEL_FORCE` (it would disable routing).
 
 **Goal:** minimise total cost and time to *verified correct* work, including expected retries and QA cycles. Cheapest model likely to succeed; never "always Sonnet", never "Opus because it looks hard".
 
@@ -58,7 +58,7 @@ Record for substantial delegations (one line in the answer or `docs/agent-log.md
 
 Escalation: a specialist ending with `ESCALATE: <reason>` or a failed Haiku task → first classify the cause (missing context, ambiguous criteria, environment, capability). Capability → one step up (haiku→sonnet→opus). Do not retry the same prompt on the same model. Serious correctness/security risk → escalate immediately. QA FAIL → fix goes to the owning specialist on a model sized to the *defect*, not the original task.
 
-QA model: default `sonnet`. Haiku for mechanically verifiable low-risk changes (rename, doc format, deterministic test run, small boilerplate). Opus for security-sensitive or subtle correctness reviews. QA is always a *different invocation* from the implementer, with criteria and file list only, not "it works".
+QA model (separate from the developer's model; mandatory minimums by the risk of the reviewed change, judged by probability AND consequence, not diff size): low → Haiku; medium → Sonnet; high → Sonnet, Opus when ambiguity, failure history, concurrency or consequences justify it; critical → Opus. Examples: low = doc formatting, renames, small isolated config, mechanical re-check of an already-reviewed fix, deterministic tests; medium = ordinary production code, Worker handlers, API integrations, DB queries, frontend logic, related-module refactors, public API contract changes; high = free-record budget enforcement, nutrition unit normalisation, matching/dedupe, queue idempotency/retries, D1 integrity, auth, security-sensitive code, cross-component concurrency; critical = credential exposure, serious security flaws, risk of unintended paid API charges, data corruption, hard architectural failures, repeated unresolved high-severity defects. A small change is not automatically low risk. Effective QA model = strongest(GLiDE recommendation, minimum for risk) with haiku < sonnet < opus; enforced deterministically in `scripts/route_agent.py` for live, cached, fallback and manual routing (section 10). QA is always a different invocation from the implementer, with criteria and file list only, not "it works".
 
 The Overseer's own model is chosen by the user (`/model`); an agent cannot switch it. Recommended: Opus for architecture/integration sessions, Sonnet for routine coordination.
 
@@ -74,15 +74,40 @@ Overseer approves changes to: product identity, search results, price observatio
 
 ## 6. QA loop
 
-Implement → Overseer integrates and checks `git status` → QA (criteria + changed files) → Overseer evaluates evidence → PASS, or assign fixes → QA again. Three unsuccessful cycles on the same issue → stop and report the blocker. No agent silently overrides another's finding; the Overseer decides with evidence/tests. Substantive changes always get QA; trivial mechanical edits may be verified by the Overseer's own diff check.
+Implement → Overseer integrates and checks `git status` → QA (criteria + changed files) → Overseer evaluates evidence → PASS, or assign fixes → QA again. Three unsuccessful cycles on the same issue → stop and report the blocker. No agent silently overrides another's finding; the Overseer decides with evidence/tests. QA must review the FINAL revision: if any reviewed file changes after a verdict (check with `route_agent.py --check-reviewed KEY`, which compares file hashes recorded with `--record-outcome KEY --qa PASS --reviewed <files>`), the change needs a new independent review before approval; a late correction is never relabelled as a (qualified) PASS, and a passing test suite is not QA approval. Substantive changes always get QA; trivial mechanical edits may be verified by the Overseer's own diff check.
 
 ## 7. Token efficiency
 
-Read only what the task needs; reuse docs and contracts instead of re-deriving them; pass focused prompts (no project history); concise reports (<= 25 lines); targeted fixes, not rewrites; no repeated invocation without new information; no duplicate investigations or duplicate test runs; split work only where it enables cheaper models or real parallelism; do not over-decompose trivial tasks. The Overseer does not re-read files that a verified report already summarised, and delegates substantial implementation.
+Read only what the task needs; reuse docs and contracts instead of re-deriving them; pass focused prompts (no project history); concise handoffs (<= 12 lines); targeted fixes, not rewrites; no repeated invocation without new information; no duplicate investigations or duplicate test runs; split work only where it enables cheaper models or real parallelism; do not over-decompose trivial tasks. The Overseer does not re-read files that a verified report already summarised, and delegates substantial implementation.
 
 ## 8. Efficiency tracking (lightweight)
 
-`docs/agent-log.md`: one row per meaningful delegation: date, agent, model, task category, duration, tokens (as exposed by the task result: `subagent_tokens`, `tool_uses`, `duration_ms`), QA findings (count), correction cycles, outcome. No telemetry service. Cost savings are not claimed without measured usage; after ~10 meaningful tasks, review the table and adjust the routing defaults.
+Reuse existing sources, no telemetry service: `docs/agent-log.md` (one row per meaningful delegation), the router's `.cache/glide/routing_log.jsonl` + `--stats` (routing calls/cost/overrides/QA verdicts), the harness task notification (`subagent_tokens`, `tool_uses`, `duration_ms`), and the per-delegation transcript at the `output_file` path in the delegation result (never read it whole; extract with the snippet below). Keep input, cache-write, cache-read and output tokens SEPARATE: they are priced differently (cache reads are ~10x cheaper than input, cache writes 1.25-2x, output 5x). Prices are list prices from platform.claude.com/docs/en/about-claude/pricing (2026-10-09, per MTok): Haiku 5.5 (prompts <= 100k) in $0.10 / write 5m $0.125 / write 1h $0.20 / read $0.01 / out $0.50; Sonnet 5.5 $2 / $2.50 / $4 / $0.10 / $10; Opus 5.5 $4 / $5 / $8 / $0.20 / $20. The harness does not say whether a cache write was 5-minute or 1-hour, so the snippet reports a low-high range; it also ignores the Haiku surcharge for prompts over 100k tokens (not reached here: contexts were 37-48k). Dollar costs are estimates at list price, not invoices. In-session subagents do not expose cost directly; headless `claude -p --output-format json` does (`modelUsage[*].costUSD`).
+
+```python
+import json, sys
+# $ per million tokens: (input, cache_write_5m, cache_write_1h, cache_read, output); list prices, platform.claude.com pricing 2026-10-09
+P = {"claude-haiku-5-5": (0.10, 0.125, 0.20, 0.01, 0.50), "claude-sonnet-5-5": (2, 2.5, 4, 0.10, 10), "claude-opus-5-5": (4, 5, 8, 0.20, 20)}
+f = sys.argv[1]; t = dict(inp=0, out=0, cw=0, cr=0, msgs=0, results=0, chars=0); models = set(); stamps = []
+for line in open(f):
+    try: r = json.loads(line)
+    except ValueError: continue
+    m = r.get("message") or {}
+    if r.get("timestamp"): stamps.append(r["timestamp"])
+    if r.get("type") == "assistant" and isinstance(m, dict) and m.get("usage"):
+        u = m["usage"]; models.add(m.get("model")); t["msgs"] += 1
+        t["inp"] += u.get("input_tokens") or 0; t["out"] += u.get("output_tokens") or 0
+        t["cw"] += u.get("cache_creation_input_tokens") or 0; t["cr"] += u.get("cache_read_input_tokens") or 0
+    if r.get("type") == "user" and isinstance(m.get("content"), list):
+        for b in m["content"]:
+            if isinstance(b, dict) and b.get("type") == "tool_result":
+                c = b.get("content"); t["results"] += 1; t["chars"] += len(c if isinstance(c, str) else json.dumps(c))
+mdl = next(iter(models)); p = P[mdl]
+lo = (t["inp"]*p[0] + t["cw"]*p[1] + t["cr"]*p[3] + t["out"]*p[4]) / 1e6   # if all cache writes were 5-minute
+hi = (t["inp"]*p[0] + t["cw"]*p[2] + t["cr"]*p[3] + t["out"]*p[4]) / 1e6   # if all were 1-hour
+print(mdl, t, f"est_cost_usd {lo:.4f}-{hi:.4f}", "span", stamps[0] if stamps else None, stamps[-1] if stamps else None)
+```
+Usage: `uv run python usage.py <output_file>` (save the snippet anywhere outside the repo, e.g. the session scratchpad). Do not claim savings without a measured before/after on comparable tasks (see the benchmark in section 10).
 
 ## 9. Verification record and limitations
 

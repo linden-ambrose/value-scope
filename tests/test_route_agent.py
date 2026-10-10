@@ -923,7 +923,7 @@ def test_explicit_haiku_high_risk_recorded(ctx):
 def test_explicit_haiku_floor_only_recorded(ctx):
     r = route(meta(type="queue_consumer", model="haiku"), ctx, Fake())
     assert r["model"] == "haiku" and r["overrides"] == ["model"] and r["qa_required"] is True
-    assert r["risk"] == "normal"  # risk is included whenever an override is present
+    assert r["risk"] == "medium"  # risk is included whenever an override is present
 
 
 def test_explicit_haiku_low_risk_non_floor_has_no_flags(ctx, monkeypatch, tmp_path, capsys):
@@ -1026,3 +1026,182 @@ def test_two_owner_positive_control_still_parallel(ctx):
 
 def test_qa_required_always_present(ctx):
     assert route(meta(type="ui_component", components=["web"]), ctx, Fake())["qa_required"] is True
+
+
+# ---------------------------------------------------------------- QA risk tiers and minimum model
+def qa(**kw):
+    return meta(role="qa", type="ui_component", components=["web"], **kw)
+
+
+QA_TABLE = [("low", "haiku", "haiku"), ("low", "sonnet", "sonnet"), ("medium", "haiku", "sonnet"),
+            ("medium", "opus", "opus"), ("high", "haiku", "sonnet"), ("high", "sonnet", "sonnet"),
+            ("high", "opus", "opus"), ("critical", "haiku", "opus"), ("critical", "sonnet", "opus"),
+            ("critical", "opus", "opus")]
+
+
+@pytest.mark.parametrize("risk,rec,eff", QA_TABLE)
+def test_qa_minimum_model_table(ctx, risk, rec, eff):
+    r = route(qa(risk=risk), ctx, Fake({"model": rec}))
+    assert r["model"] == eff and r["qa_risk"] == risk and r["model"] in ra.TIERS
+    if rec != eff:
+        assert r["recommended_model"] == rec and f"qa_model_upgraded:{risk}" in r["warn"]
+    else:
+        assert "recommended_model" not in r and f"qa_model_upgraded:{risk}" not in r["warn"]
+    assert not any(w.startswith("qa_risk_raised") for w in r["warn"])
+
+
+def test_qa_cache_hit_and_tampered_entry_still_enforced(ctx):
+    f = Fake({"model": "haiku"})
+    r1 = route(qa(risk="medium"), ctx, f)
+    r2 = route(qa(risk="medium"), ctx, f)
+    assert len(f.calls) == 1 and r2["source"] == "cache"
+    assert r1["model"] == r2["model"] == "sonnet" and r2["recommended_model"] == "haiku"
+    m = qa(risk="critical")
+    ra.save_cache(ctx.cache_path, {ra.plan_for(m)["key"]: {"t": ctx.clock[0], "a": {
+        "model": ["haiku", 0.9], "execution": ["single_agent", 0.9], "escalation": ["retry_same_model", 0.9]}}})
+    f = Fake()
+    r = route(m, ctx, f)
+    assert not f.calls and r["source"] == "cache" and r["model"] == "opus" and r["recommended_model"] == "haiku"
+
+
+@pytest.mark.parametrize("risk", ["low", "medium", "high", "critical"])
+@pytest.mark.parametrize("t,comps", [("ui_component", ["web"]), ("architecture", [])])
+def test_qa_offline_fallback_meets_minimum(ctx, risk, t, comps):
+    ctx.api_key = None
+    r = ra.route_many([meta(role="qa", type=t, components=comps, risk=risk)], ctx)[0]
+    eff = r["qa_risk"]
+    assert r["source"] == "fallback" and ra.TIERS.index(r["model"]) >= ra.TIERS.index(ra.QA_MIN_MODEL[eff])
+
+
+def test_qa_manual_model_below_minimum(monkeypatch, tmp_path, capsys):
+    monkeypatch.delenv("FASTINO_API_KEY", raising=False)
+    base = ["x", "--role", "qa", "--type", "ui_component", "--components", "web", "--risk", "medium"]
+    code, out = _cli(monkeypatch, tmp_path, capsys, [*base, "--model", "haiku"])
+    r = json.loads(out.out)
+    assert code == 0 and r["model"] == "sonnet" and r["model_requested"] == "haiku" and r["overrides"] == ["model"]
+    assert "qa_model_override_denied:medium" in r["warn"] and "recommended_model" not in r
+    assert out.err.startswith("WARNING:") and "--authorize-qa-below-min" in out.err and "sonnet" in out.err
+    code, out = _cli(monkeypatch, tmp_path, capsys, [*base, "--model", "haiku", "--authorize-qa-below-min"])
+    r = json.loads(out.out)
+    assert code == 0 and r["model"] == "haiku" and "qa_downgrade_authorized" in r["warn"]
+    assert r["overrides"] == ["model"] and out.err.startswith("WARNING:") and "model_requested" not in r
+    code, out = _cli(monkeypatch, tmp_path, capsys, [*base, "--risk", "critical", "--model", "sonnet",
+                                                     "--authorize-qa-below-min"])
+    assert code == 2 and out.out == "" and out.err.startswith("error:")
+    code, out = _cli(monkeypatch, tmp_path, capsys, [*base, "--hazard", "credentials", "--model", "haiku",
+                                                     "--authorize-qa-below-min"])
+    assert code == 2  # hazards make the effective risk critical
+    code, out = _cli(monkeypatch, tmp_path, capsys, [*base, "--model", "opus"])
+    r = json.loads(out.out)
+    assert code == 0 and r["model"] == "opus" and out.err == "" and "overrides" not in r
+
+
+def test_developer_routing_unchanged_and_normal_alias(ctx):
+    dev = dict(type="ui_component", components=["web"])
+    assert route(meta(**dev, risk="medium"), ctx, Fake({"model": "haiku"}))["model"] == "haiku"
+    for risk in ("high", "critical"):
+        r = route(meta(**dev, risk=risk), ctx, Fake({"model": "haiku"}))
+        assert r["model"] == "sonnet" and "risk_high_haiku_elevated" in r["warn"]
+        assert not {"qa_risk", "recommended_model"} & set(r)
+    r = route(meta(**dev, hazards=["credentials"]), ctx, Fake({"model": "haiku"}))
+    assert r["model"] == "sonnet" and "qa_risk" not in r
+    assert meta(risk="normal")["risk"] == "medium"
+    assert ra.plan_for(meta(risk="normal"))["key"] == ra.plan_for(meta(risk="medium"))["key"]
+    assert ra.plan_for(meta(risk="medium"))["key"] != ra.plan_for(meta(risk="medium", hazards=["credentials"]))["key"]
+    with pytest.raises(ra.MetaError):
+        meta(risk="catastrophic")
+
+
+def test_qa_model_single_field_and_claude_md_contract(ctx):
+    for risk in ("low", "critical"):
+        r = route(qa(risk=risk), ctx, Fake({"model": "haiku"}))
+        assert r["model"] in {"haiku", "sonnet", "opus"} and "effective_model" not in r
+    assert "model=<model>" in (REPO_ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("kw,risk,src,model", [
+    (dict(type="nutrition_logic", components=["web"], risk="low"), "high", "type", "sonnet"),
+    (dict(type="worker_feature", components=["web"], risk="low"), "medium", "type", "sonnet"),
+    (dict(components=["d1"], risk="low"), "high", "components", "sonnet"),
+    (dict(hazards=["credentials"], risk="low"), "critical", "hazard", "opus"),
+])
+def test_qa_risk_floors_cannot_be_lowered(ctx, kw, risk, src, model):
+    r = route(meta(role="qa", **{"type": "ui_component", "components": ["web"], **kw}), ctx, Fake({"model": "haiku"}))
+    assert r["qa_risk"] == risk and f"qa_risk_raised:{src}" in r["warn"] and r["model"] == model
+
+
+def test_qa_consider_opus_advisory_and_hazard_validation(ctx):
+    r = route(qa(risk="high", complexity="high"), ctx, Fake({"model": "sonnet"}))
+    assert "qa_consider_opus" in r["warn"] and r["model"] == "sonnet"
+    r = route(qa(risk="high", failure=fail("qa_fail", 2)), ctx, Fake({"model": "sonnet"}))
+    assert "qa_consider_opus" in r["warn"]
+    assert "qa_consider_opus" not in route(qa(risk="high"), ctx, Fake({"model": "sonnet"}))["warn"]
+    for bad in (["bitcoin"], list(ra.HAZARDS) + ["credentials"], "credentials"):
+        with pytest.raises(ra.MetaError):
+            qa(hazards=bad)
+    assert qa(hazards=list(ra.HAZARDS))["hazards"] == sorted(ra.HAZARDS)
+
+
+def test_qa_log_row_has_risk_and_recommended_no_text(ctx):
+    route(qa(risk="medium", summary="TOPSECRETTASK"), ctx, Fake({"model": "haiku"}))
+    log = ctx.log_path.read_text()
+    row = json.loads(log.splitlines()[0])
+    assert row["qa_risk"] == "medium" and row["recommended_model"] == "haiku" and "TOPSECRETTASK" not in log
+    assert ra.stats(ctx)["qa_upgrades"] == 1
+
+
+# ---------------------------------------------------------------- re-verification of reviewed files
+@pytest.fixture
+def repo(ctx, tmp_path):
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "a.md").write_text("a1")
+    (root / "b.md").write_text("b1")
+    ctx.root = root
+    return root
+
+
+def test_reviewed_fresh_stale_deleted_unreviewed(ctx, repo):
+    assert ra.check_reviewed(ctx, "abc123") == {"status": "unreviewed", "changed": []}
+    ra.record_outcome(ctx, "abc123", "PASS", reviewed=["a.md", "b.md"])
+    assert ra.check_reviewed(ctx, "abc123") == {"status": "fresh", "changed": []}
+    (repo / "b.md").write_text("b2")
+    assert ra.check_reviewed(ctx, "abc123") == {"status": "stale", "changed": ["b.md"]}
+    ra.record_outcome(ctx, "abc123", "PASS", reviewed=["a.md", "b.md"])  # re-review final bytes
+    assert ra.check_reviewed(ctx, "abc123")["status"] == "fresh"
+    (repo / "a.md").unlink()
+    assert ra.check_reviewed(ctx, "abc123") == {"status": "stale", "changed": ["a.md"]}
+
+
+def test_reviewed_fail_outcome_ignored_and_exit_codes(ctx, repo, monkeypatch, capsys):
+    orig = ra.Ctx
+    monkeypatch.setattr(ra, "Ctx", lambda **kw: orig(**{**kw, "root": repo, "log_path": ctx.log_path}))
+    monkeypatch.setattr(ra, "CACHE_DIR", ctx.log_path.parent)
+    ra.record_outcome(ctx, "abc123", "FAIL", reviewed=["a.md"])
+    assert ra.main(["--check-reviewed", "abc123"]) == 3
+    assert json.loads(capsys.readouterr().out)["status"] == "unreviewed"
+    assert ra.main(["--record-outcome", "abc123", "--qa", "PASS", "--reviewed", "a.md,b.md"]) == 0
+    assert ra.main(["--check-reviewed", "abc123"]) == 0
+    assert json.loads(capsys.readouterr().out) == {"status": "fresh", "changed": []}
+    (repo / "b.md").write_text("changed")
+    assert ra.main(["--check-reviewed", "abc123"]) == 3
+    assert json.loads(capsys.readouterr().out) == {"status": "stale", "changed": ["b.md"]}
+
+
+def test_reviewed_path_rejections_write_nothing(ctx, repo, tmp_path, monkeypatch, capsys):
+    (tmp_path / "outside.md").write_text("x")
+    (repo / "link.md").symlink_to(tmp_path / "outside.md")
+    (repo / "sub").mkdir()
+    bad = ["/etc/passwd", str(tmp_path / "outside.md"), "../outside.md", "sub/../../outside.md", "link.md",
+           "sub", "missing.md", ""]
+    for p in bad:
+        with pytest.raises(ValueError):
+            ra.record_outcome(ctx, "abc123", "PASS", reviewed=["a.md", p])
+    with pytest.raises(ValueError):
+        ra.record_outcome(ctx, "abc123", "PASS", reviewed=[f"f{i}" for i in range(51)])
+    assert not ctx.log_path.exists()
+    orig = ra.Ctx
+    monkeypatch.setattr(ra, "Ctx", lambda **kw: orig(**{**kw, "root": repo}))
+    monkeypatch.setattr(ra, "CACHE_DIR", ctx.log_path.parent)
+    assert ra.main(["--record-outcome", "abc123", "--qa", "PASS", "--reviewed", "../outside.md"]) == 2
+    assert capsys.readouterr().err.startswith("error:") and not ctx.log_path.exists()

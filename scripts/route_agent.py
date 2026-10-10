@@ -32,6 +32,12 @@ fixed_haiku_with_risk_high / fixed_model_below_floor:<type> (an explicit --model
 honoured but flagged, never silent), parallel_downgraded:<why>, no_higher_model,
 model_bumped, escalation_normalized (GLiDE upgrade_model/blocked with no failure
 evidence mapped to retry_same_model/request_clarification).
+QA policy (role=qa only): effective qa_risk = max(risk, type floor, component floor, hazards->critical);
+minimum model low=haiku, medium/high=sonnet, critical=opus; `model` is the effective model to use
+(warn qa_risk_raised:<src>, qa_model_upgraded:<risk>, qa_model_override_denied:<risk>,
+qa_downgrade_authorized, qa_consider_opus). Legacy risk "normal" == medium.
+Re-verification: --record-outcome KEY --qa PASS --reviewed a,b stores file sha256; --check-reviewed KEY
+prints fresh|stale|unreviewed (exit 0 only for fresh, 3 otherwise).
 Result fields: qa_required=true always; overrides=["model"] + risk when an explicit --model
 haiku overrides a guard (risk is also present whenever risk=high); execution_requested
 ="parallel" only when a parallel recommendation was downgraded.
@@ -104,13 +110,22 @@ OWNER = {"worker-api": "platform-developer", "queue": "platform-developer", "d1"
          "nutrition-domain": "nutrition-developer", "ranking": "nutrition-developer",
          "web": "frontend-developer", "docs": "overseer", "tooling": "overseer"}
 ENUMS = {
-    "complexity": ("low", "medium", "high"), "risk": ("low", "normal", "high"),
+    "complexity": ("low", "medium", "high"), "risk": ("low", "medium", "high", "critical"),
     "contracts": ("frozen", "unsettled", "not_applicable"),
     "dependencies": ("none", "upstream", "file_overlap"),
     "testability": ("deterministic", "partial", "manual"), "role": ("developer", "qa"),
 }
-DEFAULTS = {"complexity": "medium", "risk": "normal", "contracts": "not_applicable",
+DEFAULTS = {"complexity": "medium", "risk": "medium", "contracts": "not_applicable",
             "dependencies": "none", "testability": "partial", "role": "developer", "type": "other"}
+LEGACY_RISK = {"normal": "medium"}  # accepted on input, normalised before state/cache key
+HAZARDS = ("credentials", "paid_api_charges", "data_corruption", "security_vulnerability")
+RISK_ORDER = ENUMS["risk"]
+QA_MIN_MODEL = {"low": "haiku", "medium": "sonnet", "high": "sonnet", "critical": "opus"}
+QA_TYPE_FLOOR = {"nutrition_logic": "high", "ranking_logic": "high", "d1_schema_or_migration": "high",
+                 "queue_consumer": "high", "provider_integration": "high", "architecture": "high",
+                 "cross_component": "high", "worker_feature": "medium", "debugging": "medium"}
+QA_COMPONENT_FLOOR = {c: "high" for c in ("queue", "d1", "provider-amazon", "provider-nutrition",
+                                          "nutrition-domain", "ranking")}
 FAIL_KINDS = ("qa_fail", "test_fail", "env", "ambiguity", "permission_denied", "none")
 BLOCKERS = ("permission", "credential", "approval", "resource")
 FLOOR_TYPES = ("nutrition_logic", "ranking_logic", "d1_schema_or_migration", "queue_consumer",
@@ -127,7 +142,8 @@ FALLBACK = {
     "cross_component": ("overseer", "sonnet"), "other": ("overseer", "sonnet"),
 }
 POLICY_VERSION = hashlib.sha256(json.dumps(
-    [QUESTIONS, TIERS, TYPES, OWNER, ENUMS, FLOOR_TYPES, FALLBACK, MODEL],
+    [QUESTIONS, TIERS, TYPES, OWNER, ENUMS, FLOOR_TYPES, FALLBACK, MODEL, LEGACY_RISK, HAZARDS,
+     QA_MIN_MODEL, QA_TYPE_FLOOR, QA_COMPONENT_FLOOR],
     sort_keys=True).encode()).hexdigest()[:8]
 
 
@@ -158,7 +174,7 @@ def normalize_meta(raw: Any) -> dict[str, Any]:
     if not isinstance(raw, dict):
         raise MetaError("meta must be an object")
     known = {"summary", "type", "components", "failure", "blockers", "context",
-             "specialist", "model", "execution", *ENUMS}
+             "specialist", "model", "execution", "hazards", "authorize_qa_below_min", *ENUMS}
     if set(raw) - known:
         raise MetaError("unknown field")
     m: dict[str, Any] = {"summary": _text("summary", raw.get("summary", ""), 300)}
@@ -167,7 +183,18 @@ def normalize_meta(raw: Any) -> dict[str, Any]:
     m["context"] = _text("context", raw.get("context", ""), 600)
     m["type"] = _enum("type", raw.get("type", DEFAULTS["type"]), TYPES)
     for k, allowed in ENUMS.items():
-        m[k] = _enum(k, raw.get(k, DEFAULTS[k]), allowed)
+        v = raw.get(k, DEFAULTS[k])
+        if k == "risk" and isinstance(v, str):
+            v = LEGACY_RISK.get(v, v)
+        m[k] = _enum(k, v, allowed)
+    hz = raw.get("hazards", [])
+    if not isinstance(hz, list) or len(hz) > 4:
+        raise MetaError("invalid hazards")
+    m["hazards"] = sorted({_enum("hazards", i, HAZARDS) for i in hz})
+    auth = raw.get("authorize_qa_below_min", False)
+    if not isinstance(auth, bool):
+        raise MetaError("invalid authorize_qa_below_min")
+    m["authorize"] = auth
     for k, items, allowed in (("components", raw.get("components", []), tuple(OWNER)),
                               ("blockers", raw.get("blockers", []), BLOCKERS)):
         if not isinstance(items, list):
@@ -180,6 +207,10 @@ def normalize_meta(raw: Any) -> dict[str, Any]:
     if m["role"] == "qa":
         fixed["specialist"] = "qa"
     m["fixed"] = fixed
+    if auth and m["role"] != "qa":
+        raise MetaError("authorize_qa_below_min requires role qa")
+    if auth and qa_risk(m)[0] == "critical":
+        raise MetaError("authorize_qa_below_min is not allowed for critical risk")
     f = raw.get("failure")
     m["failure"] = None
     if f is not None:
@@ -194,6 +225,24 @@ def normalize_meta(raw: Any) -> dict[str, Any]:
     return m
 
 
+def _max_risk(*levels: str) -> str:
+    return max(levels, key=RISK_ORDER.index)
+
+
+def qa_risk(m: dict) -> tuple[str, list[str]]:
+    """Effective QA risk and the sources (type|components|hazard) that raised it above declared."""
+    declared = m["risk"]
+    contrib = {"type": QA_TYPE_FLOOR.get(m["type"], "low"),
+               "components": _max_risk("low", *(QA_COMPONENT_FLOOR.get(c, "low") for c in m["components"])),
+               "hazard": "critical" if m["hazards"] else "low"}
+    eff = _max_risk(declared, *contrib.values())
+    return eff, [s for s, v in contrib.items() if RISK_ORDER.index(v) > RISK_ORDER.index(declared)]
+
+
+def dev_risk_high(m: dict) -> bool:
+    return m["risk"] in ("high", "critical") or bool(m["hazards"])
+
+
 def forced_escalation(m: dict) -> str | None:
     kind = (m["failure"] or {}).get("kind")
     if m["blockers"] or kind == "permission_denied":
@@ -203,7 +252,7 @@ def forced_escalation(m: dict) -> str | None:
 
 def make_state(m: dict, fixed: dict) -> dict:
     keys = ("summary", "type", "components", "complexity", "risk", "contracts", "dependencies",
-            "testability", "role", "failure", "blockers", "context")
+            "testability", "role", "hazards", "failure", "blockers", "context")
     state = {k: m[k] for k in keys if m[k] not in ("", [], None)}
     if fixed:
         state["fixed"] = fixed
@@ -221,7 +270,7 @@ def plan_for(m: dict) -> dict:
     f = m["failure"]
     sig = {"type": m["type"], "components": m["components"], "fixed": fixed, "policy": POLICY_VERSION,
            **{k: m[k] for k in ("complexity", "risk", "contracts", "dependencies", "testability", "role")},
-           "failure": f and [f["kind"], f["attempts"], f["model_used"]],
+           "hazards": m["hazards"], "failure": f and [f["kind"], f["attempts"], f["model_used"]],
            "avail": [sorted(MODELS), sorted(SPECIALISTS)]}
     key = hashlib.sha256(json.dumps(sig, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
     return {"key": key, "ask": ask, "fixed": fixed, "payload": payload}
@@ -239,7 +288,7 @@ def fallback_decisions(m: dict) -> dict[str, str]:
         spec = own[0] if own else spec[1:]
     if m["type"] == "provider_integration" and "provider-nutrition" in m["components"]:
         spec = "nutrition-developer"
-    if m["type"] == "nutrition_logic" and m["complexity"] == "high" and m["risk"] == "high":
+    if m["type"] == "nutrition_logic" and m["complexity"] == "high" and m["risk"] in ("high", "critical"):
         model = "opus"
     par = m["contracts"] == "frozen" and m["dependencies"] == "none" and len(own) > 1
     ex = "parallel" if par else ("single_agent" if len(own) <= 1 else "sequential")
@@ -252,8 +301,10 @@ def apply_guards(m: dict, d: dict, warn: list[str], conflict: bool = False,
     haiku that breaks a guard is kept, but flagged in warn and recorded in overrides."""
     fixed, f = m["fixed"], m["failure"] or {}
     kind = f.get("kind", "none")
-    risk_high, floor = m["risk"] == "high", m["type"] in FLOOR_TYPES
-    if d["model"] == "haiku" and (risk_high or floor):
+    risk_high, floor = dev_risk_high(m), m["type"] in FLOOR_TYPES
+    is_qa = m["role"] == "qa"
+    recommended = d["model"]
+    if d["model"] == "haiku" and (risk_high or floor) and not is_qa:  # QA uses the minimum model table below
         if "model" in fixed:  # explicit instruction is honoured, but never silently
             warn.append("fixed_haiku_with_risk_high" if risk_high else f"fixed_model_below_floor:{m['type']}")
             if overrides is not None:
@@ -295,6 +346,36 @@ def apply_guards(m: dict, d: dict, warn: list[str], conflict: bool = False,
             d["model"] = TIERS[TIERS.index(f["model_used"]) + 1]
             warn.append("model_bumped")
     d["escalation"] = esc
+    if is_qa:
+        _enforce_qa_minimum(m, d, warn, overrides, recommended)
+
+
+def _enforce_qa_minimum(m: dict, d: dict, warn: list[str], overrides: list[str] | None, recommended: str) -> None:
+    """effective model = strongest(recommended, minimum for effective QA risk). Runs after every
+    source (live, cache, fallback, fixed), so none can bypass it."""
+    risk, srcs = qa_risk(m)
+    warn += [f"qa_risk_raised:{s}" for s in srcs]
+    minimum, f = QA_MIN_MODEL[risk], m["failure"] or {}
+    qa: dict[str, Any] = {"qa_risk": risk}
+    cur = d["model"]
+    if TIERS.index(cur) < TIERS.index(minimum):
+        if "model" in m["fixed"]:
+            if m["authorize"] and risk != "critical":  # critical minimum can never be waived
+                warn.append("qa_downgrade_authorized")
+                qa["authorized"] = True
+            else:
+                d["model"] = minimum
+                qa["model_requested"] = cur
+                warn.append(f"qa_model_override_denied:{risk}")
+            if overrides is not None:
+                overrides.append("model")
+        else:
+            d["model"] = minimum
+            qa["recommended_model"] = recommended
+            warn.append(f"qa_model_upgraded:{risk}")
+    if risk == "high" and (f.get("attempts", 0) >= 2 or m["complexity"] == "high"):
+        warn.append("qa_consider_opus")
+    d["_qa"] = qa
 
 
 # ---------------------------------------------------------------- transport
@@ -382,6 +463,7 @@ class Ctx:
     now: Callable[[], float] = time.time
     sleep: Callable[[float], None] = time.sleep
     transport: Callable[[dict, str, float], dict] | None = None
+    root: Path = ROOT  # repo root for --reviewed / --check-reviewed (injectable for tests)
 
     def __post_init__(self):
         self.cache_path = self.cache_path or CACHE_DIR / "routing_cache.json"
@@ -485,6 +567,7 @@ def stats(ctx: Ctx) -> dict:
     passes = [r for r in oc if r.get("qa") == "PASS"]
     toks = [r["claude_tokens"] for r in oc if isinstance(r.get("claude_tokens"), (int, float))]
     out = {"routings": len(rt), "glide_calls": len(glide), "cache_hits": sum(r.get("source") == "cache" for r in rt),
+           "qa_upgrades": sum("recommended_model" in r for r in rt),
            "fallbacks": sum(r.get("source") == "fallback" for r in rt),
            "overridden": sum(bool(r.get("overrides")) for r in rt),
            "models": {t: sum((r.get("decisions") or {}).get("model") == t for r in rt) for t in TIERS},
@@ -522,8 +605,16 @@ def _result(m: dict, plan: dict, o: dict, src: str, corrupt: bool, conflicts: li
     res["qa_required"] = True  # independent QA is always mandatory, never optional
     if overrides:  # explicit model override
         res["overrides"] = overrides
-    if overrides or m["risk"] == "high":  # never omit or lower a high risk
+    if overrides or m["risk"] in ("high", "critical"):  # never omit or lower a high risk
         res["risk"] = m["risk"]
+    qa = d.get("_qa")
+    if qa:
+        res["qa_risk"] = qa["qa_risk"]
+        for k in ("recommended_model", "model_requested"):
+            if k in qa:
+                res[k] = qa[k]
+        if qa.get("authorized"):
+            res["qa_authorized"] = True
     return res
 
 
@@ -577,7 +668,9 @@ def route_many(metas: list[dict], ctx: Ctx) -> list[dict]:
                        "est_cost_usd": itok * PRICE_PER_M / 1e6 if itok is not None else None,
                        "decisions": {k: r[k] for k in ("model", "specialist", "execution", "escalation")},
                        "risk": m["risk"], "overrides": r.get("overrides", []),
-                       "warn": r["warn"], "error": o["err"]})
+                       "warn": r["warn"], "error": o["err"],
+                       **({"qa_risk": r["qa_risk"]} if "qa_risk" in r else {}),
+                       **({"recommended_model": r["recommended_model"]} if "recommended_model" in r else {})})
         if src == "glide" and ctx.api_key:
             r["_usage"] = u
     return results
@@ -607,7 +700,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("task", nargs="?", help="Task summary (truncated to 300 chars)")
     p.add_argument("--task-file", type=Path)
     p.add_argument("--context", default=None, help="Small relevant context (<= 600 chars)")
-    p.add_argument("--risk", choices=ENUMS["risk"])
+    p.add_argument("--risk", choices=(*ENUMS["risk"], *LEGACY_RISK))
+    p.add_argument("--hazard", help="Comma-separated hazards: " + ",".join(HAZARDS))
+    p.add_argument("--authorize-qa-below-min", action="store_true",
+                   help="User-authorised exception: honour an explicit --model below the QA minimum (not for critical)")
     p.add_argument("--timeout", type=float, default=15.0)
     p.add_argument("--dry-run", action="store_true", help="Print the exact payload; no network, no key needed")
     p.add_argument("--meta", help="JSON object of structured metadata")
@@ -626,6 +722,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--verbose", action="store_true")
     p.add_argument("--stats", action="store_true")
     p.add_argument("--record-outcome", metavar="KEY")
+    p.add_argument("--reviewed", help="With --record-outcome: comma list of repo-relative files QA reviewed")
+    p.add_argument("--check-reviewed", metavar="KEY", help="fresh|stale|unreviewed for the last QA PASS of KEY")
     p.add_argument("--qa", choices=("PASS", "FAIL", "BLOCKED"))
     p.add_argument("--cycles", type=int)
     p.add_argument("--escalated", action="store_true")
@@ -672,8 +770,61 @@ def _duration(v: Any) -> float | None:
     return n
 
 
+MAX_REVIEWED = 50
+
+
+def _safe_file(root: Path, rel: Any) -> Path:
+    """Resolve a repo-relative regular file inside root, else raise ValueError."""
+    if not isinstance(rel, str) or not rel or "\x00" in rel or rel.startswith(("/", "\\")):
+        raise ValueError("invalid reviewed path")
+    pp = Path(rel)
+    if pp.is_absolute() or ".." in pp.parts or re.match(r"^[A-Za-z]:", rel):
+        raise ValueError("invalid reviewed path")
+    base = root.resolve()
+    try:
+        full = (base / pp).resolve(strict=True)
+        full.relative_to(base)
+    except (OSError, ValueError):
+        raise ValueError("invalid reviewed path") from None
+    if not full.is_file():
+        raise ValueError("invalid reviewed path")
+    return full
+
+
+def _sha(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def _reviewed_hashes(ctx: Ctx, files: Any) -> dict[str, str]:
+    if not isinstance(files, (list, tuple)) or not 1 <= len(files) <= MAX_REVIEWED:
+        raise ValueError(f"reviewed must list 1-{MAX_REVIEWED} files")
+    try:
+        return {f: _sha(_safe_file(ctx.root, f)) for f in sorted(set(files))}
+    except OSError:
+        raise ValueError("invalid reviewed path") from None
+
+
+def check_reviewed(ctx: Ctx, key: str) -> dict:
+    """Compare the files of the latest QA PASS (with hashes) for KEY against their current bytes."""
+    if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{1,64}", key):
+        raise ValueError("invalid key")
+    rows = [r for r in read_log(ctx) if r.get("kind") == "outcome" and r.get("key") == key[:12]
+            and r.get("qa") == "PASS" and isinstance(r.get("reviewed"), dict) and r["reviewed"]]
+    if not rows:
+        return {"status": "unreviewed", "changed": []}
+    changed = []
+    for path, digest in rows[-1]["reviewed"].items():
+        try:
+            ok = _sha(_safe_file(ctx.root, path)) == digest
+        except (OSError, ValueError):
+            ok = False
+        if not ok:
+            changed.append(path)
+    return {"status": "stale" if changed else "fresh", "changed": sorted(changed)}
+
+
 def record_outcome(ctx: Ctx, key: str, qa: str, cycles: Any = None, escalated: bool = False,
-                   claude_tokens: Any = None, duration_s: Any = None) -> dict:
+                   claude_tokens: Any = None, duration_s: Any = None, reviewed: Any = None) -> dict:
     """Validate everything first; on any error raise ValueError and write nothing."""
     if not isinstance(key, str) or not re.fullmatch(r"[0-9a-f]{1,64}", key):
         raise ValueError("invalid key")
@@ -682,11 +833,21 @@ def record_outcome(ctx: Ctx, key: str, qa: str, cycles: Any = None, escalated: b
     row = {"kind": "outcome", "ts": int(ctx.now()), "key": key[:12], "qa": qa,
            "cycles": _count("cycles", cycles), "escalated": bool(escalated),
            "claude_tokens": _count("claude_tokens", claude_tokens), "duration_s": _duration(duration_s)}
+    if reviewed is not None:
+        row["reviewed"] = _reviewed_hashes(ctx, reviewed)
     log_line(ctx, row)
     return row
 
 
-def _override_warning(m: dict) -> str:
+def _override_warning(m: dict, r: dict | None = None) -> str:
+    r = r or {}
+    if m["role"] == "qa" and "model_requested" in r:
+        return (f"WARNING: --model {r['model_requested']} is below the QA minimum for risk {r['qa_risk']}; "
+                f"minimum {r['model']} enforced. An explicit user authorisation (--authorize-qa-below-min) "
+                "is needed for an exception; independent QA is still required.")
+    if m["role"] == "qa" and r.get("qa_authorized"):
+        return (f"WARNING: --authorize-qa-below-min honoured: QA model {r['model']} is below the minimum for "
+                f"risk {r['qa_risk']}; independent QA is still required.")
     why = (["risk=high"] if m["risk"] == "high" else []) + (
         [f"below floor for {m['type']}"] if m["type"] in FLOOR_TYPES else [])
     return (f"WARNING: explicit --model haiku overrides routing guard ({' / '.join(why)}); "
@@ -708,6 +869,10 @@ def meta_from_args(a: argparse.Namespace) -> dict:
              "dependencies": a.dependencies, "testability": a.testability, "role": a.role,
              "specialist": a.specialist, "model": a.model_, "execution": a.execution, "context": a.context}
     raw.update({k: v for k, v in flags.items() if v is not None})
+    if a.hazard is not None:
+        raw["hazards"] = [h.strip() for h in a.hazard.split(",") if h.strip()]
+    if a.authorize_qa_below_min:
+        raw["authorize_qa_below_min"] = True
     if a.components is not None:
         raw["components"] = [c.strip() for c in a.components.split(",") if c.strip()]
     return normalize_meta(raw)
@@ -733,11 +898,20 @@ def _main(argv: list[str] | None) -> int:
     if a.stats:
         emit(stats(ctx), a.pretty)
         return 0
+    if a.check_reviewed:
+        try:
+            res = check_reviewed(ctx, a.check_reviewed)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        emit(res, False)
+        return 0 if res["status"] == "fresh" else 3
     if a.record_outcome:
         if not re.fullmatch(r"[0-9a-f]{1,64}", a.record_outcome) or not a.qa:
             parser.error("--record-outcome needs a hex KEY and --qa")
         try:
-            record_outcome(ctx, a.record_outcome, a.qa, a.cycles, a.escalated, a.claude_tokens, a.duration_s)
+            record_outcome(ctx, a.record_outcome, a.qa, a.cycles, a.escalated, a.claude_tokens, a.duration_s,
+                           [f.strip() for f in a.reviewed.split(",") if f.strip()] if a.reviewed else None)
         except ValueError as exc:
             print(f"error: {exc}", file=sys.stderr)
             return 2
@@ -774,7 +948,7 @@ def _main(argv: list[str] | None) -> int:
         if a.verbose and usage:
             r["usage"] = usage
         if r.get("overrides"):  # human line on stderr only; stdout stays pure JSON
-            print(_override_warning(m), file=sys.stderr)
+            print(_override_warning(m, r), file=sys.stderr)
     emit(results if a.batch else results[0], a.pretty)
     return 0
 

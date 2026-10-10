@@ -694,12 +694,32 @@ export interface ProteinMetrics {
   readonly productGramsPerDollar: number | null; // net product grams per dollar; null if no net mass
 }
 
+// Verification labels, computed by the serialiser (never by the client). They say what is verified about the inputs;
+// they are NOT a verified ranking on their own. Derivation:
+//   nutrition:   NutritionView.verified (false when nutrition is null)
+//   quantities:  computation.quantityState === 'verified' AND computation.packCountState === 'verified'
+//                (quantityState is the weakest quantity input: serving size, servings per package, net quantity); false when there is no computation
+//   price:       PriceView.state === 'verified'
+//   ranking:     rankStatus === 'ranked'
+//   allVerified: nutrition && quantities && price && ranking && product.asin !== null
+// Invariants: allVerified === true implies the other four are true and rankStatus === 'ranked';
+// ranked_unverified and unrankable items always have ranking === false and allVerified === false;
+// nutrition may be true while ranking is false.
+export interface ItemVerification {
+  readonly nutrition: boolean;   // === NutritionView.verified (match confidence 'verified'); says nothing about the ranking
+  readonly quantities: boolean;  // serving size, servings per package and net package quantity all have state 'verified' (none inferred from a title)
+  readonly price: boolean;       // the price observation used is verified (not missing, ambiguous or unverified)
+  readonly ranking: boolean;     // === (rankStatus === 'ranked'): every gating input met the ranked bar (a 'high' match counts)
+  readonly allVerified: boolean; // nutrition && quantities && price && ranking && identity is an ASIN
+}
+
 export interface RankedItemBase {
   readonly productId: ProductId;
   readonly product: ProductSummary;
   readonly price: PriceView;
   readonly nutrition: NutritionView | null;
   readonly warnings: readonly RankWarning[];
+  readonly verification: ItemVerification;      // see ItemVerification; frontend labels in nutrition-normalization.md section 9.1
 }
 export interface RankedItem extends RankedItemBase {
   readonly rankStatus: 'ranked';
@@ -878,7 +898,7 @@ export function classifyFreshness(asOf: EpochMs, now: EpochMs, w: FreshnessWindo
 Stale-while-revalidate behaviour (API):
 
 - List `fresh`: `POST /api/searches` returns `200` with the cached `complete` or `partial` search; no job, no reservation, no ledger use.
-- List `stale` or `expired` with a previous search: the decision is `decideRefresh` (provider-budget.md section 8.3), based on headroom tier, requests since the last scrape and the curated flag. Default is to SERVE the previous search (`200`, `poll: null`, `freshness.state` `stale`/`expired`, `results.staleReason` and `CreateSearchResponse.capacity` naming why no refresh was started). When a refresh is allowed, `POST` returns `202` with a NEW search (status `queued`) whose `results` are the previous search's results (`servedFrom: 'previous_search'`). Serving stale data is not a failure (`search.failure` stays null).
+- List `stale` or `expired` with a previous search: the decision is `decideRefresh` (provider-budget.md section 8.3), based on headroom tier, requests since the last scrape and the curated flag. Default is to SERVE the previous search (`200`, `poll: null`, `freshness.state` `stale`/`expired`, `results.staleReason` and `SearchSummary.capacity` naming why no refresh was started). When a refresh is allowed, `POST` returns `202` with a NEW search (status `queued`) whose `results` are the previous search's results (`servedFrom: 'previous_search'`). Serving stale data is not a failure (`search.failure` stays null).
 - No previous search (new query): the budget gate of provider-budget.md section 6 applies; refusal is `429 search_capacity_reached`.
 - When the allowance is exhausted, scraping is disabled or tripped, or the period-boundary guard is active, every cached search is still served whatever its age (labelled); only uncached queries are refused.
 - Item price older than the price `stale` window (90 d): item becomes `unrankable: price_expired`; stale-but-not-expired (7 d to 90 d): `ranked`/`ranked_unverified` with warning `price_stale`.
@@ -1043,7 +1063,7 @@ export interface SearchFailure {
 }
 
 // Notices separate "some pages are missing" from "page numbers are unavailable" so the UI never conflates them.
-export type SearchNoticeCode = 'pages_incomplete' | 'pages_unattributed' | 'nutrition_deadline_passed';
+export type SearchNoticeCode = 'pages_incomplete' | 'pages_unattributed' | 'nutrition_deadline_passed' | 'results_refreshing';
 export interface SearchNotice {
   code: SearchNoticeCode;
   message: string;
@@ -1052,6 +1072,9 @@ export interface SearchNotice {
 //   pageCoverage 'partial'      -> pages_incomplete:       "Some result pages could not be confirmed, so the list may be missing products."
 //   pageCoverage 'unattributed' -> pages_unattributed:     "Page numbers are unavailable for this search. Products are shown as returned, without per-page grouping."
 //   status 'partial' by deadline -> nutrition_deadline_passed: "Nutrition data for some products is still being looked up."
+//   status 'queued' or 'fetching' AND results.servedFrom 'previous_search' -> results_refreshing: "Showing earlier results while this search refreshes."
+//     Disappears once status is enriching/complete/partial. For status 'failed' emit nothing new (the failure block carries the message).
+//     NOT emitted when a stale list is served because refresh was refused: that case is SearchSummary.capacity plus freshness labels only.
 export interface SearchSummary {
   searchId: SearchId;
   query: string;                    // normalised, as searched
@@ -1066,6 +1089,7 @@ export interface SearchSummary {
   pages: PageSummary[];             // empty until the listing is persisted
   asOf: IsoTimestamp | null;
   freshness: FreshnessInfo | null;
+  capacity: CapacityNotice | null;  // set by the serialiser at READ time ONLY when a stale or expired list is served instead of being refreshed for a BUDGET reason (allowance_exhausted, headroom_reserved, scraping_disabled, period_boundary); a demand-only stale serve (low_demand) sets `results.staleReason` but no notice; null whenever results are fresh; no provider detail; same shape as ApiError.error.capacity (which is used only for refused uncached queries with search_capacity_reached)
   requestedAt: IsoTimestamp;
   completedAt: IsoTimestamp | null;
   version: number;                  // increments on every change; used for ETag
@@ -1075,7 +1099,6 @@ export interface CreateSearchResponse {
   search: SearchSummary;
   results: RankedSearchResult | null;  // best available: this search's, or a stale previous search's, or null
   poll: PollHint | null;               // null when the search is terminal
-  capacity: CapacityNotice | null;     // set when a stale list was served instead of refreshed, or scraping is limited; no provider detail
 }
 
 export interface CapacityNotice {
@@ -1097,8 +1120,11 @@ export interface GetSearchResponse {
   nextCursor: string | null;
   poll: PollHint | null;
 }
-// Headers: ETag: "<searchId>-v<version>-<limit>-<section>"; Cache-Control: no-store while non-terminal,
-// "public, max-age=60" when terminal; Retry-After (seconds) while non-terminal (equals poll.intervalMs/1000, rounded up).
+// Headers: ETag: "<searchId>-v<version>-<limit>-<section>-<F>-<C>" where F = `fresh|stale|expired`, or `none` while `asOf` is null (queued/fetching with no results yet; then C = `0`) (the freshness class, derived at read time
+// from `asOf` and the freshness windows: no extra D1 read) and C = the CapacityNotice reason or `0` (C is non-zero only when F is not `fresh`;
+// when F is not `fresh` the handler reads `budget_periods` + `runtime_flags`, two small rows). `If-None-Match` is compared AFTER F and C are
+// computed, so a search that ages from fresh to stale, or gains a CapacityNotice, gets a new ETag and a `200`. Cache-Control: no-store while
+// non-terminal; "public, max-age=60" only for a terminal response with F = `fresh` (so never with a CapacityNotice), otherwise no-store; Retry-After (seconds) while non-terminal (equals poll.intervalMs/1000, rounded up).
 
 export interface PriceHistoryPoint {
   observedAt: IsoTimestamp;
@@ -1224,13 +1250,13 @@ Admin auth: `Authorization: Bearer <ADMIN_TOKEN>` compared in constant time agai
 | `SearchFailureCode` | `upstream_failed`, `upstream_timeout`, `search_capacity_reached`, `canceled`, `internal_error` | 9 | `searches.failure_code` |
 | `QueueMessageType` | `search.advance`, `nutrition.lookup` | 10 | message `type` |
 | `RankStatus` | `ranked`, `ranked_unverified`, `unrankable` | 11 | result sections |
-| `CapacityReason` | `allowance_exhausted`, `headroom_reserved`, `scraping_disabled`, `period_boundary`, `low_demand` | 9 | `searches.capacity_reason`, `CapacityNotice.reason`, `RankedSearchResult.staleReason` |
+| `CapacityReason` | `allowance_exhausted`, `headroom_reserved`, `scraping_disabled`, `period_boundary`, `low_demand` | 9 | `searches.capacity_reason`, `CapacityNotice.reason` (budget reasons only: never `low_demand`), `RankedSearchResult.staleReason` (all values) |
 | `UsageUnit` | `delivered_record`, `request` | 9 | `budget_periods.unit` |
 | `BudgetPeriodKind` | `month`, `day` | 9 | `budget_periods.period_kind` |
 | `RuntimeFlagName` | `scraping_enabled`, `external_trip` | 9 | `runtime_flags.flag` |
 | `LedgerEntryKind` | `reservation`, `seed`, `manual_adjustment`, `boundary_shadow` | 9 | `budget_ledger.kind` |
 | `LedgerEntryState` | `reserved`, `reconciled`, `released`, `uncertain_held`, `expired_unresolved` | 9 | `budget_ledger.state` |
-| `SearchNoticeCode` | `pages_incomplete`, `pages_unattributed`, `nutrition_deadline_passed` | 14 | `SearchSummary.notices` |
+| `SearchNoticeCode` | `pages_incomplete`, `pages_unattributed`, `nutrition_deadline_passed`, `results_refreshing` | 14 | `SearchSummary.notices` |
 | `UnrankableReason` | see section 11 (23 values) | 11 | `UnrankableReasonDetail.code` |
 | `UnverifiedReason` | see section 11 (10 values) | 11 | `RankedUnverifiedItem.unverifiedReasons` |
 | `FreshnessState` | `fresh`, `stale`, `expired` | 12 | `FreshnessInfo`, `PageSummary` |

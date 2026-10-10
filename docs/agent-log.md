@@ -16,3 +16,16 @@ One row per meaningful delegation. Token numbers are copied from the task result
 | 2026-10-09 | platform-developer | haiku (router fallback rec., override) | 4 narrow router fixes + regression tests | 286 s | 113k | 44 | 1 major, 4 minor (QA) | 1 | PASS |
 | 2026-10-09 | platform-developer | haiku (resumed) | single-owner parallel guard, qa_required | 59 s | 124k cum. | 6 | - | (cycle 1) | PASS |
 | 2026-10-09 | qa | sonnet (resumed x2) | guard/regression review | 82 s + n/e | 145k cum. | 15 + n/e | 0 blocker/major final | - | PASS |
+| 2026-10-10 | frontend-developer | haiku (router fallback rec. = overseer/haiku; specialist overridden: docs have no owner, frontend consumes the contracts) | 3 contract fixes, 4 docs | 71 s | 47.6k | 28 | - | 0 | done |
+| 2026-10-10 | qa | sonnet (router) | contracts + efficiency review | 81 s | 44.0k | 27 | 1 major, 5 minor (docs) | 1 | FAIL (minor) -> fixed |
+| 2026-10-10 | qa | haiku (narrow mechanical re-check) | 6 doc fixes | 50 s | 27.4k | 25 | 1 medium (cache-control rows) | 1 | FAIL -> fixed; final edit verified by grep only |
+
+## Measured usage baseline (transcript-derived, Haiku 5.5, list-price estimates; low = all cache writes 5m, high = all 1h)
+| Delegation | API msgs | Tool results (n / chars) | Input | Cache write | Cache read | Output | Est. cost | Duration |
+|---|---|---|---|---|---|---|---|---|
+| frontend-developer, read-only doc lookup (demo) | 21 | 12 / 77,251 | 44 | 124,584 | 427,806 | 5,244 | $0.0225-0.0318 | 44 s |
+| qa, verify that report's citations (demo) | 27 | 20 / 54,082 | 54 | 156,944 | 506,698 | 1,962 | $0.0257-0.0374 | 55 s |
+| frontend-developer, 3 contract fixes across 4 docs (after narrow brief + bounded-output rules) | 39 | 28 / 52,669 | 78 | 103,834 | 1,205,732 | 5,494 | $0.0278-0.0356 | 71 s |
+| GLiDE routing call (live, smoke test) | 1 | - | 742 | - | - | 0 | ~$0.0001 | 0.7 s |
+
+Findings: the first API message of a subagent is only ~7.3-7.8k tokens (system prompt, tools, CLAUDE.md, agent prompt, task); the context then grows to 37-48k tokens as tool results accumulate and is re-read on every message, so cost scales with (tool-result volume x number of messages), and cache-write tokens are the largest cost component. The three rows are different tasks, so they do NOT show a before/after saving; the contract row did more work (edits across four documents) at a similar cost and ~32% fewer tool-result characters than the first row, which is consistent with, but does not prove, the effect of the narrow brief. Hypothetical (same token counts priced at Sonnet 5.5 list prices, not a measured run): row 1 would cost about $0.41-0.59, i.e. roughly 18x the Haiku figure.

@@ -505,7 +505,7 @@ This reserves at least 1,350 units (~19 cold 1-page searches) for repeat and cur
 
 - All cached results continue to be served, whatever their age, labelled `fresh`/`stale`/`expired` with `asOf`; an item-level `price_expired` demotion still applies beyond 90 d, but a search older than 90 d is still shown (labelled `expired`, `staleReason: 'allowance_exhausted'`) because showing old, clearly labelled data beats showing nothing.
 - An uncached query returns HTTP 429 with `ApiErrorCode` `search_capacity_reached`, `retry.nextRetryAt` = the next period start (UTC, 1st of the month 00:00), `capacity.reason` and `capacity.suggestions` (up to 10 recent or popular completed searches, from `recent_queries` where `last_completed_at IS NOT NULL`, ordered by `request_count`). No Bright Data message, credit number or snapshot id is exposed.
-- A stale refresh that is declined returns 200 with the previous search and `capacity` set (no error).
+- A stale refresh that is declined returns 200 with the previous search and `SearchSummary.capacity` set (no error).
 
 ## 9. Duplicate in-flight prevention and refresh collisions
 

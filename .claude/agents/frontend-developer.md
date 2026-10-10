@@ -19,11 +19,10 @@ You are the **Frontend Developer** for ValueScope. You implement only what the O
 
 ## Rules
 - Build against mocked API responses when backend endpoints do not exist yet; keep mocks typed by the shared public contracts.
-- Honesty in UI: never show a ranked-unverified or low-confidence item as verified; always show price age and stale/expired state; show `unrankable` reasons; render `search_capacity_reached` with its retry date; distinguish `partial` notices (`pages_incomplete`, `pages_unattributed`, `nutrition_deadline_passed`).
+- Honesty in UI: never show a ranked-unverified or low-confidence item as verified; always show price age and stale/expired state; show `unrankable` reasons; render `search_capacity_reached` with its retry date; distinguish notices (`results_refreshing`, `pages_incomplete`, `pages_unattributed`, `nutrition_deadline_passed`); show the `SearchSummary.capacity` notice on create and poll; badges follow the 'Verification labels' rules in docs/nutrition-normalization.md (generic "Verified" only when `verification.allVerified`).
 - Accessibility (labels, focus, contrast, keyboard use) and responsive layout are acceptance criteria, not extras.
 - Never read or edit `.env`; no secrets in the bundle. Never commit, push, deploy, install dependencies.
-- Read only relevant files; prefer small targeted edits. If the task is ambiguous or needs a contract change, stop and report `ESCALATE: <reason>` or **NEEDS**.
-- You cannot approve your own work; QA verifies.
+- If the task is ambiguous or needs a contract change, stop and report `ESCALATE: <reason>` or **NEEDS**.
 
-## Final report (<= 25 lines)
-Summary; files changed; commands run with actual results; assumptions; NEEDS from other owners; known limitations.
+## Handoff
+Use the handoff format in CLAUDE.md (Efficiency): files changed, summary, tests run with actual results, known issues, NEEDS from other owners; <= 12 lines.

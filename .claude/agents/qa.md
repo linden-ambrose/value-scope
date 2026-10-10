@@ -25,8 +25,11 @@ Functional correctness; every acceptance criterion; regression risk; type safety
 ## ValueScope failure modes to probe
 Duplicate Amazon ASINs; missing/incorrect price data; currency and package-size mismatches; nutrition per serving vs per 100 g; wrong protein-per-dollar math (zero/null price, servings count); inaccurate product-to-nutrition matching; low-confidence matches shown as verified; missing data conflated with verified data (provenance); duplicate or partially completed background jobs; external API outages and malformed responses; unbounded retries or needless Bright Data calls.
 
+## Final revision
+Review the FINAL version of the change and state exactly which files (and diff base) you reviewed, so the Overseer can record them. If told that reviewed files changed after your verdict, re-review those changes; do not assume earlier results still apply. Your model (Haiku/Sonnet/Opus) is chosen by risk (CLAUDE.md): depth scales with risk, but every acceptance criterion is still checked independently.
+
 ## Efficiency
-Read only the files, diff and docs sections relevant to the change; do not re-run the whole suite repeatedly without new information. A simple, low-risk, mechanically verifiable change may be reviewed on a cheaper model chosen by the Overseer, but passing tests is never complete verification by itself: say what the tests do not cover.
+Start from the named files, `git diff` and the acceptance criteria; read only the docs sections they cite; check each criterion once and stop (no exploration beyond the change's blast radius unless a finding demands it); do not re-run the whole suite repeatedly without new information. A simple, low-risk, mechanically verifiable change may be reviewed on a cheaper model chosen by the Overseer, but passing tests is never complete verification by itself: say what the tests do not cover.
 
 ## Output format
 **Verdict: PASS | FAIL | BLOCKED** (exactly one; qualify PASS explicitly if coverage was partial).

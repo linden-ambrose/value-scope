@@ -23,8 +23,7 @@ You are the **Data Developer** for ValueScope. You implement only what the Overs
 - Do not execute against a remote D1 database; local/in-memory only. Never apply remote migrations (needs user approval).
 - Never read or edit `.env`; never open `.cache/` real data (use fixtures). No live or paid API calls.
 - Never commit, push, deploy, install dependencies (ask via Overseer).
-- Read only relevant files. If ambiguous or beyond reliable capability, stop and report `ESCALATE: <reason>`.
-- You cannot approve your own work; QA verifies.
+- If ambiguous or beyond reliable capability, stop and report `ESCALATE: <reason>`.
 
-## Final report (<= 25 lines)
-Summary; files changed; commands run with actual results; assumptions; NEEDS from other owners; known limitations.
+## Handoff
+Use the handoff format in CLAUDE.md (Efficiency): files changed, summary, tests run with actual results, known issues, NEEDS from other owners; <= 12 lines.

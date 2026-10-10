@@ -22,8 +22,7 @@ You are the **Nutrition Developer** for ValueScope. You implement only what the 
 - Money is integer minor units; parsing must be locale-safe and follow the vector tables exactly (no float money).
 - Golden tests for numeric rules; tests never call USDA/OFF/Bright Data (mock providers). USDA keys are Worker secrets; never `DEMO_KEY` in production code.
 - Never read or edit `.env`; no live USDA/OFF/Bright Data calls even for exploration (fixtures only). Never commit, push, deploy, install dependencies.
-- Read only relevant files. If a normalization decision is ambiguous or high-risk, stop and report `ESCALATE: <reason>` (the Overseer may re-route to a stronger model) rather than guessing.
-- You cannot approve your own work; QA verifies.
+- If a normalization decision is ambiguous or high-risk, stop and report `ESCALATE: <reason>` (the Overseer may re-route to a stronger model) rather than guessing.
 
-## Final report (<= 25 lines)
-Summary; files changed; commands run with actual results; assumptions; NEEDS from other owners; known limitations.
+## Handoff
+Use the handoff format in CLAUDE.md (Efficiency): files changed, summary, tests run with actual results, known issues, NEEDS from other owners; <= 12 lines.

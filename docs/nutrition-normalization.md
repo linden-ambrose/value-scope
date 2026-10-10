@@ -338,6 +338,28 @@ Human text for reasons (public `message`; English, no provider terms):
 | `multipack_ambiguous` | The number of units in the pack is unclear. |
 | `implausible_value` | The numbers do not add up (for example more protein than product). |
 
+### 9.1 Verification labels (frontend)
+
+The item's `verification` object (data-contracts.md section 11, `ItemVerification`) is computed by the serialiser. The client only maps flags to labels:
+
+| Flag | True when | Label that may be shown |
+|---|---|---|
+| `verification.allVerified` | all of nutrition, quantities, price, ranking and an ASIN identity | generic badge "Verified" |
+| `verification.nutrition` | match confidence `verified` | "Nutrition verified" (nutrition only) |
+| `verification.quantities` | serving size, servings per package and net quantity all `verified` | "Quantities verified" |
+| `verification.price` | price state `verified` | "Price verified" |
+| `verification.ranking` | `rankStatus = 'ranked'` | no badge; wording "Ranked" |
+
+Rules:
+
+- (a) The generic badge "Verified" is shown ONLY when `verification.allVerified === true`.
+- (b) "Nutrition verified", "Quantities verified" and "Price verified" may be shown when the matching flag is true, always worded as a statement about that input only, never as a ranking claim.
+- (c) `ranked` with `allVerified === false` shows "Ranked" plus a "high-confidence nutrition match" note, never "Verified".
+- (d) `ranked_unverified` shows "Ranked with unverified inputs" followed by the human text of every `unverifiedReasons` entry, even when `verification.nutrition === true`.
+- (e) `unrankable` shows no verified badge for the ranking; a nutrition-only chip ("Nutrition verified") is allowed when `verification.nutrition === true`.
+- (f) A stale or expired price (`price_stale` / `price_expired`) never loses its age label because a verified badge is shown. `price_stale` and `nutrition_stale` warnings may coexist with `allVerified === true` (a stale observation keeps state `verified`) and must still be rendered next to the badge.
+- (g) A `ranked` item whose match is `high` (not `verified`) or whose single-unit pack count was defaulted has `ranking === true` but `nutrition` or `quantities` false, so `allVerified === false`: rule (c) applies, and a per-input chip ("Nutrition verified" / "Quantities verified") appears only for the inputs whose own flag is true.
+
 ## 10. Match confidence (reference)
 
 Tiers and thresholds: [data-contracts.md section 8](data-contracts.md#8-nutrition-facts-and-matches-shared-shapes-internal-persistence). Scoring is a port of the prototype:

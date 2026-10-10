@@ -542,7 +542,7 @@ WHERE p.search_id = ?2;
 SELECT page, state, record_count, evidence_kind, fetched_at, expires_at FROM page_fetch_state WHERE search_id = ?1 ORDER BY page;
 ```
 
-Reads 2 + <= 5 rows (PK point lookups, clustered range). A `304` path reads only the first row's version (1 row): compare `If-None-Match` before touching `payload_json` is not possible in one statement, so the handler first runs `SELECT version, status FROM searches WHERE search_id = ?1` (1 row) and only loads the blob on mismatch. Writes 0. While `queued`/`fetching` with no previous results there is no blob: 1 row; with a previous search it is 2 more rows (the `previous_search_id` lookup). The blob is classified at read time (data-contracts.md section 11.1), so a cached `complete` search never reports stale data as fresh.
+Reads 2 + <= 5 rows (PK point lookups, clustered range). A `304` path reads only the first row's version (1 row): compare `If-None-Match` before touching `payload_json` is not possible in one statement, so the handler first runs `SELECT version, status, as_of FROM searches WHERE search_id = ?1` (1 row), derives the freshness class F from `as_of` (and, only when F is not `fresh`, reads `budget_periods` + `runtime_flags` for the capacity reason C; the ETag is `...-<F>-<C>`, see data-contracts.md) and only loads the blob on mismatch. Writes 0. While `queued`/`fetching` with no previous results there is no blob: 1 row; with a previous search it is 2 more rows (the `previous_search_id` lookup). The blob is classified at read time (data-contracts.md section 11.1), so a cached `complete` search never reports stale data as fresh.
 
 **H6. Job claim (compare-and-set lease)**
 
