@@ -29,3 +29,16 @@ One row per meaningful delegation. Token numbers are copied from the task result
 | GLiDE routing call (live, smoke test) | 1 | - | 742 | - | - | 0 | ~$0.0001 | 0.7 s |
 
 Findings: the first API message of a subagent is only ~7.3-7.8k tokens (system prompt, tools, CLAUDE.md, agent prompt, task); the context then grows to 37-48k tokens as tool results accumulate and is re-read on every message, so cost scales with (tool-result volume x number of messages), and cache-write tokens are the largest cost component. The three rows are different tasks, so they do NOT show a before/after saving; the contract row did more work (edits across four documents) at a similar cost and ~32% fewer tool-result characters than the first row, which is consistent with, but does not prove, the effect of the narrow brief. Hypothetical (same token counts priced at Sonnet 5.5 list prices, not a measured run): row 1 would cost about $0.41-0.59, i.e. roughly 18x the Haiku figure.
+
+## Instruction-loading baseline and change (2026-10-10; Haiku 5.5; first-turn token counts from headless runs, repeatable)
+What loads: only `CLAUDE.md` is auto-loaded project instruction (no user-level CLAUDE.md, rules, project skills or @imports exist). Agent bodies load when invoked; `docs/*` loads only when opened. The six agent descriptions sit in the Overseer's Agent listing. Subagents loaded `CLAUDE.md` until `omitClaudeMd: true` was added (marker text present before, absent after).
+| Measurement (first turn, same prompt and model) | Before | After |
+|---|---|---|
+| Bare session, no project files (system prompt, tools, user skills) | 20,060 | unchanged |
+| `CLAUDE.md` contribution (Overseer first turn) | 4,386 tokens (11,719 B, ~2.7 B/token) | 10,433 B (~3.9k est.) |
+| Overseer first turn, repo | 25,390 | 24,747 (-643; CLAUDE.md trim + shorter agent descriptions) |
+| frontend-developer first message | 8,815 | 4,913 (-3,902, -44%) |
+| qa first message | 9,271 | 4,823 (-4,448, -48%) |
+| agent definition sizes (bytes, 5 specialists + qa) | 16,376 | 20,172 (they now carry the safety/scope rules themselves; net per subagent invocation still lower) |
+Hypothetical (not measured end to end): a subagent that sends N messages re-reads about 3.9-4.4k fewer context tokens on each; the cost effect depends on the model's cache-read price (Haiku $0.01/MTok, Sonnet $0.10, Opus $0.20 per MTok). No total-cost-per-task saving is claimed; a comparable before/after task has not been run. Expected additional returns from trimming further are small (remaining static context per subagent is ~4.9k tokens, of which the unavoidable system prompt and tools are most).
+
