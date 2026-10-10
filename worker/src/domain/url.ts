@@ -1,13 +1,14 @@
 // Amazon URL canonicalisation (data-contracts.md section 3, rules 1-6). Pure; hand-parsed so it does not
 // depend on a platform URL global. Never infers search page numbers (ref=sr_N_M is not a page).
-import type { Asin, Marketplace } from "@valuescope/contracts";
+import type { Asin, CanonicalUrl, Marketplace } from "@valuescope/contracts";
 
-export type CanonicalUrl =
-  | { readonly kind: "asin"; readonly asin: Asin; readonly url: string } // url = https://<host>/dp/<ASIN>
-  | { readonly kind: "url"; readonly url: string } // stable product-like page; url is the hash input
+/** Result of canonicalisation. The brand `CanonicalUrl` (contracts) types the `url` string; this union is the result shape. */
+export type CanonicalizedUrl =
+  | { readonly kind: "asin"; readonly asin: Asin; readonly url: CanonicalUrl } // url = https://<host>/dp/<ASIN>
+  | { readonly kind: "url"; readonly url: CanonicalUrl } // stable product-like page; url is the hash input
   | { readonly kind: "none" }; // no URL identity
 
-const NONE: CanonicalUrl = { kind: "none" };
+const NONE: CanonicalizedUrl = { kind: "none" };
 
 export const MARKETPLACE_HOSTS: Readonly<Record<Marketplace, string>> = { US: "www.amazon.com" };
 
@@ -112,11 +113,11 @@ function clickTarget(query: string, marketplace: Marketplace): Parts | null {
   return v === null ? null : parse(v, marketplace);
 }
 
-export function canonicalizeProductUrl(input: string, marketplace: Marketplace = "US"): CanonicalUrl {
+export function canonicalizeProductUrl(input: string, marketplace: Marketplace = "US"): CanonicalizedUrl {
   const parts = parse(input, marketplace);
   if (!parts) return NONE;
   const host = MARKETPLACE_HOSTS[marketplace];
-  const asinResult = (a: Asin): CanonicalUrl => ({ kind: "asin", asin: a, url: `https://${host}/dp/${a}` });
+  const asinResult = (a: Asin): CanonicalizedUrl => ({ kind: "asin", asin: a, url: `https://${host}/dp/${a}` as CanonicalUrl });
 
   const direct = asinFromPath(parts.path); // rule 3, before shared-shape exclusions
   if (direct) return asinResult(direct);
@@ -133,5 +134,5 @@ export function canonicalizeProductUrl(input: string, marketplace: Marketplace =
   const kept = queryPairs(parts.query).filter((p) => !isTrackingParam(p.key)); // rule 5
   kept.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : a.raw < b.raw ? -1 : a.raw > b.raw ? 1 : 0));
   const qs = kept.length > 0 ? `?${kept.map((p) => p.raw).join("&")}` : "";
-  return { kind: "url", url: `https://${host}${parts.path}${qs}` };
+  return { kind: "url", url: `https://${host}${parts.path}${qs}` as CanonicalUrl };
 }

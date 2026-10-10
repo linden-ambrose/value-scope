@@ -56,3 +56,14 @@ Costs are LIST-PRICE ESTIMATES from the agents' own transcripts (low = cache wri
 Totals (estimate): about $10.3-14.0 list price, of which QA about $5.9-7.5 (Opus review B alone about 40%). Outcomes: QA-A PASS (scaffold/toolchain/D1, 1 correction round: nutrition queue max_retries, test hardening); QA-B FAIL then PASS after 2 correction rounds (1 high defect found only by the Opus review: an ambiguous pack count silently treated as C=1; plus parser prefix/fraction defects, a URL key split, test gaps). Stage 1 install: npm 10.9.9 crashed on vitest@4.1.11; resolved with npm 11.21.0 via npx, no flags, 5 approved packages unchanged.
 No comparable baseline exists for M0, so these numbers show where the cost went, not that the agent system saved anything. Observations: the 154-message Opus review dominated cost (cache reads 13.5M tokens); the high-severity defect it found justified a stronger model, but splitting the review into narrower scopes or reviewing deltas earlier would reduce message count.
 
+
+## M1 (runtime validation, public contracts) delegations, 2026-10-10. Routing: offline fallback / cached (no live Fastino call).
+Scope decision: the user chose Option B. M1 here = validators + public contracts only; repositories H1-H16 and ledger L1-L14 stay in plan M3 (after M2 pure domain). Model sizes below are as dispatched (Sonnet developers; Sonnet QA per risk floor high). Token figures are only the harness notification numbers of the final resume of each agent (not cumulative, not an invoice); no list-price cost estimate was computed for M1 and no comparison with M0 is claimed (different scope, different splits).
+| Agent | Model | Work | Notes |
+|---|---|---|---|
+| product/platform developers | sonnet | query normalisation; queue + page-evidence validators; public API validators, body reader, ApiError builders, typed fixtures | API agent last-resume harness tokens 95.7k |
+| qa-1 (query/URL) | sonnet | PASS, clean | 1 cycle |
+| qa-2 (queue/pages validators) | sonnet | PASS after correction cycle 1 | last resume 45.0k |
+| qa-3 (API validators/errors/fixtures + seam review) | sonnet | PASS after correction cycles 1 and 2 (Retry-After resetsAt requires nowMs) | last resume 46.9k |
+Correction cycles: 2 at most on any component (no issue repeated three times). Accepted residual LOW items: rate_limited retryAfterSeconds is not clamped to 35 days; no test runs buildApiError output against error fixtures or request-body fixtures through validators.
+Final checks: typecheck exit 0; npm test 28 files, 1076 passed, 1 skipped; build exit 0; uv run pytest 1608 passed, 2 xfailed (run before the last errors.ts edit; Python code untouched). QA records for qa-1/2/3 re-checked: fresh.
