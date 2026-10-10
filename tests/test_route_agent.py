@@ -1205,3 +1205,48 @@ def test_reviewed_path_rejections_write_nothing(ctx, repo, tmp_path, monkeypatch
     monkeypatch.setattr(ra, "CACHE_DIR", ctx.log_path.parent)
     assert ra.main(["--record-outcome", "abc123", "--qa", "PASS", "--reviewed", "../outside.md"]) == 2
     assert capsys.readouterr().err.startswith("error:") and not ctx.log_path.exists()
+
+
+# ---- --status (nonsecret live-routing readiness)
+def test_status_key_absent_reports_fallback(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(ra, "CACHE_DIR", tmp_path)
+    monkeypatch.delenv("FASTINO_API_KEY", raising=False)
+    monkeypatch.setattr(ra, "call_glide", lambda *a: pytest.fail("status must not call the network"))
+    assert ra.main(["--status"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["key"] == "NOT set" and out["live_calls_possible"] is False
+    assert "fallback:no_key" in out["next_uncached_routing"] and out["endpoint_host"] == "api.fastino.ai"
+    assert out["cache_entries"] == 0 and out["hint"]
+
+
+def test_status_key_present_never_leaks(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(ra, "CACHE_DIR", tmp_path)
+    monkeypatch.setenv("FASTINO_API_KEY", KEY)
+    monkeypatch.setattr(ra, "call_glide", lambda *a: pytest.fail("status must not call the network"))
+    assert ra.main(["--status"]) == 0
+    raw = capsys.readouterr()
+    out = json.loads(raw.out)
+    assert out["key"] == "set" and out["live_calls_possible"] is True and out["next_uncached_routing"] == "live"
+    assert KEY not in raw.out + raw.err and str(len(KEY)) not in json.dumps({k: v for k, v in out.items() if k not in ("cache_entries", "no_key_fallbacks_logged", "cache_corrupt", "last_20_routing_sources")})
+    assert not (tmp_path / "routing_log.jsonl").exists()  # status writes nothing
+
+
+def test_status_counts_sources_and_no_key_fallbacks(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(ra, "CACHE_DIR", tmp_path)
+    monkeypatch.delenv("FASTINO_API_KEY", raising=False)
+    assert ra.main(["Add spinner", "--type", "ui_component"]) == 0
+    capsys.readouterr()
+    assert ra.main(["--status"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["no_key_fallbacks_logged"] == 1 and out["last_20_routing_sources"]["fallback"] == 1
+
+
+@pytest.mark.parametrize("warn", [5, True, "fallback:no_key", None, {}, [1, 2]])
+def test_status_tolerates_malformed_log_rows_and_writes_nothing(monkeypatch, tmp_path, capsys, warn):
+    monkeypatch.setattr(ra, "CACHE_DIR", tmp_path)
+    monkeypatch.delenv("FASTINO_API_KEY", raising=False)
+    (tmp_path / "routing_log.jsonl").write_text(json.dumps({"kind": "routing", "source": "fallback", "warn": warn}) + "\n")
+    before = sorted(p.name for p in tmp_path.iterdir())
+    assert ra.main(["--status"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["no_key_fallbacks_logged"] == 0 and sorted(p.name for p in tmp_path.iterdir()) == before

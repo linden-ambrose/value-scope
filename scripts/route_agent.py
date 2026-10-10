@@ -58,6 +58,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 API_URL = "https://api.fastino.ai/v1/systemone"
@@ -499,6 +500,21 @@ def fetch(plan: dict, ctx: Ctx) -> dict:
     return {"answers": None, "err": err, "ms": int((time.monotonic() - t0) * 1000), "usage": {}}
 
 
+def status(ctx: Ctx) -> dict:
+    """Nonsecret readiness report. Never includes the key value, its length or a fingerprint."""
+    cache, corrupt = load_cache(ctx.cache_path)
+    rt = [r for r in read_log(ctx) if r.get("kind") == "routing"]
+    recent = [r.get("source") for r in rt][-20:]
+    counts = {s: recent.count(s) for s in ("glide", "cache", "fallback", "fixed")}
+    no_key = sum(1 for r in rt if isinstance(r.get("warn"), list) and "fallback:no_key" in r["warn"])
+    live = bool(ctx.api_key)
+    return {"key": "set" if live else "NOT set", "live_calls_possible": live,
+            "next_uncached_routing": "live" if live else "fallback (fallback:no_key)",
+            "endpoint_host": urlsplit(API_URL).hostname, "cache_entries": len(cache),
+            "cache_corrupt": corrupt, "last_20_routing_sources": counts, "no_key_fallbacks_logged": no_key,
+            "hint": None if live else "export FASTINO_API_KEY in the shell that launches Claude Code, then restart the session (agents never read .env)"}
+
+
 # ---------------------------------------------------------------- cache
 def load_cache(path: Path) -> tuple[dict, bool]:
     if not path.exists():
@@ -721,6 +737,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--pretty", action="store_true")
     p.add_argument("--verbose", action="store_true")
     p.add_argument("--stats", action="store_true")
+    p.add_argument("--status", action="store_true",
+                   help="Nonsecret live-routing readiness: key set/NOT set, cache size, recent routing sources")
     p.add_argument("--record-outcome", metavar="KEY")
     p.add_argument("--reviewed", help="With --record-outcome: comma list of repo-relative files QA reviewed")
     p.add_argument("--check-reviewed", metavar="KEY", help="fresh|stale|unreviewed for the last QA PASS of KEY")
@@ -897,6 +915,9 @@ def _main(argv: list[str] | None) -> int:
     ctx = Ctx(api_key=os.environ.get("FASTINO_API_KEY") or None, timeout=a.timeout, use_cache=not a.no_cache)
     if a.stats:
         emit(stats(ctx), a.pretty)
+        return 0
+    if a.status:
+        emit(status(ctx), a.pretty)
         return 0
     if a.check_reviewed:
         try:
