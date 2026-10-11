@@ -1,0 +1,65 @@
+{
+  "totalHits": 9,
+  "foods": [
+    {
+      "fdcId": 1001, "dataType": "Branded", "description": "WHEY PROTEIN ISOLATE", "brandOwner": "Acme Nutrition LLC", "brandName": "ACME",
+      "gtinUpc": "036000291452", "servingSize": 30, "servingSizeUnit": "GRM", "householdServingFullText": "1 scoop", "publishedDate": "2019-04-01",
+      "foodNutrients": [
+        {"nutrientId": 1003, "nutrientName": "Protein", "unitName": "G", "value": 80.0},
+        {"nutrientId": 1008, "nutrientName": "Energy", "unitName": "KCAL", "value": 380},
+        {"nutrientId": 2047, "nutrientName": "Energy (Atwater General Factors)", "unitName": "KCAL", "value": 999},
+        {"nutrientId": 1004, "nutrientName": "Total lipid (fat)", "unitName": "G", "value": 5},
+        {"nutrientId": 1093, "nutrientName": "Sodium, Na", "unitName": "MG", "value": 500}
+      ]
+    },
+    {
+      "fdcId": 1002, "dataType": "Branded", "description": "WHEY PROTEIN ISOLATE NEW FORMULA", "brandOwner": "Acme Nutrition LLC",
+      "gtinUpc": "00036000291452", "servingSize": 30, "servingSizeUnit": "g", "publishedDate": "2021-06-15",
+      "foodNutrients": [
+        {"nutrientId": 1003, "unitName": "G", "value": 78.0},
+        {"nutrientId": 1008, "unitName": "KCAL", "value": 370}
+      ]
+    },
+    {
+      "fdcId": 1003, "dataType": "Branded", "description": "WHOLE MILK", "brandOwner": "Dairy Co", "gtinUpc": "012345678905",
+      "servingSize": 240, "servingSizeUnit": "MLT", "publishedDate": "2020-01-10",
+      "foodNutrients": [
+        {"nutrientId": 1003, "unitName": "G", "value": 3.4},
+        {"nutrientId": 1005, "unitName": "G", "value": 4.8},
+        {"nutrientId": 1093, "unitName": "G", "value": 0.044}
+      ]
+    },
+    {
+      "fdcId": 1004, "dataType": "Branded", "description": "PROTEIN BAR", "brandOwner": "Bar Co", "gtinUpc": "4006381333931",
+      "servingSize": 2, "servingSizeUnit": "OZ", "publishedDate": "2020-02-02",
+      "foodNutrients": [{"nutrientId": 1003, "unitName": "G", "value": 10}]
+    },
+    {
+      "fdcId": 1005, "dataType": "Branded", "description": "ZERO PROTEIN DRINK", "brandOwner": "Water Co",
+      "servingSize": 100, "servingSizeUnit": "ml",
+      "foodNutrients": [
+        {"nutrientId": 1003, "unitName": "G", "value": 0},
+        {"nutrientId": 1004, "unitName": "G", "value": -1},
+        {"nutrientId": 1005, "unitName": "G", "value": 2}
+      ]
+    },
+    {
+      "fdcId": 1006, "dataType": "Branded", "description": "IMPLAUSIBLE PROTEIN", "servingSize": 30, "servingSizeUnit": "g",
+      "foodNutrients": [{"nutrientId": 1003, "unitName": "G", "value": 150}]
+    },
+    {
+      "fdcId": 1007, "dataType": "Branded", "description": "ABSURD PROTEIN", "servingSize": 30, "servingSizeUnit": "g",
+      "foodNutrients": [{"nutrientId": 1003, "unitName": "G", "value": 5000}]
+    },
+    {
+      "fdcId": 1008, "dataType": "Branded", "description": "KJ ONLY ENERGY", "servingSize": 30, "servingSizeUnit": "g",
+      "foodNutrients": [
+        {"nutrientId": 1008, "unitName": "kJ", "value": 1600},
+        {"nutrientId": 1003, "unitName": "G", "value": 20}
+      ]
+    },
+    "not an object",
+    {"fdcId": "abc", "description": "bad id", "foodNutrients": []},
+    {"fdcId": 1009, "dataType": "Branded", "description": "NaN-ish", "servingSize": 30, "servingSizeUnit": "g", "foodNutrients": [{"nutrientId": 1003, "unitName": "G", "value": "20"}]}
+  ]
+}

@@ -33,7 +33,13 @@ export type StartResult =
   | { readonly kind: "async"; readonly run: ProviderRunRef }
   | { readonly kind: "sync"; readonly records: readonly AmazonProductRecord[]; readonly evidence: Omit<PaginationEvidence, "snapshotRef" | "fetchedAt"> };
 
-export interface PollResult { readonly status: FetchStatus; readonly providerMessage: string | null /* sanitised, logs only */ }
+export interface PollResult {
+  readonly status: FetchStatus;
+  readonly providerMessage: string | null; /* sanitised, logs only */
+  /** false when the provider returned a status string the adapter did not recognise (it is mapped to `running`); absent = true.
+   * The stage bounds the number of consecutive unrecognised polls (data-contracts.md section 7). */
+  readonly statusRecognised?: boolean;
+}
 
 export interface FetchPartRequest { readonly run: ProviderRunRef; readonly offset: number; readonly limit: number | null /* null = rest of the snapshot */ }
 export interface FetchPartResult {

@@ -1,0 +1,39 @@
+[
+  {
+    "asin": "B0AAAAAAA1",
+    "name": "Sanitised Protein Bar Chocolate 12 Count",
+    "brand": "ExampleBrand",
+    "url": "https://www.amazon.com/Example-Bar/dp/B0AAAAAAA1/ref=sr_1_1?keywords=protein+bar&qid=1",
+    "image": "https://m.media-amazon.com/images/I/example1.jpg",
+    "final_price": 19.99,
+    "initial_price": 24.99,
+    "currency": "USD",
+    "page_number": 1,
+    "rank_on_page": 1,
+    "sponsored": false
+  },
+  {
+    "asin": "B0AAAAAAA2",
+    "name": "Sanitised Whey Protein Powder 5 lb",
+    "brand": "ExampleBrand",
+    "final_price": "$1,299.99",
+    "currency": "USD",
+    "page_number": 2
+  },
+  {
+    "asin": "B0AAAAAAA3",
+    "name": "Sanitised Item With Marker Only",
+    "url": "https://www.amazon.com/Example/dp/B0AAAAAAA3/ref=sr_1_126",
+    "final_price": "0",
+    "currency": "USD"
+  },
+  "not an object",
+  null,
+  {
+    "asin": "B0AAAAAAA1",
+    "name": "Sanitised Protein Bar Chocolate 12 Count (duplicate listing)",
+    "final_price": 21.5,
+    "currency": "USD",
+    "page_number": 3
+  }
+]

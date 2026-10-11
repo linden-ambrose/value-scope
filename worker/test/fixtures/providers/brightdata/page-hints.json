@@ -1,0 +1,17 @@
+{
+  "pagesRequested": 3,
+  "cases": [
+    { "name": "page 2 from provider field", "body": { "asin": "B0AAAAAAA1", "page_number": 2 }, "page": 2, "evidence": "provider_page_field" },
+    { "name": "digit string", "body": { "asin": "B0AAAAAAA1", "page_number": "2" }, "page": 2, "evidence": "provider_page_field" },
+    { "name": "out of range 99", "body": { "asin": "B0AAAAAAA1", "page_number": 99 }, "page": null, "evidence": "none" },
+    { "name": "zero", "body": { "asin": "B0AAAAAAA1", "page_number": 0 }, "page": null, "evidence": "none" },
+    { "name": "negative", "body": { "asin": "B0AAAAAAA1", "page_number": -1 }, "page": null, "evidence": "none" },
+    { "name": "fraction", "body": { "asin": "B0AAAAAAA1", "page_number": 2.5 }, "page": null, "evidence": "none" },
+    { "name": "conflicting aliases", "body": { "asin": "B0AAAAAAA1", "page_number": 1, "page": 3 }, "page": null, "evidence": "none" },
+    { "name": "agreeing aliases", "body": { "asin": "B0AAAAAAA1", "page_number": 2, "page": "2" }, "page": 2, "evidence": "provider_page_field" },
+    { "name": "ref marker only (PD15)", "body": { "asin": "B0AAAAAAA1", "url": "https://www.amazon.com/x/dp/B0AAAAAAA1/ref=sr_1_126" }, "page": null, "evidence": "none" },
+    { "name": "ref marker in url with page field", "body": { "asin": "B0AAAAAAA1", "url": "https://www.amazon.com/x/dp/B0AAAAAAA1/ref=sr_3_5", "page_number": 1 }, "page": 1, "evidence": "provider_page_field" },
+    { "name": "spoofed type", "body": { "asin": "B0AAAAAAA1", "page_number": { "$gt": 0 } }, "page": null, "evidence": "none" },
+    { "name": "boolean", "body": { "asin": "B0AAAAAAA1", "page_number": true }, "page": null, "evidence": "none" }
+  ]
+}

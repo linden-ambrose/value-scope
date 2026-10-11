@@ -583,6 +583,31 @@ New approval gate **G-LIVE-SCRAPE** (implementation-plan.md section 1): the user
 
 Residual risk after all controls (stated, not hidden): (1) consumption outside the app (other products in the shared pool, manual tests); (2) the unknown policy for failed/empty/partial deliveries (U23) and for sponsored/duplicate records (U24); (3) the reset timezone (U22); (4) estimate error (mitigated by the 10 percent margin, drift alerts, and reconciliation, but not eliminated); (5) the hard stop at exhaustion is verified for UNFUNDED accounts only; if the account were ever funded, usage would silently continue at PAYG rates (V4), which is why rows 2 to 5 are a gate and why an unexpected non-zero balance must trip the switch.
 
+### 12.1 Launch-readiness matrix (M4 closeout; live scraping is BLOCKED)
+
+Local code guards are implemented and tested offline; NO external billing guarantee is verified. Every UNVERIFIED row blocks enabling any live scrape; `SCRAPING_ENABLED` stays `"false"`.
+
+| # | Item | Code status (M4) | External verification | Owner to resolve |
+|---|---|---|---|---|
+| 1 | `SCRAPING_ENABLED` true only for the exact string `"true"`; live transport must also be injected (`liveTransportEnabled === true`); keys in env never allow a call | implemented + tested (`providers/config.ts`, `stages/gate.ts`) | n/a | M5 composition root must build config only via `readProviderConfig` |
+| 2 | `consumeReservedTrigger` before any provider request; only `startGuarded` calls `.start(`; poll/fetch need a persisted run binding | implemented + tested (admission bypass hunt by Opus QA found none) | n/a | M5 must call the stage functions only |
+| 3 | L4 reconcile only after the snapshot is `ingested`, from persisted `delivered_units`; `autoTrip` after; errors => `reconcile_pending` (never success) | implemented + tested in the stage | n/a | M5 sweeper/consumer wiring; alert sink |
+| 4 | `delivered > estimated` alert (bounded, secret-free) | implemented (stage result + logger event) | n/a | M5: route to a human-visible sink |
+| 5 | U22 reset timezone | not applicable to code | UNVERIFIED | user: confirm in the Bright Data account/docs |
+| 6 | U23 are empty or failed deliveries charged | drift policy treats ambiguous empties as anomalous; legit empties excluded; 5-in-a-row streak trips | UNVERIFIED (hard gate; also see the drift limitation in section 10) | user: Billing Overview / written provider answer |
+| 7 | U25 record-cap semantics (does the cap stop delivery or bill overage) | none | UNVERIFIED | user |
+| 8 | U26 an authoritative usage figure | manual L8 reconcile only | UNVERIFIED | user |
+| 9 | Funding / payment-method protection (no card or funded balance that could incur overage) | none (ledger cannot enforce provider billing) | UNVERIFIED | user: account-level hard cap / no payment method |
+| 10 | U5/U23 snapshot DOWNLOADS billed or not (the stage downloads in 20-record parts; the adapter reuses one parsed snapshot per ref for 60 s, but a new isolate/TTL/retry re-downloads) | bounded by the cache; ledger counts each persisted record once | UNVERIFIED: if downloads are billed the ledger UNDER-counts | user; keep the regular manual L8 billing reconcile mandatory |
+| 11 | U10 do batched statements each count toward the 50 per invocation; U1 CPU to parse whole snapshots on Free | stage keeps <= 45 counted statements (measured) | UNVERIFIED | M9 spike on the real plan |
+| 12 | U20 the explicit empty-page signal (`empty_pages` wrapper key is a PLACEHOLDER) | R6 effectively off until a real signal is recorded | UNVERIFIED | M9 recorded sample |
+| 13 | Provider response/field shapes (U5, U6, U11, U12, U17) | tolerant adapters + hand-authored fixtures | UNVERIFIED | M9 recorded sample |
+| 14 | Download of a snapshot that is not yet `ready` (a partial 200 instead of the documented 202 would be cached for up to 60 s by the adapter and could confirm a truncated listing; safety rests on the stage's poll-ready gate) | stage polls to `ready` before any fetchPart; 202/non-2xx/invalid bodies never cached | UNVERIFIED | M9 recorded sample; ops before live |
+
+**DECISION F1 (needs the user; found by the final Opus verification).** Section 10 says in-flight jobs with a persisted provider reference keep polling and ingesting when the switch is off. The M4 transport wiring (`selectHttpClient`, and the M5 constraint above) gives EVERY provider request the deny client unless `SCRAPING_ENABLED` is exactly `"true"` AND a live transport is injected, so with the switch off an in-flight run fails closed at its next poll/download: the entry is HELD (never released), the ref is kept, the listing is failed, the job fails with a code, and a re-download is possible later via admin late-ingest. No charge can result. Options: (a) give poll/download a separate transport predicate (validated config + `liveTransportEnabled`, independent of `scrapingEnabled`; new triggers stay gated) so paid runs are completed, at the cost that the kill switch no longer stops downloads (and download billing is UNVERIFIED, row 10); (b) amend section 10: config-off is a hard stop for ALL provider traffic, in-flight runs are held and recovered by admin late-ingest after re-enabling (safer while row 10 is unverified; loses the in-flight run's data until then). M4 ships with behaviour (b) (fail closed, tested); the ledger and drift guards are unaffected either way.
+
+M5 constraints recorded by QA: deterministic `newSnapshotId`; the consumer's own claim/ack statements must fit in the 5 spare statements; dispatch by persisted job stage; `failJob(..., null)` only on admin routes; wire `liveCallsAllowed` at the composition root (pick the deny client unless it returns true) with its own test.
+
 ## 13. Availability and abuse (flood of distinct junk queries)
 
 Because the allowance is a hard monthly pool, the attack is "burn the pool with distinct junk queries" (availability, not cost). Mitigations, none of which is a fixed searches-per-day number:

@@ -1,0 +1,243 @@
+// USDA FoodData Central (branded) NutritionProvider. docs/nutrition-normalization.md section 5.1.
+// Basis comes ONLY from servingSizeUnit (g/grm => per_100g, ml/mlt => per_100ml, else basisIssue 'unknown').
+// Network only through the injected HttpClient; the API key comes from an injected opaque getter (never env, never logged).
+import type { Gtin14, NutrientAmounts, NutritionFacts, NutritionId } from "@valuescope/contracts";
+import type { CallBudget, NutritionCandidate, NutritionProvider, NutritionQuery, ProviderResult, ProviderSignal } from "../../internal/providers";
+import { normalizeGtin } from "../../domain/gtin";
+import { assertNoDemoKey } from "../config";
+import { convertQuantity, parseUnit } from "../../domain/units";
+import type { HttpClient } from "../http-types";
+import {
+  aborted, classifyStatus, cleanText, DEFAULT_TTL_MS, fail, hasAnyAmount, isRecord, MAX_ITEMS_PER_RESPONSE, MAX_NUTRIENT_ENTRIES,
+  MAX_RESPONSE_BYTES, NO_AMOUNTS, parseJson, REQUEST_TIMEOUT_MS, sanitiseAmounts, toEpoch, trimGtin,
+} from "./common";
+
+export const USDA_SEARCH_URL = "https://api.nal.usda.gov/fdc/v1/foods/search";
+
+export interface UsdaProviderOptions {
+  readonly http: HttpClient;
+  /** Opaque secret getter (Worker secret binding wired at the composition root). null/empty/demo key (assertNoDemoKey) => refused before any request. */
+  readonly getApiKey: () => string | null;
+  readonly now?: () => number;
+  readonly ttlMs?: number;
+}
+
+export interface UsdaFood {
+  readonly fdcId: number;
+  /** Valid ISO publishedDate, else null (an invalid or absent value is "undated", never replaced by modifiedDate here). */
+  readonly published: string | null;
+  /** Valid ISO modifiedDate, else null. Only compared between records that both lack a valid publishedDate. */
+  readonly modified: string | null;
+  readonly facts: Omit<NutritionFacts, "fetchedAt" | "expiresAt">;
+  readonly brand: string | null;
+}
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isoDate = (v: unknown): string | null => (typeof v === "string" && ISO_DATE.test(v.trim()) ? v.trim() : null);
+
+const CAL_IDS = [1008, 2047, 2048] as const;
+const NUTRIENT_IDS = { proteinG: [1003], fatG: [1004], carbsG: [1005], fiberG: [1079], sugarG: [2000, 1063], sodiumMg: [1093] } as const;
+
+/** Convert a USDA mass amount to grams or milligrams. Units are converted only within the mass kind; anything else is missing. */
+function massTo(value: number, unitName: unknown, target: "g" | "mg"): number | null {
+  if (value === 0) return massTo(1, unitName, target) === null ? null : 0; // Quantity needs > 0: validate the unit, keep verified zero
+  if (typeof unitName !== "string") return null;
+  const u = unitName.trim().toLowerCase();
+  let grams: number;
+  if (u === "ug" || u === "mcg" || u === "µg" || u === "μg") grams = value / 1e6;
+  else {
+    const unit = parseUnit(u);
+    if (unit === null || (unit !== "g" && unit !== "mg" && unit !== "kg")) return null;
+    const c = convertQuantity({ value, unit }, "g");
+    if (!c.ok) return null;
+    grams = c.quantity.value;
+  }
+  const out = target === "g" ? grams : grams * 1000;
+  return Number.isFinite(out) ? out : null;
+}
+
+function amountsFrom(nutrients: unknown): NutrientAmounts {
+  if (!Array.isArray(nutrients)) return NO_AMOUNTS;
+  const entries = nutrients.slice(0, MAX_NUTRIENT_ENTRIES).filter(isRecord);
+  const find = (ids: readonly number[]): Record<string, unknown> | null =>
+    entries.find((e) => typeof e["nutrientId"] === "number" && ids.includes(e["nutrientId"])) ?? null; // first in array order wins
+  const raw = (e: Record<string, unknown> | null): number | null => {
+    if (e === null) return null;
+    const v = typeof e["value"] === "number" ? e["value"] : e["amount"];
+    return typeof v === "number" && Number.isFinite(v) ? v : null;
+  };
+  const mass = (ids: readonly number[], target: "g" | "mg"): number | null => {
+    const e = find(ids);
+    const v = raw(e);
+    return e === null || v === null ? null : massTo(v, e["unitName"], target);
+  };
+  const calE = find(CAL_IDS);
+  const calV = raw(calE);
+  const kcal = calE !== null && calV !== null && typeof calE["unitName"] === "string" && calE["unitName"].trim().toLowerCase() === "kcal" ? calV : null;
+  return {
+    proteinG: mass(NUTRIENT_IDS.proteinG, "g"),
+    caloriesKcal: kcal,
+    fatG: mass(NUTRIENT_IDS.fatG, "g"),
+    carbsG: mass(NUTRIENT_IDS.carbsG, "g"),
+    fiberG: mass(NUTRIENT_IDS.fiberG, "g"),
+    sugarG: mass(NUTRIENT_IDS.sugarG, "g"),
+    sodiumMg: mass(NUTRIENT_IDS.sodiumMg, "mg"),
+  };
+}
+
+/** Strictly validate one food entry. Unknown shapes, absurd magnitudes or no usable nutrient => null (never a guess). */
+export function parseUsdaFood(food: unknown): UsdaFood | null {
+  if (!isRecord(food)) return null;
+  const id = food["fdcId"];
+  if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return null;
+  if (food["dataType"] !== undefined && food["dataType"] !== "Branded") return null;
+  const unit = typeof food["servingSizeUnit"] === "string" ? food["servingSizeUnit"].trim().toLowerCase() : null;
+  const kind = unit === "g" || unit === "grm" ? "per_100g" : unit === "ml" || unit === "mlt" ? "per_100ml" : null;
+  const amounts = sanitiseAmounts(amountsFrom(food["foodNutrients"]), true);
+  if (amounts === null || !hasAnyAmount(amounts)) return null;
+  const g = normalizeGtin(typeof food["gtinUpc"] === "string" || typeof food["gtinUpc"] === "number" ? food["gtinUpc"] : null);
+  const brand = cleanText(food["brandName"]) ?? cleanText(food["brandOwner"]);
+  return {
+    fdcId: id,
+    published: isoDate(food["publishedDate"]),
+    modified: isoDate(food["modifiedDate"]),
+    brand,
+    facts: {
+      nutritionId: `usda_fdc:${id}` as NutritionId,
+      source: "usda_fdc",
+      sourceRef: String(id),
+      basis: kind === null ? null : { kind },
+      basisIssue: kind === null ? "unknown" : null,
+      amounts,
+      servingsPerPackage: null, // never inferred from USDA search records
+      name: cleanText(food["description"]),
+      brand,
+      gtin: g.ok ? g.gtin : null,
+    },
+  };
+}
+
+export function parseUsdaFoods(body: string): readonly UsdaFood[] | null {
+  const j = parseJson(body);
+  if (!j.ok || !isRecord(j.value) || !Array.isArray(j.value["foods"])) return null;
+  const out: UsdaFood[] = [];
+  for (const f of j.value["foods"].slice(0, MAX_ITEMS_PER_RESPONSE)) {
+    const p = parseUsdaFood(f);
+    if (p !== null) out.push(p);
+  }
+  return out;
+}
+
+/**
+ * True when `a` should replace `b`, comparing like with like: publishedDate vs publishedDate when both are validly dated;
+ * a validly published record beats one without; when neither has a valid publishedDate, modifiedDate the same way;
+ * remaining ties go to the highest fdcId.
+ */
+function newer(a: UsdaFood, b: UsdaFood): boolean {
+  if (a.published !== null && b.published !== null && a.published !== b.published) return a.published > b.published;
+  if ((a.published === null) !== (b.published === null)) return a.published !== null;
+  if (a.published === null) {
+    if (a.modified !== null && b.modified !== null && a.modified !== b.modified) return a.modified > b.modified;
+    if ((a.modified === null) !== (b.modified === null)) return a.modified !== null;
+  }
+  return a.fdcId > b.fdcId;
+}
+
+/** One record per fdcId and per valid GTIN (newest publishedDate, fallback modifiedDate, then highest fdcId). Order is stable. */
+export function dedupeUsdaFoods(foods: readonly UsdaFood[]): readonly UsdaFood[] {
+  const byKey = new Map<string, UsdaFood>();
+  const order: string[] = [];
+  for (const f of foods) {
+    const key = f.facts.gtin !== null ? `g:${f.facts.gtin}` : `i:${f.fdcId}`;
+    const cur = byKey.get(key);
+    if (cur === undefined) {
+      byKey.set(key, f);
+      order.push(key);
+    } else if (newer(f, cur)) byKey.set(key, f);
+  }
+  return order.map((k) => byKey.get(k) as UsdaFood);
+}
+
+function toCandidate(f: UsdaFood, wanted: readonly Gtin14[], fetchedAt: number, ttlMs: number): NutritionCandidate {
+  const facts: NutritionFacts = { ...f.facts, fetchedAt: toEpoch(fetchedAt), expiresAt: toEpoch(fetchedAt + ttlMs) };
+  return { facts, candidateName: facts.name, candidateBrand: facts.brand, gtinMatch: facts.gtin !== null && wanted.includes(facts.gtin) };
+}
+
+export function createUsdaProvider(o: UsdaProviderOptions): NutritionProvider {
+  const now = o.now ?? (() => Date.now());
+  const ttl = o.ttlMs ?? DEFAULT_TTL_MS;
+
+  const searchOnce = async (text: string, key: string, signal: ProviderSignal): Promise<ProviderResult<readonly UsdaFood[]>> => {
+    const res = await o.http.request(
+      {
+        method: "POST",
+        url: USDA_SEARCH_URL,
+        headers: { "content-type": "application/json", "x-api-key": key },
+        body: JSON.stringify({ query: text, dataType: ["Branded"], pageSize: 20 }),
+        timeoutMs: REQUEST_TIMEOUT_MS,
+        maxResponseBytes: MAX_RESPONSE_BYTES,
+      },
+      signal,
+    );
+    if (!res.ok) return res;
+    const bad = classifyStatus(res.value);
+    if (bad !== null) return { ok: false, error: bad };
+    const foods = parseUsdaFoods(res.value.body);
+    if (foods === null) return fail("invalid_payload", "usda_payload_invalid");
+    return { ok: true, value: foods };
+  };
+
+  return {
+    source: "usda_fdc",
+    async lookup(query: NutritionQuery, budget: CallBudget, signal: ProviderSignal): Promise<ProviderResult<readonly NutritionCandidate[]>> {
+      const key = o.getApiKey();
+      if (typeof key !== "string" || key.trim() === "") return fail("permanent", "usda_key_unavailable");
+      try {
+        assertNoDemoKey(key); // the demo-key literal lives only in providers/config.ts
+      } catch {
+        return fail("permanent", "usda_key_unavailable");
+      }
+      if (aborted(signal)) return fail("transient", "aborted");
+
+      const gtinQueries = query.gtins.slice(0, 2).map((g) => trimGtin(g, 12));
+      const title = cleanText([query.brand, query.title].filter((x): x is string => typeof x === "string").join(" "));
+      const collected: UsdaFood[] = [];
+      let denied = false;
+      let calls = 0;
+      const run = async (text: string): Promise<ProviderResult<readonly UsdaFood[]> | null> => {
+        if (aborted(signal)) return fail("transient", "aborted");
+        if (!(await budget.reserve(1))) {
+          denied = true;
+          return null;
+        }
+        calls++;
+        return searchOnce(text, key, signal);
+      };
+      const matched = (): boolean => dedupeUsdaFoods(collected).some((f) => f.facts.gtin !== null && query.gtins.includes(f.facts.gtin));
+
+      const texts = [...gtinQueries];
+      for (let i = 0; i < texts.length + 1; i++) {
+        let text: string | null;
+        if (i < texts.length) text = texts[i] ?? null;
+        else text = !matched() && title !== null ? title : null; // title search only when no exact GTIN record was found
+        if (text === null) continue;
+        const r = await run(text);
+        if (r === null) break;
+        if (!r.ok) {
+          // Conservative: an upstream error is reported as the error even when an earlier query returned a valid empty
+          // result (an unanswered fallback is not a proven "no match"); the caller retries.
+          if (collected.length === 0) return r;
+          break; // keep the valid candidates already collected
+        }
+        collected.push(...r.value);
+        if (i < texts.length && matched()) {
+          // an exact-GTIN record is in hand: skip remaining GTIN queries and the title search
+          break;
+        }
+      }
+      if (calls === 0 && denied) return fail("rate_limited", "call_budget_exhausted");
+      const at = now();
+      return { ok: true, value: dedupeUsdaFoods(collected).map((f) => toCandidate(f, query.gtins, at, ttl)) };
+    },
+  };
+}

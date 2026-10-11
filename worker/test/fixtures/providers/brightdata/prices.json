@@ -1,0 +1,18 @@
+{
+  "cases": [
+    { "name": "number", "raw": 19.99, "currency": "USD", "state": "verified", "amountMinor": 1999 },
+    { "name": "formatted with symbol and grouping", "raw": "$1,299.99", "currency": "USD", "state": "verified", "amountMinor": 129999 },
+    { "name": "plain string", "raw": "24.5", "currency": "USD", "state": "verified", "amountMinor": 2450 },
+    { "name": "zero string", "raw": "0", "currency": "USD", "state": "missing" },
+    { "name": "zero number", "raw": 0, "currency": "USD", "state": "missing" },
+    { "name": "negative string", "raw": "-5", "currency": "USD", "state": "missing" },
+    { "name": "negative number", "raw": -5, "currency": "USD", "state": "missing" },
+    { "name": "text", "raw": "Currently unavailable", "currency": "USD", "state": "missing" },
+    { "name": "range", "raw": "$5.00 - $9.00", "currency": "USD", "state": "missing" },
+    { "name": "too many decimals", "raw": "1.999", "currency": "USD", "state": "missing" },
+    { "name": "object", "raw": { "value": 5 }, "currency": "USD", "state": "missing" },
+    { "name": "absent", "raw": null, "currency": "USD", "state": "missing" },
+    { "name": "currency absent assumes marketplace currency, unverified", "raw": 10, "currency": null, "state": "unverified", "amountMinor": 1000 },
+    { "name": "unsupported currency", "raw": 10, "currency": "ZZZ", "state": "missing" }
+  ]
+}

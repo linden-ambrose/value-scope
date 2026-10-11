@@ -1,0 +1,49 @@
+{
+  "cases": [
+    {
+      "name": "per serving panel with units and servings per container",
+      "body": { "asin": "B0AAAAAAA1", "nutrition_facts": { "amount_per": "Amount per serving", "serving_size": "1 bar (60 g)", "servings_per_container": "12", "calories": "200 kcal", "protein": "20 g", "total_fat": "8 g", "carbohydrates": "20000 mg", "sodium": "0.2 g" } },
+      "expect": { "basisKind": "per_serving", "basisIssue": null, "proteinG": 20, "caloriesKcal": 200, "fatG": 8, "carbsG": 20, "sodiumMg": 200, "servingsPerPackage": 12 }
+    },
+    {
+      "name": "per 100 g with numeric values",
+      "body": { "asin": "B0AAAAAAA1", "nutrition": { "basis": "Per 100g", "protein": 21.5, "calories": 380 } },
+      "expect": { "basisKind": "per_100g", "basisIssue": null, "proteinG": 21.5, "caloriesKcal": 380 }
+    },
+    {
+      "name": "two numeric tokens in one value is missing, not the first token",
+      "body": { "asin": "B0AAAAAAA1", "nutrition": { "basis": "Per 100g", "protein": "per 100g: 21.5g", "calories": "380 kcal", "fat": "10 g" } },
+      "expect": { "basisKind": "per_100g", "basisIssue": null, "proteinG": null, "caloriesKcal": 380, "fatG": 10 }
+    },
+    {
+      "name": "only one macro is not a panel",
+      "body": { "asin": "B0AAAAAAA1", "nutrition": { "basis": "Per 100g", "protein": "20 g" } },
+      "expect": null
+    },
+    {
+      "name": "no basis phrase",
+      "body": { "asin": "B0AAAAAAA1", "nutrients": { "protein": "20 g", "calories": "200" } },
+      "expect": { "basisKind": null, "basisIssue": "unknown", "proteinG": 20, "caloriesKcal": 200 }
+    },
+    {
+      "name": "mixed basis phrases",
+      "body": { "asin": "B0AAAAAAA1", "nutrition": { "basis": "Per 100g", "amount_per": "Amount per serving", "protein": "20 g", "calories": "200" } },
+      "expect": { "basisKind": null, "basisIssue": "mixed", "proteinG": 20, "caloriesKcal": 200 }
+    },
+    {
+      "name": "negative value is missing",
+      "body": { "asin": "B0AAAAAAA1", "nutrition": { "basis": "per serving", "protein": "-20 g", "calories": "200", "fat": "5" } },
+      "expect": { "basisKind": "per_serving", "basisIssue": null, "proteinG": null, "caloriesKcal": 200, "fatG": 5 }
+    },
+    {
+      "name": "name/value list container",
+      "body": { "asin": "B0AAAAAAA1", "product_details": { "nutritionFacts": { "title": "Per 100 ml", "items": [ { "name": "Protein", "value": "25 g" }, { "name": "Calories", "value": "150" } ] } } },
+      "expect": { "basisKind": "per_100ml", "basisIssue": null, "proteinG": 25, "caloriesKcal": 150 }
+    },
+    {
+      "name": "no container",
+      "body": { "asin": "B0AAAAAAA1", "name": "Protein 20 g calories 200" },
+      "expect": null
+    }
+  ]
+}

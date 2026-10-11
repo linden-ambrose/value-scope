@@ -1,0 +1,7 @@
+{
+  "data": [
+    { "asin": "B0AAAAAAA1", "name": "Sanitised One", "final_price": 5.0, "currency": "USD", "page_number": 1 },
+    { "asin": "B0AAAAAAA2", "name": "Sanitised Two", "final_price": 6.0, "currency": "USD", "page_number": 2 }
+  ],
+  "empty_pages": [3, 2, 99, 0, "3", 1.5]
+}

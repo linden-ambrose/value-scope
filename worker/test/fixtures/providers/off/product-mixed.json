@@ -1,0 +1,8 @@
+{
+  "status": 1, "code": "4006381333931",
+  "product": {
+    "code": "4006381333931", "product_name": "Granola Bar", "brands": "Brand Two", "quantity": "6 x 30 g",
+    "serving_quantity": "30", "serving_size": "30 g",
+    "nutriments": {"proteins_serving": 6, "carbohydrates_100g": 40, "fat_serving": 2, "energy-kcal_100g": 410}
+  }
+}

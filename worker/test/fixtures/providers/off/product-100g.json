@@ -1,0 +1,11 @@
+{
+  "status": 1, "code": "5449000000996",
+  "product": {
+    "code": "5449000000996", "product_name": "Protein Yogurt", "brands": "Brand One", "quantity": "500 g", "product_quantity_unit": "g",
+    "serving_quantity": "125", "serving_size": "125 g",
+    "nutriments": {
+      "proteins_100g": 10.5, "proteins_serving": 13.1, "proteins": 99,
+      "carbohydrates_100g": 4, "fat_serving": 2, "energy-kcal_100g": 90, "sodium_100g": 0.05, "sugars_100g": "3,5"
+    }
+  }
+}

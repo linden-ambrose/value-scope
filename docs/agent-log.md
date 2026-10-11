@@ -126,3 +126,20 @@ Harness tokens of each agent's LAST resume (not cumulative, not cost; no list-pr
 | qa ingest/limits | sonnet | PASS, PASS | 176k |
 | qa seam | sonnet | FAIL (D1 legit_empty unreachable, D2 failListing/fence), then PASS x3 | 144k |
 The seam review found what component reviews and passing tests could not: the authorised drift policy was dead code until parts_total/empty-final-part writers existed. Same-issue correction cycles never exceeded 3.
+
+## M4 (providers, guarded stage, no live scraping) delegations, 2026-10-11. Routing: GLiDE batch returned `fallback:no_key` (the key was not present in this session's process; GLiDE not contacted); assignments by Overseer judgement against the fallback table; QA floors applied manually (critical hazard => Opus). One API rate-limit interruption cut the stage developer twice; the tree was checked and the agent resumed. Harness tokens of each agent's LAST resume (not cumulative, not cost; no list-price estimate computed; no savings claims).
+| Agent | Model | Work | Correction cycles | Last-resume tokens |
+|---|---|---|---|---|
+| platform-developer | sonnet | providers/{http,net-guard,config}.ts, secrets scanner, network guard | 2 | 59k |
+| product-developer | sonnet | search adapter (Bright Data), fake, normaliser, snapshot cache | 2 | 152k |
+| nutrition-developer | sonnet | USDA/OFF/listing/fake, CallBudget | 2 | 113k |
+| platform-developer (new) | opus | stages/{gate,trigger,ingest,run-store,statements}, 110 tests | 3 | 325k |
+| platform-developer, nutrition-developer, product-developer (new) | sonnet | e2e real-adapter test, nutrition persistence contract test, cache fix | 1 | 81k / 78k / 14k |
+| qa http/config | opus | FAIL (redirects, guard, scanner, allowlist), PASS qualified, PASS | 3 | 57k / 88k / 96k |
+| qa search adapter | sonnet | FAIL (post-send permanent => release), PASS | 2 | 80k / 89k |
+| qa nutrition | sonnet | FAIL (concurrent budget), PASS | 2 | 59k / 68k |
+| qa stage | opus | FAIL (statement budget, fencing, gate order), FAIL (lease renewal), PASS | 3 | 149k / 204k / 204k |
+| qa seam | sonnet | PASS qualified (2 test gaps), then PASS on closing changes | 2 | 94k / 98k |
+Defects the reviews found that tests had not: redirect credential forwarding, non-fenced host allowlist, post-send `permanent` treated as proven rejection (release of a possibly-accepted scrape), concurrent CallBudget over-grant, 59-80 D1 statements per delivery (limit 50), unrenewed lease between parts, resume race finalising a truncated listing, per-part full downloads (cache) and a final-part cache eviction (second download), zero macros treated as missing (my own brief error, corrected).
+
+### M4 finalization pass (2026-10-11). Routing: `fallback:no_key` (key not set in this process; GLiDE not contacted). Fixes found by re-verifying the final bytes: forgeable live gate (any plain object with scrapingEnabled/liveTransportEnabled true opened it) => validated-config WeakSet + `selectHttpClient` (deny by default); placeholder `empty_pages` proof removed (adapter always emits no proof); allowedPorts validation; honest in-flight test + F1 decision recorded. Tokens are the last-resume harness figures (not cost): platform 36k/26k, product 29k; qa opus 80k (+ final mechanical check). Same-issue cycles: 1.

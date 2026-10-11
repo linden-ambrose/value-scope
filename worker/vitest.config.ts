@@ -23,6 +23,7 @@ export default defineConfig({
       {
         test: {
           name: "node",
+          setupFiles: ["test/unit/setup-network-guard.ts"],
           include: ["test/unit/**/*.test.ts"],
           environment: "node",
         },

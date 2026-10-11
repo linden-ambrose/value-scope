@@ -1,0 +1,13 @@
+{
+  "count": 5,
+  "products": [
+    {"code": "5449000000996", "product_name": "Protein Yogurt", "brands": "Brand One", "quantity": "1 L", "nutriments": {"proteins_100g": 10.5}},
+    {"code": "012345678905", "product_name": "Milk", "brands": "Dairy Co", "quantity": "1 L", "nutriments": {"proteins_100g": 3.4, "fat_100g": 3.6}},
+    {"code": "111", "product_name": "Bad code", "nutriments": {"proteins_100g": 5}},
+    {"code": "4006381333931", "product_name": "Unknown unit", "nutriments": {"proteins_100g": 7}},
+    {"code": "5000112637922", "product_name": "Over 100", "quantity": "100 g", "nutriments": {"proteins_100g": 140, "carbohydrates_100g": 1}},
+    {"code": "5000112637939", "product_name": "Zero", "quantity": "100 g", "nutriments": {"proteins_100g": 0}},
+    {"code": "5000112637946", "product_name": "No nutriments", "quantity": "100 g"},
+    "junk"
+  ]
+}
