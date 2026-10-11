@@ -403,7 +403,10 @@ export interface AutoTripDecision {
 
 /**
  * (a) uncertain > uncertainTripPct x allowance (strict; 500 of 5,000 does not trip, 501 does);
- * (b) mean absolute drift of the last 5 reconciled snapshots > driftTripPct (strict; needs exactly 5 samples);
+ * (b) LEGACY mean-drift rule (M2): mean absolute drift of the last 5 reconciled snapshots > driftTripPct (strict; needs exactly 5
+ *     samples). SUPERSEDED in M3 by domain/drift.evaluateDriftTrip (4-of-5 anomalous / 5-consecutive-proven-empty, docs/provider-budget.md
+ *     section 10): the ledger's autoTrip passes `recentDrift: []` so this rule never runs there; a new caller MUST do the same and use
+ *     evaluateDriftTrip, otherwise the old rule is resurrected;
  * (c) used >= allowance; (d) manual reconcile consumed > ceiling (strict).
  * Unusable numbers trip with `unknown_state` (fail closed).
  */

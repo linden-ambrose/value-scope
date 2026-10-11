@@ -95,3 +95,34 @@ Harness tokens of the last resume of each agent (not cumulative, not cost; no li
 | qa budget | opus | qualified PASS, then PASS | 1 | 45k / 56k |
 | qa freshness+leakage, pagination+matching, number parity, seam | sonnet | PASS (parity: qualified, values hand-verified because the QA guard blocks Python execution) | 0 | 28k / 51k / 77k / 38k |
 Real defect found by the new leakage test: toPublicResult passed extra input properties through (5 places); fixed. Plan section 3.1 gap found: numeric-string page hints; fixed.
+
+## M3 (D1 repositories H1-H16, ledger L1-L14, drift classification) delegations, 2026-10-10. Routing: NO router call (FASTINO_API_KEY present; recurring live use not authorised, key not unset): assignments by Overseer judgement, QA models by the CLAUDE.md floors (critical hazard paid_api_charges => Opus). Not router-enforced.
+Harness tokens of each agent's LAST resume (not cumulative, not cost); no list-price estimate computed; no cross-milestone comparison claimed.
+| Agent | Model | Work | Correction cycles | Last-resume tokens |
+|---|---|---|---|---|
+| data-developer | sonnet | ledger.ts L1-L14 (+drift wiring, L12b, fixes) | 3 | 204k |
+| data-developer | sonnet | drift.ts classifier | 0 (+ratio rule by ledger agent) | 33k |
+| data-developer | sonnet | search.ts H1-H5 | 1 | 59k |
+| product-developer | sonnet | ingest.ts H8/H9/H16 (+embedded panel upsert) | 3 | 174k |
+| nutrition-developer | sonnet | nutrition.ts H10-H14 | 2 | 144k |
+| platform-developer | sonnet | jobs.ts H6/H7/H15 | 4 | 114k |
+| qa ledger+drift | opus | FAIL, qualified PASS, PASS | 3 | 131k / 174k / 191k |
+| qa jobs | opus | FAIL, FAIL, PASS, PASS, PASS | 4 | 78k / 103k / 124k / 137k / 147k |
+| qa search+ingest | sonnet | PASS/conditional FAIL, PASS, PASS | 2 | 102k / 129k / 137k |
+| qa nutrition | sonnet | FAIL (high), PASS, PASS | 2 | 49k / 69k / 86k |
+| qa seam | sonnet | PASS with 4 findings (D1 spend-relevant) | 1 | 108k |
+Real defects found by QA that tests had not: verified from listing_embedded (nutrition), multi-reason trip threw (ledger), no lease fencing / double trigger (jobs), release after provider ref (jobs), under-reservation via unbound request (jobs seam), L12b doc hole, stale materialisation overwrite. Same-issue cycles never exceeded 3.
+
+### M3 closeout pass (same day). Routing: LIVE GLiDE batch (source `glide`, user's standing authorisation for task boundaries only) for the four closeout tasks; recommended Opus for ledger/drift, Sonnet for the rest; applied as recommended. One rate-limit interruption (API 429) cut all four agents: tree checked (one half-edited file repaired), agents resumed.
+Harness tokens of each agent's LAST resume (not cumulative, not cost; no list-price estimate computed).
+| Agent | Model | Work | Last-resume tokens |
+|---|---|---|---|
+| data-developer (new) | opus | drift rule rewrite (4-of-5 anomalous + 5-streak), dc: encoding, trip/clock/release fixes, releaseReserved, L5 accepted-snapshot guard | 125k |
+| platform-developer | sonnet | jobs fencing, one outcome per trigger, honest result labels, search-status binding, releaseReserved switch | 147k |
+| product-developer | sonnet | finalize guards, recordPartsTotal, empty final part, failListing, proof first-writer-wins, e2e test | 223k |
+| data-developer | sonnet | limits.test.ts (FK/params/CHECK/UNIQUE/plans) + hygiene fixes | 151k |
+| qa ledger/drift | opus | PASS qualified (design residuals), PASS (D4) | 234k |
+| qa jobs | opus | PASS, PASS | 187k |
+| qa ingest/limits | sonnet | PASS, PASS | 176k |
+| qa seam | sonnet | FAIL (D1 legit_empty unreachable, D2 failListing/fence), then PASS x3 | 144k |
+The seam review found what component reviews and passing tests could not: the authorised drift policy was dead code until parts_total/empty-final-part writers existed. Same-issue correction cycles never exceeded 3.

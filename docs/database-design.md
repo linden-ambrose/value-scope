@@ -565,7 +565,7 @@ Zero rows returned = another consumer holds the lease, the delivery is early (a 
 2. Idempotency read: `SELECT state FROM budget_ledger WHERE provider=?1 AND period_key=?2 AND entry_id=?3` (entry id = the new `snapshot_id`; a retried consumer reuses the snapshot id stored in `jobs.snapshot_id`). An existing `reserved` entry means the reservation already happened.
 3. Reserve: L3 (atomic check-and-reserve with the class share). No row and no existing entry -> fail the job `search_capacity_reached` (reason `allowance_exhausted` or `headroom_reserved`, classified with L2) and write nothing else: no snapshot row, no provider call.
 3b. Reset the demand signal (standalone, after L3 succeeded): `UPDATE recent_queries SET requests_since_scrape = 0 WHERE query_key = ?1;`
-4. One `db.batch` (idempotent statements only):
+4. (M3 fencing, closes a gap in this sequence: two consumers across a lease expiry could each reach step 4 with different snapshot ids, and the orphan sweeper could release the reservation before the insert) One `db.batch` whose FIRST statement is a guarded `INSERT ... SELECT ... WHERE EXISTS (the job is `running`, `attempts` equals the claimed attempt, `lease_until >= now`, `snapshot_id` is NULL / the same id / a previous failed or canceled snapshot) AND EXISTS (the ledger entry is still `reserved`)`; the job UPDATE carries the same fence; `changes = 1` on the insert is the only success signal, otherwise the result is `lease_lost` or `reservation_lost` and NO trigger is issued. The provider call function requires the `ReservedTrigger` that only this step can produce and consumes it (single use). Statements (idempotent):
 
 ```sql
 INSERT INTO fetch_snapshots (snapshot_id, search_id, job_id, provider, status, pages_requested, requested_at)
