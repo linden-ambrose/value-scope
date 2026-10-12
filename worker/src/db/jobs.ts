@@ -202,6 +202,7 @@ export async function failJob(db: Db, clock: Clock, jobId: string, code: JobFail
 
 export interface JobState {
   readonly jobId: string;
+  readonly searchId: string;
   readonly status: JobStatus;
   readonly stage: JobStage;
   readonly attempts: number;
@@ -217,7 +218,7 @@ export async function readJob(db: Db, jobId: string): Promise<JobState | null> {
   const r = await guard("readJob", () =>
     db
       .prepare(
-        `SELECT job_id, status, stage, attempts, resend_count, trigger_attempts, snapshot_id, lease_until, wake_at, deadline_at
+        `SELECT job_id, search_id, status, stage, attempts, resend_count, trigger_attempts, snapshot_id, lease_until, wake_at, deadline_at
          FROM jobs WHERE job_id = ?1`,
       )
       .bind(id("jobId", jobId))
@@ -227,6 +228,7 @@ export async function readJob(db: Db, jobId: string): Promise<JobState | null> {
   const sid = r["snapshot_id"];
   return {
     jobId: rStr("readJob", r, "job_id"),
+    searchId: rStr("readJob", r, "search_id"),
     status: rEnum("readJob", r, "status", JOB_STATUSES),
     stage: rEnum("readJob", r, "stage", JOB_STAGES),
     attempts: rInt("readJob", r, "attempts"),

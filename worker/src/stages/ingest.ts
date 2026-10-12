@@ -13,16 +13,24 @@
 // Lease: renewLease (fenced) before each download, after each download before any write, and before finalize.
 // Failures after acceptance re-check the claim (renewLease) and then HOLD (L6, seenUnits = persisted delivered_units),
 // failListing, failJob; never finalize, never release. Reconcile/autoTrip errors fail closed as `reconcile_pending`.
+// F1 (user decision, option B; supersedes provider-budget section 10 "in-flight runs continue"): the WHOLE effective switch
+// (gate.evaluateEffectiveSwitch: live gate + runtime flag scraping_enabled + external_trip + the entry's period not tripped)
+// is evaluated at the TOP of every delivery that could reach the provider (after the fenced binding read, before any
+// poll/fetchPart). Any component closed or unreadable => ZERO provider
+// requests; the run keeps its provider_ref and its reservation (no release, no consume) and is HELD through failRun with
+// the distinct reason PROVIDER_DISABLED_CODE; result kind `blocked_provider_disabled` (terminal, never retried). Recovery
+// is only the fenced admin late-ingest path (queue/late-ingest.ts).
 import type { SearchId, SnapshotId } from "@valuescope/contracts";
 import { failListing, finalizeListing, ingestPart, readDeliveryEvidence, recordPartsTotal, type ListingFailureCode } from "../db/ingest";
 import { failJob, renewLease } from "../db/jobs";
 import type { LedgerAutoTripDecision } from "../db/ledger";
 import { DEFAULT_BUDGET_CONFIG } from "../domain/budget";
 import type { JobFailureCode } from "../internal/enums";
+import { PROVIDER_DISABLED_CODE } from "../app/types";
 import type { FetchPartResult } from "../internal/providers";
 import type { AmazonProductRecord } from "../internal/records";
 import { budgetOps, clampDelay, codeToken, runStore, safeLog, withDb, type BoundDeps, type StageDeps } from "./deps";
-import { fetchPartGuarded, pollGuarded } from "./gate";
+import { evaluateEffectiveSwitch, evaluateLiveGate, runtimeFlagsOpen, fetchPartGuarded, pollGuarded, type LiveGateClosedReason, type SwitchClosedReason } from "./gate";
 import type { BindingRefusal, RunBinding } from "./run-store";
 import {
   DEFAULT_PART_SIZE, FAILURE_RESERVE, FINALIZE_STATEMENTS, PARTS_TOTAL_STATEMENTS, RENEW_STATEMENTS, SETTLE_STATEMENTS, countingDb, partStatements, worstPartStatements,
@@ -40,6 +48,20 @@ export const DEFAULT_MAX_PARTS_PER_INVOCATION = 3;
 export const MAX_PARTS_HARD_CAP = 24;
 export const CONTINUE_DELAY_MS = 1_000;
 
+/**
+ * F1 job failure code: the distinct `provider_disabled` (jobs.last_error_code CHECK via migration 0002 and
+ * JOB_FAILURE_CODES). It is an operational hold, not a technical failure: the snapshot reference and the reservation
+ * (uncertain_held) are KEPT, nothing is released or settled, and only the fenced admin late-ingest recovers it.
+ */
+export const PROVIDER_DISABLED_JOB_CODE: JobFailureCode = PROVIDER_DISABLED_CODE;
+/** Listing failure code for an F1 hold (not a provider failure; ListingFailureCode has no capacity/disabled value). */
+export const PROVIDER_DISABLED_LISTING_CODE: ListingFailureCode = "internal_error";
+/**
+ * Most statements a caller may already have spent (or reserved) in the same invocation for the ingest plan to still fit:
+ * above this the stage runs NOTHING and returns `refused: statement_budget` (the caller retries in a fresh delivery).
+ */
+export const MAX_PRIOR_STATEMENTS = 10;
+
 /** queue-lifecycle 4.3: delaySeconds(n) = min(60, round(10 x 1.5^(n-1))). Deterministic (jitter is the caller's concern). */
 export function pollDelaySeconds(n: number): number {
   const k = Number.isSafeInteger(n) && n >= 1 ? n : 1;
@@ -53,6 +75,12 @@ export interface IngestStageInput {
   /** Invalid (NaN, <= 0) or absent => DEFAULT_MAX_PARTS_PER_INVOCATION; capped at MAX_PARTS_HARD_CAP. */
   readonly maxPartsPerInvocation?: number;
   readonly pollWindowMs?: number;
+  /**
+   * D1 statements the caller (queue consumer) already executed, or reserves for its own post-stage write, in the same
+   * invocation; the stage plans against STATEMENT_HARD_LIMIT minus this. Absent => 0. Invalid (not a non-negative safe
+   * integer) or above MAX_PRIOR_STATEMENTS => the stage executes no statement and returns `refused: statement_budget`.
+   */
+  readonly priorStatements?: number;
   readonly searchListFreshMs: number;
   readonly emptyPageFreshMs: number;
 }
@@ -73,11 +101,24 @@ export interface FailureEffects {
 }
 
 type Outcome =
-  | { readonly kind: "refused"; readonly reason: BindingRefusal | "lease_lost"; readonly providerCalls: number }
+  | { readonly kind: "refused"; readonly reason: BindingRefusal | "lease_lost" | "statement_budget"; readonly providerCalls: number }
   | { readonly kind: "poll_again"; readonly delaySeconds: number; readonly providerCalls: number }
   /** More work (download parts, finalize) remains; resumes from persisted state in the next delivery. */
   | { readonly kind: "ingest_continue"; readonly delaySeconds: number; readonly providerCalls: number }
   | { readonly kind: "failed"; readonly code: JobFailureCode; readonly effects: FailureEffects; readonly providerCalls: number }
+  /**
+   * F1: the live gate was closed for a run with a persisted provider_ref. Zero provider requests; the ref and the reservation
+   * are kept (held via failRun, never released); listing and job failed. Terminal: the caller acks, never retries.
+   */
+  | {
+      readonly kind: "blocked_provider_disabled";
+      readonly reason: SwitchClosedReason;
+      /** The live-gate component when reason = config_closed, else null. */
+      readonly configReason: LiveGateClosedReason | null;
+      readonly effects: FailureEffects;
+      /** 0 when closed at the top of the delivery; earlier parts' calls when a between-parts re-check closed it (D8). */
+      readonly providerCalls: number;
+    }
   /** Finalized and reconciled. `tripped`: the period is (now) tripped; no further provider call is made by this stage. */
   | {
       readonly kind: "completed";
@@ -326,8 +367,18 @@ async function download(r: Run, b: RunBinding): Promise<Outcome> {
   }
 
   for (let i = 0; i < maxParts; i++) {
-    // smallest useful part (one record) must fit; the fetched part is trimmed to the remaining budget below
-    if (!r.counter.fits(2 * RENEW_STATEMENTS + worstPartStatements(1) + PARTS_TOTAL_STATEMENTS)) return continueLater(r, b);
+    // smallest useful part (one record) must fit; the fetched part is trimmed to the remaining budget below. D8: every part
+    // after the first re-checks the runtime flags (1 statement) so a mid-invocation flip of scraping_enabled/external_trip is
+    // seen before the next download; when that re-check does not fit, the part is left to the next delivery (whose top-of-
+    // stage switch check runs first). Config and period trips cannot change within one invocation before its own settle.
+    // QA minor 2: the same re-check applies to the first part of a delivery that already made a provider request (the poll
+    // that just moved the snapshot to ready), so the condition is "a request was already made", not "i > 0".
+    const recheck = i > 0 || r.calls > 0;
+    if (!r.counter.fits((recheck ? 1 : 0) + 2 * RENEW_STATEMENTS + worstPartStatements(1) + PARTS_TOTAL_STATEMENTS)) return continueLater(r, b);
+    if (recheck) {
+      const closedBy = await runtimeFlagsOpen(deps.db);
+      if (closedBy !== null) return blockedHold(r, b, closedBy, null);
+    }
     if (!(await owned(r, b))) return refusedLease(r);
     const offset = recordsIngested;
     // parts_done = parts_total claims "final part counted", but a stale writer can produce that state with a lower
@@ -335,6 +386,9 @@ async function download(r: Run, b: RunBinding): Promise<Outcome> {
     const claimsComplete = partsTotal !== null && partsDone > 0 && partsDone === partsTotal;
     const call = await fetchPartGuarded(deps.provider, b, offset, partSize, deps.signal);
     if (call.kind === "refused") return refusedLease(r);
+    // The transport itself denied the call (deny client: gate open but no live transport): nothing reached the provider.
+    // It is the F1 hold, never a download failure (no failure count, no listing/provider failure label).
+    if (transportDenied(call)) return blockedHold(r, b, "config_closed", "live_transport_disabled");
     r.calls++;
     // a slow download may have outlived the lease: nothing fetched under a lost lease is written (no hold either)
     if (!(await owned(r, b))) return refusedLease(r);
@@ -383,6 +437,32 @@ async function download(r: Run, b: RunBinding): Promise<Outcome> {
   return continueLater(r, b);
 }
 
+/** True when the HTTP transport (deny client) answered `live_calls_disabled`: no provider request was made. */
+function transportDenied(call: { readonly kind: string; readonly result?: unknown }): boolean {
+  if (call.kind !== "result") return false;
+  const res = call.result as { ok?: unknown; error?: { code?: unknown } } | undefined;
+  return res?.ok === false && res.error?.code === "live_calls_disabled";
+}
+
+/** F1 hold: failRun with PROVIDER_DISABLED_CODE (ref and reservation kept, never released); terminal result. */
+async function blockedHold(r: Run, b: RunBinding, reason: SwitchClosedReason, configReason: LiveGateClosedReason | null): Promise<Outcome> {
+  const f = await failRun(r, b, PROVIDER_DISABLED_JOB_CODE, PROVIDER_DISABLED_LISTING_CODE, PROVIDER_DISABLED_CODE);
+  if (f.kind !== "failed") return f; // lease lost: nothing written by this invocation
+  safeLog(r.deps, "provider_disabled_hold", { snapshotId: b.snapshotId, reason, configReason, held: f.effects.held, jobFailed: f.effects.jobFailed });
+  return { kind: "blocked_provider_disabled", reason, configReason, effects: f.effects, providerCalls: r.calls };
+}
+
+/** The period of the run's reservation entry (for the period-trip component); null when unknown/unreadable (=> closed).
+ *  Skipped (no statement) when the config already closes the switch. */
+async function entryPeriod(r: Run, b: RunBinding): Promise<string | null> {
+  if (!evaluateLiveGate(r.deps.config).open) return null;
+  try {
+    return (await runStore(r.deps).readReservation(b.provider, b.snapshotId))?.periodKey ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function stage(r: Run): Promise<Outcome> {
   const { deps, input } = r;
   const store = runStore(deps);
@@ -402,6 +482,15 @@ async function stage(r: Run): Promise<Outcome> {
   }
   if (b.snapshotStatus !== "triggered" && b.snapshotStatus !== "ready") return { kind: "refused", reason: "no_provider_ref", providerCalls: 0 };
 
+  // F1: the effective switch, BEFORE anything that can reach the provider (deadline handling makes no call either, but a
+  // closed switch is reported as such). Statements: reservation read 1 (the entry's period) + flags 1 + period summary 1,
+  // none when the config is closed. Closed => hold through failRun (fenced renewLease, L6 with the persisted delivered units,
+  // failListing, fenced failJob); the snapshot keeps its ref, the reservation is never released or consumed here.
+  // D8: this applies to EVERY run with a ref, including one that only has finalize/settle-free work left (a finalize-only
+  // delivery is held too: the user decision stops the run, it does not distinguish the remaining phase).
+  const sw = await evaluateEffectiveSwitch(deps.db, deps.clock, deps.config, b.provider, await entryPeriod(r, b));
+  if (!sw.open) return blockedHold(r, b, sw.reason, sw.configReason);
+
   // deadlines (rows 6 and 11): never poll or download past them
   const pollWindow = input.pollWindowMs ?? POLL_WINDOW_MS;
   if (now >= b.deadlineAt || (b.snapshotStatus === "triggered" && b.triggeredAt !== null && now > b.triggeredAt + pollWindow)) {
@@ -413,6 +502,7 @@ async function stage(r: Run): Promise<Outcome> {
   if (b.snapshotStatus === "triggered") {
     const call = await pollGuarded(deps.provider, b, deps.signal);
     if (call.kind === "refused") return refusedLease(r);
+    if (transportDenied(call)) return blockedHold(r, b, "config_closed", "live_transport_disabled"); // same as the download path
     r.calls++;
     const pollFail = { code: "snapshot_failed" as const, listing: "upstream_failed" as const, poll: true };
     const pollDelay = pollDelaySeconds(b.pollCount + 1) * 1000;
@@ -447,9 +537,21 @@ async function stage(r: Run): Promise<Outcome> {
   return download(r, b);
 }
 
+/** The stage's counter, planning as if `prior` statements of the same invocation were already spent. */
+function precharged(c: StatementCounter, prior: number): StatementCounter {
+  if (prior === 0) return c;
+  return { db: c.db, count: () => c.count() + prior, fits: (e) => c.fits(e + prior), fitsTotal: (w) => c.fitsTotal(w + prior) };
+}
+
+/** `statements` reports the statements THIS stage executed (the caller adds its own). */
 export async function runIngestStage(outer: StageDeps, input: IngestStageInput): Promise<IngestStageResult> {
-  const counter = countingDb(outer.db);
-  const r: Run = { deps: withDb(outer, counter.db), counter, input, calls: 0 };
+  const own = countingDb(outer.db);
+  const p = input.priorStatements ?? 0;
+  if (typeof p !== "number" || !Number.isSafeInteger(p) || p < 0 || p > MAX_PRIOR_STATEMENTS) {
+    return { kind: "refused", reason: "statement_budget", providerCalls: 0, statements: 0 }; // never a silent cap
+  }
+  const prior = p;
+  const r: Run = { deps: withDb(outer, own.db), counter: precharged(own, prior), input, calls: 0 };
   const out = await stage(r);
-  return { ...out, statements: counter.count() };
+  return { ...out, statements: own.count() };
 }

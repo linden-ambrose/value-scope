@@ -157,6 +157,55 @@ RETURNING product_id, round, attempts`;
   });
 }
 
+const MAX_FANOUT_LIMIT = 1000;
+
+/** Same selection and order as FANOUT_BY_SEARCH_SQL, with the round the sender observes (existing row's round, else 1) and a bound. */
+export const FANOUT_WITH_ROUND_SQL = `SELECT sp.product_id AS product_id, COALESCE(nl.round, 1) AS round
+FROM search_products sp
+LEFT JOIN nutrition_lookups nl ON nl.product_id = sp.product_id
+LEFT JOIN nutrition_matches nm ON nm.product_id = sp.product_id
+WHERE sp.search_id = ?1
+  AND (nl.product_id IS NULL
+       OR (nl.status IN ('no_match','failed') AND nl.next_attempt_at <= ?2)
+       OR (nl.status = 'matched' AND nm.expires_at <= ?2))
+ORDER BY sp.position
+LIMIT ?3`;
+
+/** selectNutritionFanOut plus the observed round, at most `limit` (1..1000) products in listing order. */
+export async function selectNutritionFanOutWithRound(
+  db: Db, searchId: string, limit: number, clock: Clock,
+): Promise<{ productId: ProductId; round: number }[]> {
+  if (!isInt(limit) || limit < 1 || limit > MAX_FANOUT_LIMIT) invalid(`limit must be an integer within 1..${MAX_FANOUT_LIMIT}`);
+  return guard("selectNutritionFanOutWithRound", async () => {
+    const r = await db.prepare(FANOUT_WITH_ROUND_SQL).bind(searchId, clock.now(), limit).all<{ product_id: string; round: number }>();
+    return r.results.map((x) => ({ productId: x.product_id as ProductId, round: x.round }));
+  });
+}
+
+// ------------------------------------------------------------------ stale lease release
+
+/** In-progress lookups whose lease expired (wake_at mirrors lease_until for in_progress, so the partial wake index serves it). */
+export const RELEASE_STALE_LEASES_SQL = `UPDATE nutrition_lookups
+SET status = 'retry_wait', next_attempt_at = ?1, wake_at = ?1, lease_until = NULL, updated_at = ?1
+WHERE product_id IN (
+  SELECT product_id FROM nutrition_lookups
+  WHERE wake_at < ?1 AND status = 'in_progress' AND lease_until < ?1
+  ORDER BY wake_at LIMIT ?2)
+  AND status = 'in_progress' AND lease_until < ?1
+RETURNING product_id`;
+
+/**
+ * Moves expired in_progress lookups to retry_wait, due now. No attempt increment, no no_match, never a match/verified write.
+ * Status and expiry are re-checked in the UPDATE, so a replay or a concurrent claim/outcome is untouched. Returns the released ids.
+ */
+export async function releaseStaleNutritionLeases(db: Db, clock: Clock, opts: { readonly limit: number }): Promise<ProductId[]> {
+  if (!isInt(opts.limit) || opts.limit < 1 || opts.limit > 25) invalid("limit must be an integer within 1..25");
+  return guard("releaseStaleNutritionLeases", async () => {
+    const r = await db.prepare(RELEASE_STALE_LEASES_SQL).bind(clock.now(), opts.limit).all<{ product_id: string }>();
+    return r.results.map((x) => x.product_id as ProductId);
+  });
+}
+
 // ------------------------------------------------------------------ H12 read + reuse
 
 export interface ClaimedProduct {
@@ -876,5 +925,30 @@ JOIN search_results sr ON sr.search_id = s.search_id AND sr.ranking_version = s.
       : await db.prepare(`SELECT payload_json FROM search_results WHERE search_id = ?1 AND ranking_version = ?2`)
           .bind(searchId, rankingVersion).first<{ payload_json: string }>();
     return row === null ? null : parseMaterialised(row.payload_json, `search_results ${searchId}`);
+  });
+}
+
+export const EXPIRE_NUTRITION_DEADLINE_SQL = `UPDATE searches
+SET status = 'partial', completed_at = COALESCE(completed_at, ?2), version = version + 1, updated_at = ?2
+WHERE search_id = ?1 AND status = 'enriching' AND nutrition_deadline_at < ?2`;
+
+/**
+ * H15 nutrition deadline: an `enriching` search whose nutrition_deadline_at has passed (strictly, as in H15) becomes `partial`.
+ * ONE guarded statement; completed_at is never overwritten, nutrition_stage is left as is (H15 does not set it), version + 1.
+ * Idempotent: a replay, or a complete/partial/failed/queued/fetching search, is a typed no-op. No snapshot/ledger/page writes.
+ */
+export async function expireNutritionDeadline(
+  db: Db, clock: Clock, input: { readonly searchId: string },
+): Promise<{ readonly changed: boolean; readonly reason?: "not_enriching" | "before_deadline" | "not_found" }> {
+  if (typeof input.searchId !== "string" || input.searchId === "") throw new DbError("invalid_input", "expireNutritionDeadline: searchId is required");
+  const now = clock.now();
+  if (!Number.isSafeInteger(now) || now < 0) throw new DbError("invalid_input", "expireNutritionDeadline: clock returned an invalid time");
+  return guard("expireNutritionDeadline", async () => {
+    const r = await db.prepare(EXPIRE_NUTRITION_DEADLINE_SQL).bind(input.searchId, now).run();
+    if ((r.meta.changes ?? 0) > 0) return { changed: true };
+    const s = await db.prepare("SELECT status FROM searches WHERE search_id = ?1").bind(input.searchId).first<{ status: string }>();
+    if (s === null) return { changed: false, reason: "not_found" as const };
+    if (s.status !== "enriching") return { changed: false, reason: "not_enriching" as const };
+    return { changed: false, reason: "before_deadline" as const };
   });
 }

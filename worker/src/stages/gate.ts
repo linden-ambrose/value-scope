@@ -1,8 +1,10 @@
 // Live-call admission gate and the ONLY code path that may call `SearchProvider.start` (M4 P4, hard gates 1 and 2).
 // Order, strictly: (1) live gate open -> (2) jobs.prepareTrigger ok (a ReservedTrigger) -> (3) isReservedTrigger AND
 // consumeReservedTrigger succeeds -> (4) provider.start. Poll and fetchPart are only reachable through the guarded wrappers
-// below, which require a persisted, provider-accepted snapshot of the job the caller still owns (provider-budget.md
-// section 10: in-flight runs continue polling/ingesting while the NEW-trigger switch is off or the period is tripped).
+// below, which require a persisted, provider-accepted snapshot of the job the caller still owns. F1 (user decision, option
+// B, supersedes provider-budget section 10 "in-flight runs continue"): the ingest stage evaluates the live gate before it
+// reaches pollGuarded/fetchPartGuarded, so a closed gate makes ZERO provider requests of any kind. The admin late-ingest
+// download (fetchPartForRecovery) evaluates the gate itself.
 // No provider is constructed here and no global fetch is referenced.
 import type { IdempotencyKey, Marketplace } from "@valuescope/contracts";
 import {
@@ -13,12 +15,15 @@ import {
   type PrepareTriggerResult,
   type ReservedTrigger,
 } from "../db/jobs";
-import type { LedgerCtx } from "../db/ledger";
+import { l2Summary, readFlags, type LedgerCtx } from "../db/ledger";
+import type { Clock, Db } from "../db/core";
+import { periodKey } from "../domain/budget";
+import type { SearchProviderId } from "../internal/enums";
 import type {
   FetchPartRequest, FetchPartResult, PollResult, ProviderResult, ProviderRunRef, ProviderSignal, SearchProvider, StartResult,
 } from "../internal/providers";
 import { isValidatedProviderConfig, liveCallsAllowed, readProviderConfig } from "../providers/config";
-import { isRunBinding, type RunBinding } from "./run-store";
+import { isRecoveryBinding, isRunBinding, type RecoveryBinding, type RunBinding } from "./run-store";
 
 // ---------------------------------------------------------------- (A) live gate
 
@@ -51,6 +56,72 @@ export function evaluateLiveGateFromEnv(env: unknown, injected?: { readonly live
     return evaluateLiveGate(readProviderConfig(env as Readonly<Record<string, unknown>>, injected));
   } catch {
     return closed("config_unreadable");
+  }
+}
+
+// ---------------------------------------------------------------- (A') effective switch (F1, provider-budget section 10)
+
+export type SwitchClosedReason = "config_closed" | "runtime_flag_off" | "external_trip" | "period_tripped" | "switch_unreadable";
+export type EffectiveSwitch =
+  | { readonly open: true }
+  | { readonly open: false; readonly reason: SwitchClosedReason; readonly configReason: LiveGateClosedReason | null };
+
+const switchClosed = (reason: SwitchClosedReason, configReason: LiveGateClosedReason | null = null): EffectiveSwitch =>
+  Object.freeze({ open: false, reason, configReason });
+
+/**
+ * F1 (user decision): the WHOLE effective switch gates every provider request of an in-flight run (poll, download, admin
+ * late-ingest poll/download): live gate (validated config + exact "true" + live transport) AND runtime flag
+ * scraping_enabled = 1 AND external_trip = 0 AND NEITHER the entry's period NOR the CURRENT period (by the injected clock)
+ * is tripped. Any component closed, null (row missing / unusable), unreadable or throwing => closed.
+ * Statements: none when the config is closed; else ledger.readFlags 1 + ledger summary of the entry's period 1 + summary of
+ * the current period 1 (skipped when it is the same period) = <= 3, through the caller's counting Db.
+ * `periodKey` null (the entry's period is unknown) => switch_unreadable; a missing period row => switch_unreadable.
+ */
+export async function evaluateEffectiveSwitch(
+  db: Db, clock: Clock, cfg: unknown, provider: SearchProviderId, periodKey: string | null,
+): Promise<EffectiveSwitch> {
+  const gate = evaluateLiveGate(cfg);
+  if (!gate.open) return switchClosed("config_closed", gate.reason);
+  try {
+    const flags = await readFlags(db);
+    if (flags.scrapingEnabled !== true) return switchClosed(flags.scrapingEnabled === null ? "switch_unreadable" : "runtime_flag_off");
+    if (flags.externalTrip !== false) return switchClosed(flags.externalTrip === null ? "switch_unreadable" : "external_trip");
+    if (periodKey === null) return switchClosed("switch_unreadable");
+    const current = currentPeriodKey(clock);
+    if (current === null) return switchClosed("switch_unreadable");
+    for (const key of current === periodKey ? [periodKey] : [periodKey, current]) {
+      const s = await l2Summary(db, provider, key);
+      if (s === null || typeof s.period?.tripped !== "boolean") return switchClosed("switch_unreadable");
+      if (s.period.tripped) return switchClosed("period_tripped");
+    }
+    return { open: true };
+  } catch {
+    return switchClosed("switch_unreadable");
+  }
+}
+
+/**
+ * The runtime-flag part of the switch only (1 statement): the cheap re-check between download parts (D8). Config and
+ * period trips cannot change inside one invocation except through this invocation's own settle (after the last part).
+ */
+export async function runtimeFlagsOpen(db: Db): Promise<SwitchClosedReason | null> {
+  try {
+    const flags = await readFlags(db);
+    if (flags.scrapingEnabled !== true) return flags.scrapingEnabled === null ? "switch_unreadable" : "runtime_flag_off";
+    if (flags.externalTrip !== false) return flags.externalTrip === null ? "switch_unreadable" : "external_trip";
+    return null;
+  } catch {
+    return "switch_unreadable";
+  }
+}
+
+function currentPeriodKey(clock: Clock): string | null {
+  try {
+    const t = Number(clock.now());
+    return Number.isSafeInteger(t) && t > 0 ? periodKey(t) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -172,17 +243,39 @@ function isResult<T>(v: unknown): v is ProviderResult<T> {
   return o.ok === true ? o.value !== undefined && o.value !== null : o.ok === false && typeof o.error === "object" && o.error !== null;
 }
 
-/** Poll is allowed only for a `triggered` snapshot with a persisted ref. Does NOT consult the new-trigger switch (section 10). */
+/** Poll is allowed only for a `triggered` snapshot with a persisted ref. The live gate is checked by the caller (ingest stage, F1). */
 export async function pollGuarded(provider: SearchProvider, binding: RunBinding, signal: ProviderSignal): Promise<GuardedCall<PollResult>> {
   const run = runOf(provider, binding);
   if (run === null) return { kind: "refused", reason: "run_not_bound" };
   if (binding.snapshotStatus !== "triggered") return { kind: "refused", reason: "snapshot_not_pollable" };
+  return callPoll(provider, run, signal);
+}
+
+/** THE only `poll` call site (shared by the run path and the admin recovery path). */
+async function callPoll(provider: SearchProvider, run: ProviderRunRef, signal: ProviderSignal): Promise<GuardedCall<PollResult>> {
   try {
     const r: unknown = await provider.poll(run, signal);
     return isResult<PollResult>(r) ? { kind: "result", result: r } : { kind: "thrown" };
   } catch {
     return { kind: "thrown" };
   }
+}
+
+/**
+ * Admin late-ingest poll (D2): ONE gated poll for a recovery binding whose snapshot is still `triggered` (never reported
+ * ready). Requires the live gate open for `config` (the caller has evaluated the whole effective switch first) and a binding
+ * issued by run-store.readRecoveryBinding (terminal job, owned snapshot, stored ref, not expired). Never triggers.
+ */
+export async function pollForRecovery(
+  provider: SearchProvider, config: unknown, binding: RecoveryBinding, signal: ProviderSignal,
+): Promise<GuardedCall<PollResult> | { readonly kind: "gate_closed"; readonly reason: LiveGateClosedReason }> {
+  const gate = evaluateLiveGate(config);
+  if (!gate.open) return { kind: "gate_closed", reason: gate.reason };
+  if (!isRecoveryBinding(binding) || binding.provider !== provider.id || typeof binding.providerRef !== "string" || binding.providerRef.length === 0) {
+    return { kind: "refused", reason: "run_not_bound" };
+  }
+  if (binding.snapshotStatus !== "triggered") return { kind: "refused", reason: "snapshot_not_pollable" };
+  return callPoll(provider, { provider: binding.provider, ref: binding.providerRef }, signal);
 }
 
 /**
@@ -201,11 +294,39 @@ export async function fetchPartGuarded(
   if (binding.snapshotStatus !== "ready") return { kind: "refused", reason: "snapshot_not_ready" };
   if (!Number.isSafeInteger(offset) || offset < binding.recordsIngested) return { kind: "refused", reason: "run_not_bound" };
   if (limit !== null && (!Number.isSafeInteger(limit) || limit < 1)) return { kind: "refused", reason: "run_not_bound" };
-  const req: FetchPartRequest = { run, offset, limit };
+  return callFetchPart(provider, { run, offset, limit }, signal);
+}
+
+/** THE only `fetchPart` call site (shared by the run path and the admin recovery path). */
+async function callFetchPart(provider: SearchProvider, req: FetchPartRequest, signal: ProviderSignal): Promise<GuardedCall<FetchPartResult>> {
   try {
     const r: unknown = await provider.fetchPart(req, signal);
     return isResult<FetchPartResult>(r) ? { kind: "result", result: r } : { kind: "thrown" };
   } catch {
     return { kind: "thrown" };
   }
+}
+
+/**
+ * Admin late-ingest download (queue-lifecycle 13; accounting only). Allowed only when: the live gate is OPEN for `config`;
+ * the binding was issued by run-store.readRecoveryBinding (job TERMINAL, snapshot owned by the job, stored ref for this
+ * provider, provider_expires_at in the future, provider reported ready); and the offset is not below the persisted
+ * records_ingested. Never triggers, never polls: it only downloads the stored ref.
+ */
+export async function fetchPartForRecovery(
+  provider: SearchProvider,
+  config: unknown,
+  binding: RecoveryBinding,
+  offset: number,
+  limit: number | null,
+  signal: ProviderSignal,
+): Promise<GuardedCall<FetchPartResult> | { readonly kind: "gate_closed"; readonly reason: LiveGateClosedReason }> {
+  const gate = evaluateLiveGate(config);
+  if (!gate.open) return { kind: "gate_closed", reason: gate.reason };
+  if (!isRecoveryBinding(binding) || binding.provider !== provider.id || typeof binding.providerRef !== "string" || binding.providerRef.length === 0) {
+    return { kind: "refused", reason: "run_not_bound" };
+  }
+  if (!Number.isSafeInteger(offset) || offset < binding.recordsIngested) return { kind: "refused", reason: "run_not_bound" };
+  if (limit !== null && (!Number.isSafeInteger(limit) || limit < 1)) return { kind: "refused", reason: "run_not_bound" };
+  return callFetchPart(provider, { run: { provider: binding.provider, ref: binding.providerRef }, offset, limit }, signal);
 }

@@ -1,10 +1,16 @@
-// M0 stub. Does NOT simulate production functionality. No provider calls.
+// Worker entrypoint. fetch: only the /api/health stub (public API routes arrive in M6). queue/scheduled: the M5 shells,
+// which build their dependencies from env through app/compose.ts (live provider transport is NOT wired in M5).
+import { handleQueueBatch } from "./app/queue";
+import { handleScheduled } from "./app/scheduled";
 
+/** Bindings declared in wrangler.jsonc, plus optional secrets (never required, never logged). */
 export interface Env {
   DB: D1Database;
   SEARCH_QUEUE: Queue;
   NUTRITION_QUEUE: Queue;
   SCRAPING_ENABLED: string;
+  BRIGHT_DATA_API_KEY?: string;
+  FDC_API_KEY?: string;
 }
 
 const json = (body: unknown, status: number): Response =>
@@ -22,12 +28,7 @@ export default {
     return json({ error: "not_implemented" }, 501);
   },
 
-  async queue(_batch: MessageBatch, _env: Env, _ctx: ExecutionContext): Promise<void> {
-    // Throwing makes the runtime retry the batch; messages are never silently acked.
-    throw new Error("queue consumer not implemented (M0)");
-  },
+  queue: handleQueueBatch,
 
-  async scheduled(): Promise<void> {
-    // M0: no scheduled work.
-  },
+  scheduled: handleScheduled,
 } satisfies ExportedHandler<Env>;

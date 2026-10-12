@@ -4,9 +4,9 @@
 // Rule B1: a statement whose success gates another is its own call. The H8 data statements are idempotent and sent first
 // (split into batches of <= 50 statements, parents before children); the checkpoint is ONE guarded statement afterwards.
 import type {
-  EpochMs, Field, Money, PageCoverage, PageEvidenceKind, PageState, ProductId, SearchId, SnapshotId,
+  CapacityReason, EpochMs, Field, Money, PageCoverage, PageEvidenceKind, PageState, ProductId, SearchId, SnapshotId,
 } from "@valuescope/contracts";
-import { PAGE_EVIDENCE_KINDS, PAGE_STATES } from "@valuescope/contracts";
+import { CAPACITY_REASONS, PAGE_EVIDENCE_KINDS, PAGE_STATES } from "@valuescope/contracts";
 import { SNAPSHOT_STATUSES, type SnapshotStatus } from "../internal/enums";
 import type { PageFetchState, PaginationEvidence } from "../internal/pages";
 import type { NutritionFacts } from "@valuescope/contracts";
@@ -845,6 +845,91 @@ export async function failListing(db: Db, clock: Clock, input: FailListingInput)
     ];
     await db.batch(stmts);
     return { outcome: "failed", rule: retained ? "R8" : "R7", pages: derived.pages, retainedRecordCount: total };
+  });
+}
+
+export interface FailSearchForTerminalJobInput {
+  readonly searchId: SearchId | string;
+  readonly jobId: string;
+  readonly failureCode: ListingFailureCode;
+}
+
+export type FailSearchForTerminalJobResult =
+  | { readonly changed: true }
+  | { readonly changed: false; readonly reason: "job_not_failed" | "search_not_active" | "not_found" };
+
+/**
+ * Sweeper repair: a job that is terminally `failed` while its search is still queued/fetching leaves the search failed
+ * (an `enriching` search holds a valid finalized listing and is never failed by a job row; typed `search_not_active`)
+ * (version bump, as_of untouched). ONE statement guarded by the job (status 'failed', same search) and the search status.
+ * It does not touch fetch_snapshots, ledger or pages (failListing / L12 own those). A replay, an active or succeeded job, or a
+ * finalized search is a typed no-op.
+ */
+export async function failSearchForTerminalJob(db: Db, clock: Clock, input: FailSearchForTerminalJobInput): Promise<FailSearchForTerminalJobResult> {
+  if (!LISTING_FAILURE_CODES.includes(input.failureCode)) throw badInput("unsupported failure code");
+  if (typeof input.searchId !== "string" || input.searchId === "" || typeof input.jobId !== "string" || input.jobId === "") {
+    throw badInput("searchId and jobId are required");
+  }
+  const now = requireNow(clock);
+  return guarded("failSearchForTerminalJob", async () => {
+    const r = await db
+      .prepare(
+        "UPDATE searches SET status = 'failed', failure_code = ?1, " +
+          "listing_stage = 'failed', nutrition_stage = 'skipped', " +
+          "completed_at = ?2, version = version + 1, updated_at = ?2 " +
+          "WHERE search_id = ?3 AND status IN ('queued','fetching') " +
+          "AND EXISTS (SELECT 1 FROM jobs WHERE job_id = ?4 AND search_id = ?3 AND status = 'failed')",
+      )
+      .bind(input.failureCode, now, input.searchId, input.jobId)
+      .run();
+    if ((r.meta.changes ?? 0) > 0) return { changed: true } as const;
+    const s = await db.prepare("SELECT status FROM searches WHERE search_id = ?").bind(input.searchId).first<{ status: string }>();
+    if (s === null) return { changed: false, reason: "not_found" } as const;
+    if (s.status !== "queued" && s.status !== "fetching") return { changed: false, reason: "search_not_active" } as const;
+    return { changed: false, reason: "job_not_failed" } as const;
+  });
+}
+
+export interface FailSearchForCapacityInput {
+  readonly searchId: SearchId | string;
+  readonly jobId: string;
+  readonly reason: CapacityReason;
+  /** Start of the next budget period (allowance_exhausted | period_boundary) or null. NOT persisted: the schema has no column
+   *  for it; the public notice derives it from `reason` and the period at read time. Validated only. */
+  readonly resetsAt: EpochMs | null;
+}
+
+export type FailSearchForCapacityResult =
+  | { readonly changed: true }
+  | { readonly changed: false; readonly reason: "job_not_failed" | "search_not_active" | "not_found" };
+
+/**
+ * Consumer T3 capacity refusal: the job is already terminally `failed` and its search still queued/fetching. ONE guarded
+ * statement sets status 'failed', failure_code 'search_capacity_reached' and capacity_reason (CHECK ties them together),
+ * version + 1. Touches no snapshot, ledger or page rows. A replay, a non-failed job or a finalized search is a typed no-op.
+ */
+export async function failSearchForCapacity(db: Db, clock: Clock, input: FailSearchForCapacityInput): Promise<FailSearchForCapacityResult> {
+  if (!CAPACITY_REASONS.includes(input.reason)) throw badInput("unsupported capacity reason");
+  if (input.resetsAt !== null && (!Number.isSafeInteger(input.resetsAt) || input.resetsAt < 0)) throw badInput("resetsAt must be an epoch ms or null");
+  if (typeof input.searchId !== "string" || input.searchId === "" || typeof input.jobId !== "string" || input.jobId === "") {
+    throw badInput("searchId and jobId are required");
+  }
+  const now = requireNow(clock);
+  return guarded("failSearchForCapacity", async () => {
+    const r = await db
+      .prepare(
+        "UPDATE searches SET status = 'failed', failure_code = 'search_capacity_reached', capacity_reason = ?1, " +
+          "listing_stage = 'failed', nutrition_stage = 'skipped', completed_at = ?2, version = version + 1, updated_at = ?2 " +
+          "WHERE search_id = ?3 AND status IN ('queued','fetching') " +
+          "AND EXISTS (SELECT 1 FROM jobs WHERE job_id = ?4 AND search_id = ?3 AND status = 'failed')",
+      )
+      .bind(input.reason, now, input.searchId, input.jobId)
+      .run();
+    if ((r.meta.changes ?? 0) > 0) return { changed: true } as const;
+    const s = await db.prepare("SELECT status FROM searches WHERE search_id = ?").bind(input.searchId).first<{ status: string }>();
+    if (s === null) return { changed: false, reason: "not_found" } as const;
+    if (s.status !== "queued" && s.status !== "fetching") return { changed: false, reason: "search_not_active" } as const;
+    return { changed: false, reason: "job_not_failed" } as const;
   });
 }
 

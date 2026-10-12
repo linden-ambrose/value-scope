@@ -4,7 +4,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EpochMs } from "@valuescope/contracts";
 import { readProviderConfig } from "../../../src/providers/config";
-import { selectHttpClient } from "../../../src/providers/net-guard";
+import { createDenyRecorder, selectHttpClient } from "../../../src/providers/net-guard";
 import { createBrightDataProvider, encodeRunRef } from "../../../src/providers/search";
 import type { HttpClient, HttpRequest, HttpResponse } from "../../../src/providers/http-types";
 import type { ProviderResult, SearchProvider } from "../../../src/internal/providers";
@@ -253,23 +253,21 @@ describe("brightdata adapter end to end through the stages", () => {
     void (T0 as unknown as EpochMs);
   });
 
-  it("REAL adapter + selectHttpClient with SCRAPING_ENABLED=false on a ready snapshot: fails closed as HOLD, zero transport calls", async () => {
-    // DECISION F1 pending: section 10 says in-flight runs continue; the selector gives every run the deny client when SCRAPING_ENABLED is not exactly "true"
+  it("F1: REAL adapter + selectHttpClient with SCRAPING_ENABLED=false on a ready snapshot => blocked_provider_disabled, zero transport calls, HOLD", async () => {
     const s = scenario(objs(5), { running: 0 });
     const j = await trigger(s);
     await ledgerDb.prepare("UPDATE fetch_snapshots SET status = 'ready' WHERE snapshot_id = ?1").bind(j.snapshotId).run();
     const spy = vi.fn(async () => ({ status: 200, body: "[]", headers: {} }));
-    const http = selectHttpClient({
-      config: readProviderConfig({ SCRAPING_ENABLED: "false" }, { liveTransportEnabled: true }),
-      fetch: spy as never,
-      allowedHosts: ["api.brightdata.com"],
-    });
+    const recorder = createDenyRecorder();
+    const closed = readProviderConfig({ SCRAPING_ENABLED: "false" }, { liveTransportEnabled: true });
+    const http = selectHttpClient({ config: closed, fetch: spy as never, allowedHosts: ["api.brightdata.com"], recorder });
     const provider = createBrightDataProvider({ http, getCredential: () => SECRET, now: () => Number(w.clock.now()) });
     const c = await reclaim(w, j, 10_000);
-    const r = await runIngestStage(deps(w, provider), ingestInput(c));
+    const r = await runIngestStage(deps(w, provider, { config: closed }), ingestInput(c));
     expect(spy).not.toHaveBeenCalled();
-    expect(r.kind).toBe("failed");
-    expect(await entry(BD, KEY, j.snapshotId)).toMatchObject({ state: "uncertain_held" });
+    expect(recorder.attempts).toEqual([]); // the gate stops before any transport call
+    expect(r).toMatchObject({ kind: "blocked_provider_disabled", reason: "config_closed", configReason: "scraping_disabled", providerCalls: 0 });
+    expect(await entry(BD, KEY, j.snapshotId)).toMatchObject({ state: "uncertain_held", units_consumed: 0 });
     const row = await snap(j.snapshotId);
     expect(row?.provider_ref).toBe(`${s.providerSnapshotId}~p1`);
     expect(row?.status).not.toBe("ingested");

@@ -100,7 +100,11 @@ export function findDrift(
   return problems;
 }
 
-const sql = readFileSync("migrations/0001_init.sql", "utf8");
+// The schema is the ordered concatenation of every migration; a later CREATE TABLE of a table (0002 rebuilds jobs) wins.
+const sql = [
+  "migrations/0001_init.sql",
+  "migrations/0002_job_failure_provider_disabled.sql",
+].map((f) => readFileSync(f, "utf8")).join("\n");
 
 describe("SQL CHECK enums vs TypeScript enums", () => {
   it("the migration matches the contracts (exact order, or documented subset)", () => {

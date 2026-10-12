@@ -17,7 +17,7 @@
 // a snapshot is only moved to ready/failed/canceled while it HAS a provider ref (hard gate 11: a ref-less failed/canceled
 // snapshot means "proven not accepted" to the trigger fence, so this module can never produce one).
 import { DbError, type Clock, type Db } from "../db/core";
-import { SEARCH_PROVIDER_IDS, SNAPSHOT_STATUSES, type JobStage, type SearchProviderId, type SnapshotStatus } from "../internal/enums";
+import { JOB_STATUSES, SEARCH_PROVIDER_IDS, SNAPSHOT_STATUSES, type JobStage, type JobStatus, type SearchProviderId, type SnapshotStatus } from "../internal/enums";
 
 /** Bright Data keeps a ready snapshot downloadable for 30 days (verified 2026-10-09). */
 export const PROVIDER_EXPIRY_MS = 30 * 86_400_000;
@@ -223,4 +223,94 @@ export function createD1RunStore(db: Db, clock: Clock): RunStore {
       return { periodKey: e.period_key, state: e.state, unitsEstimated: e.units_estimated };
     },
   };
+}
+
+// ---------------------------------------------------------------- admin recovery binding (late ingest, read only)
+
+declare const recoveryBrand: unique symbol;
+
+/**
+ * Proof (issued only by readRecoveryBinding) for the admin late-ingest download: the job is TERMINAL (no live run can be
+ * polling/ingesting it), the snapshot belongs to the job (both directions), a provider ref is stored, and either
+ *   - the provider reported it ready (ready_at set; status still `ready`, or `failed` by failListing after ready) and
+ *     `now < provider_expires_at`, or
+ *   - it is still `triggered` (never reported ready; an F1 hold or a poll-deadline failure; failListing leaves it untouched):
+ *     the expiry is unknown, so the CONSERVATIVE bound triggered_at + PROVIDER_EXPIRY_MS is used (the real expiry is
+ *     ready_at + 30 days >= triggered_at + 30 days); no triggered_at => refused (no_expiry). Such a binding must be polled
+ *     once (gate.pollForRecovery) before any download.
+ * Distinct from RunBinding: the run-path wrappers (pollGuarded/fetchPartGuarded) and writers never accept it.
+ */
+export interface RecoveryBinding {
+  readonly [recoveryBrand]: true;
+  readonly jobId: string;
+  readonly jobStatus: JobStatus;
+  readonly searchId: string;
+  readonly snapshotId: string;
+  readonly provider: SearchProviderId;
+  readonly providerRef: string;
+  readonly snapshotStatus: SnapshotStatus;
+  readonly providerExpiresAt: number;
+  readonly recordsIngested: number;
+  readonly deliveredUnits: number;
+}
+
+export type RecoveryRefusal =
+  | "not_found" | "snapshot_job_mismatch" | "job_not_terminal" | "no_provider_ref" | "snapshot_not_ready" | "no_expiry" | "expired" | "corrupt_row";
+export type RecoveryBindingResult = { readonly ok: true; readonly binding: RecoveryBinding } | { readonly ok: false; readonly reason: RecoveryRefusal };
+
+const recoveryIssued = new WeakSet<object>();
+export function isRecoveryBinding(v: unknown): v is RecoveryBinding {
+  return typeof v === "object" && v !== null && recoveryIssued.has(v);
+}
+
+/** One read statement. Never writes. */
+export async function readRecoveryBinding(db: Db, clock: Clock, jobId: string, snapshotId: string): Promise<RecoveryBindingResult> {
+  const t = clock.now();
+  if (!Number.isSafeInteger(t) || t < 0) throw new DbError("invalid_input", "clock returned an invalid time");
+  const r = await db
+    .prepare(
+      `SELECT s.snapshot_id AS snapshot_id, s.search_id AS search_id, s.job_id AS snap_job_id, s.provider AS provider,
+              s.provider_ref AS provider_ref, s.status AS status, s.ready_at AS ready_at, s.provider_expires_at AS provider_expires_at,
+              s.triggered_at AS triggered_at,
+              s.records_ingested AS records_ingested, s.delivered_units AS delivered_units,
+              j.job_id AS job_id, j.status AS job_status, j.snapshot_id AS job_snapshot_id, j.search_id AS job_search_id
+       FROM fetch_snapshots s LEFT JOIN jobs j ON j.job_id = ?1 WHERE s.snapshot_id = ?2`,
+    )
+    .bind(jobId, snapshotId)
+    .first<Record<string, unknown>>();
+  if (r === null || r["job_id"] === null || r["job_id"] === undefined) return { ok: false, reason: "not_found" };
+  if (r["snap_job_id"] !== jobId || r["job_snapshot_id"] !== snapshotId || r["search_id"] !== r["job_search_id"]) return { ok: false, reason: "snapshot_job_mismatch" };
+  const jobStatus = r["job_status"];
+  if (!(JOB_STATUSES as readonly unknown[]).includes(jobStatus)) return { ok: false, reason: "corrupt_row" };
+  if (jobStatus !== "failed" && jobStatus !== "canceled" && jobStatus !== "succeeded") return { ok: false, reason: "job_not_terminal" };
+  const ref = r["provider_ref"];
+  if (typeof ref !== "string" || ref.length === 0) return { ok: false, reason: "no_provider_ref" };
+  const provider = r["provider"];
+  const status = r["status"];
+  const ingested = int(r["records_ingested"]);
+  const delivered = int(r["delivered_units"]);
+  if (!(SEARCH_PROVIDER_IDS as readonly unknown[]).includes(provider) || !(SNAPSHOT_STATUSES as readonly unknown[]).includes(status) || ingested === null || delivered === null) {
+    return { ok: false, reason: "corrupt_row" };
+  }
+  const readyAt = int(r["ready_at"]);
+  const triggeredOnly = status === "triggered" && readyAt === null;
+  if (!triggeredOnly && (readyAt === null || (status !== "ready" && status !== "failed"))) return { ok: false, reason: "snapshot_not_ready" };
+  const triggeredAt = int(r["triggered_at"]);
+  const expires = triggeredOnly ? (triggeredAt === null ? null : triggeredAt + PROVIDER_EXPIRY_MS) : int(r["provider_expires_at"]);
+  if (expires === null) return { ok: false, reason: "no_expiry" };
+  if (!(t < expires)) return { ok: false, reason: "expired" };
+  const binding = Object.freeze({
+    jobId,
+    jobStatus: jobStatus as JobStatus,
+    searchId: r["search_id"] as string,
+    snapshotId,
+    provider: provider as SearchProviderId,
+    providerRef: ref,
+    snapshotStatus: status as SnapshotStatus,
+    providerExpiresAt: expires,
+    recordsIngested: ingested,
+    deliveredUnits: delivered,
+  }) as unknown as RecoveryBinding;
+  recoveryIssued.add(binding);
+  return { ok: true, binding };
 }

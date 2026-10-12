@@ -20,7 +20,7 @@ export type JobStage = (typeof JOB_STAGES)[number];
 export const JOB_FAILURE_CODES = [
   "trigger_rejected", "trigger_retries_exhausted", "trigger_outcome_unknown", "snapshot_failed", "snapshot_canceled",
   "snapshot_deadline_exceeded", "download_failed", "payload_invalid", "ingest_failed", "search_capacity_reached",
-  "canceled_by_admin", "internal_error",
+  "provider_disabled", "canceled_by_admin", "internal_error",
 ] as const;
 export type JobFailureCode = (typeof JOB_FAILURE_CODES)[number];
 

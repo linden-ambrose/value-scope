@@ -29,6 +29,17 @@
         "max_batch_size": 1,
         "max_retries": 20,
         "dead_letter_queue": "vs-nutrition-dlq"
+      },
+      {
+        // DLQ consumers (queue-lifecycle section 14): tiny, idempotent; no further DLQ.
+        "queue": "vs-search-dlq",
+        "max_batch_size": 1,
+        "max_retries": 3
+      },
+      {
+        "queue": "vs-nutrition-dlq",
+        "max_batch_size": 1,
+        "max_retries": 3
       }
     ]
   },

@@ -4,7 +4,7 @@ import {
   boundaryGuard, ceiling, classLimit, classShareLimit, coldSearchesPerMonth, decideCapacity, decideRefresh,
   DEFAULT_BUDGET_CONFIG, evaluateAutoTrip, headroomTier, inGuardWindow, isCloseOutDue,
   isShadowCandidate, isShadowExpired, isUnderEstimate, meanAbsoluteDriftPct, periodBounds, periodKey,
-  proposeRecordsPerPageEstimate, publicResetsAt, reservationUnits, validateBudgetConfig, shadowExpiryCutoff, shadowWindowStart, usedFraction,
+  proposeRecordsPerPageEstimate, publicResetsAt, deriveCapacityResetsAt, reservationUnits, validateBudgetConfig, shadowExpiryCutoff, shadowWindowStart, usedFraction,
 } from "../../../src/domain/budget";
 import { DEFAULT_FRESHNESS_POLICY, effectiveSearchWindow } from "../../../src/domain/freshness";
 import type { CapacityInput, CapacitySwitches, DriftSample } from "../../../src/domain/budget";
@@ -625,5 +625,41 @@ describe("publicResetsAt", () => {
     expect(publicResetsAt(8.64e15, now)).toBeNull();
     expect(publicResetsAt(253402300799999, now)).toBe("9999-12-31T23:59:59.999Z");
     expect(publicResetsAt(253402300800000, now)).toBeNull();
+  });
+});
+
+describe("deriveCapacityResetsAt (derived public capacity reset)", () => {
+  it("allowance_exhausted resets at the next UTC month start, across year end and leap February", () => {
+    expect(deriveCapacityResetsAt("allowance_exhausted", utc(2026, 5, 17), utc(2026, 5, 18))).toBe("2026-06-01T00:00:00.000Z");
+    expect(deriveCapacityResetsAt("allowance_exhausted", utc(2026, 12, 31, 23, 59), utc(2026, 12, 31, 23, 59, 30))).toBe("2027-01-01T00:00:00.000Z");
+    expect(deriveCapacityResetsAt("allowance_exhausted", utc(2028, 2, 29), utc(2028, 2, 29, 1))).toBe("2028-03-01T00:00:00.000Z");
+  });
+  it("period_boundary resets at boundary + guard on either side; mid-period (shadow pending) has none", () => {
+    const g = 30;
+    expect(deriveCapacityResetsAt("period_boundary", utc(2026, 6, 1, 0, 10), utc(2026, 6, 1, 0, 10), g)).toBe("2026-06-01T00:30:00.000Z");
+    expect(deriveCapacityResetsAt("period_boundary", utc(2026, 5, 31, 23, 40), utc(2026, 5, 31, 23, 41), g)).toBe("2026-06-01T00:30:00.000Z");
+    expect(deriveCapacityResetsAt("period_boundary", utc(2026, 6, 10), utc(2026, 6, 10), g)).toBeNull();
+  });
+  it("other or unknown reasons, bad clocks and past results yield null (never invented)", () => {
+    for (const r of ["scraping_disabled", "headroom_reserved", "low_demand", "bogus", null]) {
+      expect(deriveCapacityResetsAt(r, utc(2026, 5, 17), utc(2026, 5, 18))).toBeNull();
+    }
+    expect(deriveCapacityResetsAt("allowance_exhausted", Number.NaN, utc(2026, 5, 18))).toBeNull();
+    expect(deriveCapacityResetsAt("allowance_exhausted", utc(2026, 5, 17), Number.NaN)).toBeNull();
+    expect(deriveCapacityResetsAt("allowance_exhausted", utc(2026, 5, 17), 0)).toBeNull();
+    expect(deriveCapacityResetsAt("allowance_exhausted", 8.64e15, utc(2026, 5, 18))).toBeNull();
+    expect(deriveCapacityResetsAt("allowance_exhausted", utc(2026, 5, 17), utc(2026, 6, 1))).toBeNull(); // reset == now
+    expect(deriveCapacityResetsAt("allowance_exhausted", utc(2026, 5, 17), utc(2026, 7, 1))).toBeNull(); // stale
+    expect(deriveCapacityResetsAt("period_boundary", utc(2026, 6, 1, 0, 10), utc(2026, 6, 1, 0, 10), -1)).toBeNull();
+  });
+  it("agrees with decideCapacity's own resetsAt for an exhausted allowance", () => {
+    const now = utc(2026, 5, 17);
+    const p = periodBounds(now);
+    const d = decideCapacity({
+      now, period: { startsAt: p.startsAt, endsAt: p.endsAt, ceiling: 4500 }, used: 4500, units: 80, queryClass: "curated",
+      switches: { configEnabled: true, runtimeEnabled: true, externalTrip: false, periodTripped: false, shadowsDone: true },
+    });
+    expect(d).toMatchObject({ ok: false, reason: "allowance_exhausted" });
+    expect(deriveCapacityResetsAt("allowance_exhausted", now, now)).toBe(new Date((d as { resetsAt: number }).resetsAt).toISOString());
   });
 });

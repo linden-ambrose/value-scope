@@ -143,3 +143,24 @@ The seam review found what component reviews and passing tests could not: the au
 Defects the reviews found that tests had not: redirect credential forwarding, non-fenced host allowlist, post-send `permanent` treated as proven rejection (release of a possibly-accepted scrape), concurrent CallBudget over-grant, 59-80 D1 statements per delivery (limit 50), unrenewed lease between parts, resume race finalising a truncated listing, per-part full downloads (cache) and a final-part cache eviction (second download), zero macros treated as missing (my own brief error, corrected).
 
 ### M4 finalization pass (2026-10-11). Routing: `fallback:no_key` (key not set in this process; GLiDE not contacted). Fixes found by re-verifying the final bytes: forgeable live gate (any plain object with scrapingEnabled/liveTransportEnabled true opened it) => validated-config WeakSet + `selectHttpClient` (deny by default); placeholder `empty_pages` proof removed (adapter always emits no proof); allowedPorts validation; honest in-flight test + F1 decision recorded. Tokens are the last-resume harness figures (not cost): platform 36k/26k, product 29k; qa opus 80k (+ final mechanical check). Same-issue cycles: 1.
+
+## M5 (queue orchestration, composition root, F1 fail-closed recovery) delegations, 2026-10-11/12. Routing: `route_agent.py --status` reported `key: NOT set` / `fallback:no_key` (GLiDE not contacted); assignments by Overseer judgement with QA risk floors applied manually (critical -> Opus, high/medium -> Sonnet).
+| Agent | Model | Work | Notes |
+|---|---|---|---|
+| platform-developer | opus | search consumer, F1 effective switch (config + runtime flag + external trip + period trip), late-ingest (accounting only, one gated poll for triggered snapshots), stage/gate/ingest/run-store edits | several correction cycles; one run cut off by an API rate limit and finished by the Overseer |
+| nutrition-developer | sonnet | nutrition consumer + fan-out | closed live gate never claims external products |
+| data-developer | sonnet | scheduled sweeper (5-min/hourly/daily no-op), repository additions | month-boundary test timeout flake fixed (explicit timeout, bounded loop, D1 isolation) |
+| platform-developer | opus | composition root, router, DLQ, entrypoints (live transport unwired) | |
+| qa F1/composition | opus | FAIL (qualified) -> findings D1-D9 fixed | no path to live traffic found |
+| qa nutrition/sweeper/repo | sonnet | FAIL (qualified) -> findings fixed | |
+Defects review found that tests had not: nutrition DLQ released leases before writing backoff; triggered-snapshot F1 holds were unrecoverable; silent statement-budget cap; last-delivery exception path ignoring the statement budget; period-trip check used only the entry's period; ROUTES lookup inherited Object.prototype keys; sweeper never enforced the nutrition deadline.
+Interruptions: two API rate-limit cut-offs and one session restart; work resumed from the tree and re-verified (typecheck, full test run) before the final QA.
+Final QA (cycle 2, final bytes): Opus F1/composition/search consumer/stages/late-ingest PASS (qualified: minor test-gap for late-ingest 24-part worst case, stray file removed); Sonnet nutrition/sweeper/repo/DLQ + seam PASS (low: DLQ writes internal_error for capacity-failed job if it wins the race; canceled-job repair latent). Cycle-2 fixes: sweeper capacity repair, flag re-check in late-ingest/first part after poll, regression tests for D4/D5/D7/D8. Opus tokens last resume 122k/60k, Sonnet 96k/63k.
+
+## M5 closeout (focused; no M6)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Migration 0002 `provider_disabled`, DLQ authority guard, transport-deny F1 hold, derived capacity reset, 24-part late-ingest bound | Overseer (direct, tightly scoped edits) | n/a | Small, fully specified deltas on reviewed M5 code; routing `fallback:no_key` (FASTINO/BRIGHT_DATA/FOODDATA variables MISSING in this process) |
+| Independent QA of the closeout delta | qa | opus | critical (paid admission / held reservations / D1 migration); `route_agent.py --role qa --risk critical` -> opus (`qa_model_upgraded:critical`) |
+
+Result: QA PASS (qualified; 0 blocking/major, 4 minor, 3 nit). Post-review follow-ups (tests/docs only, production bytes unchanged): contract wording for `period_boundary` reset, non-vacuous decideCapacity agreement test, consumer-path test for a denied trigger, WITHOUT ROWID/PK/FK assertions in the migration test. Open nits: a denied start still raises the `trigger_rejected` alert label; DLQ interleaving between read and failJob is covered by SQL guards, not a dedicated test.

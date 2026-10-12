@@ -115,7 +115,9 @@ async function triggerStage(start: StartFn, outer: StageDeps, input: TriggerStag
   const idempotencyKey = `search_fetch:${input.searchId}` as IdempotencyKey;
   const units = unitsFor(deps, input, idempotencyKey);
 
-  // T1/T2 FIRST (section 10: an in-flight run is never failed by the new-trigger switch): read the job's snapshot.
+  // T1/T2 FIRST (decided before the gate; a closed gate never starts a new trigger): read the job's snapshot. A stored ref
+  // returns `already_triggered` without a provider call; under F1 the ingest stage (which the consumer runs next for a job
+  // with a stored ref) evaluates the gate before any poll/download and holds the run when it is closed.
   let snapshotId = input.newSnapshotId;
   if (input.claim.snapshotId !== null) {
     let s: Awaited<ReturnType<RunStore["readSnapshotState"]>>;
@@ -228,7 +230,10 @@ async function triggerStage(start: StartFn, outer: StageDeps, input: TriggerStag
     const code = codeToken(e.code);
     const r = await failTrigger(deps, trigger, { kind: "rejected", reason: `trigger_rejected:${code}` });
     if (!r.applied) return unknown(deps, trigger, "rejected_unrecorded");
-    return { kind: "rejected", providerCalled: true, code, released: r.ledgerChanged, next: { action: "fail", code: "trigger_rejected" } };
+    // A transport deny (`live_calls_disabled`) proves nothing reached the provider (the reservation is released above); it
+    // is an operational capacity refusal (scraping disabled), never a provider rejection.
+    const next: NextAction = e.code === "live_calls_disabled" ? FAIL_CAPACITY : { action: "fail", code: "trigger_rejected" };
+    return { kind: "rejected", providerCalled: true, code, released: r.ledgerChanged, next };
   }
   // outcome_unknown / transient / invalid_payload / anything else: acceptance not disproven -> hold
   return unknown(deps, trigger, `start_${codeToken(e.kind)}`);

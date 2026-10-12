@@ -322,22 +322,116 @@ describe("reconcile ordering, fail-closed and alerts", () => {
   });
 });
 
-describe("kill switch (section 10) and auto-trip", () => {
-  // Models SECTION 10 policy at the STAGE level only: the fake provider's transport is NOT exercised here, so this does not
-  // prove the real adapter keeps working with SCRAPING_ENABLED off. See e2e-brightdata.test.ts (DECISION F1 pending).
-  it("stage-level model of section 10 with a fake provider (transport not exercised): in-flight runs continue while the switch is off / tripped; new triggers do not start", async () => {
+describe("kill switch (F1, option B) and auto-trip", () => {
+  // F1 supersedes section 10 "in-flight runs continue": the WHOLE effective switch (config live gate + runtime flag
+  // scraping_enabled + external_trip + the entry's period not tripped) stops every provider request of a run with a ref.
+  async function expectHeld(j: Job, prov: Recording, reason: string, over: Partial<StageDeps> = {}): Promise<void> {
+    const c = await reclaim(w, j, 10_000);
+    const r = await runIngestStage(deps(w, prov, over), ingestInput(c));
+    expect(r).toMatchObject({ kind: "blocked_provider_disabled", reason, providerCalls: 0, effects: { held: true, jobFailed: true } });
+    expect(r.statements).toBeLessThanOrEqual(45);
+    expect(prov.counts).toEqual({ start: 1, poll: 0, fetchPart: 0 });
+    expect((await snap(j.snapshotId))?.provider_ref).toBeTruthy();
+    expect(await entry(P, KEY, j.snapshotId)).toMatchObject({ state: "uncertain_held", reason: "provider_disabled" });
+    expect(await db.prepare("SELECT status, last_error_message FROM jobs WHERE job_id = ?1").bind(j.jobId).first()).toEqual({ status: "failed", last_error_message: "provider_disabled" });
+    expect(await searchRow(j.searchId)).toMatchObject({ status: "failed" });
+  }
+
+  it("F1: runtime flag scraping_enabled = 0 (config open) => held as runtime_flag_off, zero provider requests", async () => {
     const prov = recording({ bodies: bodies(2) });
     const j = await triggered(prov);
-    await db.prepare("UPDATE runtime_flags SET value = 0 WHERE flag = 'scraping_enabled'").run();
+    await db.prepare("UPDATE runtime_flags SET value = 0 WHERE flag = 'scraping_enabled'").run(); // no ledger helper for this flag
+    await expectHeld(j, prov, "runtime_flag_off");
+  });
+
+  it("F1: external trip (config open) => held as external_trip", async () => {
+    const prov = recording({ bodies: bodies(2) });
+    const j = await triggered(prov);
     await setExternalTrip(w.ctx, "test");
+    await expectHeld(j, prov, "external_trip");
+  });
+
+  it("F1: the entry's period tripped (config open) => held as period_tripped; new triggers do not start either", async () => {
+    const prov = recording({ bodies: bodies(2) });
+    const j = await triggered(prov);
     await tripPeriod(w.ctx, P, KEY, "test");
-    const closedCfg = readProviderConfig({ SCRAPING_ENABLED: "false" });
-    const r = await ingestToEnd(prov, j, { config: closedCfg });
-    expect(r).toMatchObject({ kind: "completed", deliveredUnits: 2 });
+    await expectHeld(j, prov, "period_tripped");
     const k = await mkJob(w);
     const t = await runTriggerStage(deps(w, prov), triggerInput(k, await claim(w, k)));
     expect(t.providerCalled).toBe(false);
     expect(prov.counts.start).toBe(1);
+  });
+
+  it("F1: the flags read failing (injected D1 error) => switch_unreadable => held", async () => {
+    const prov = recording({ bodies: bodies(2) });
+    const j = await triggered(prov);
+    const failing = {
+      prepare: (sql: string) => {
+        if (/FROM runtime_flags/.test(sql)) throw new Error("injected flags failure");
+        return db.prepare(sql);
+      },
+      batch: (st: D1PreparedStatement[]) => db.batch(st),
+      exec: (q: string) => db.exec(q),
+      dump: () => db.dump(),
+    } as unknown as typeof db;
+    await expectHeld(j, prov, "switch_unreadable", { db: failing, ledgerCtx: { ...w.ctx, db: failing } });
+  });
+
+  it("F1: every component open => polling proceeds and the run completes", async () => {
+    const prov = recording({ bodies: bodies(2) });
+    const j = await triggered(prov);
+    expect(await ingestToEnd(prov, j)).toMatchObject({ kind: "completed", deliveredUnits: 2 });
+    expect(prov.counts.poll).toBe(1);
+  });
+
+  it("F1: config gate CLOSED on a triggered run => blocked_provider_disabled: zero poll/fetch, ref kept, entry held (never released), job + search failed", async () => {
+    for (const env of [{ SCRAPING_ENABLED: "false" }, { SCRAPING_ENABLED: "TRUE" }, { SCRAPING_ENABLED: " true" }, {}]) {
+      const prov = recording({ bodies: bodies(2) });
+      const j = await triggered(prov);
+      const closedCfg = readProviderConfig(env, { liveTransportEnabled: true });
+      const c = await reclaim(w, j, 10_000);
+      const r = await runIngestStage(deps(w, prov, { config: closedCfg }), ingestInput(c));
+      expect(r).toMatchObject({ kind: "blocked_provider_disabled", reason: "config_closed", configReason: "scraping_disabled", providerCalls: 0, effects: { held: true, jobFailed: true, listingFailed: true } });
+      expect(prov.counts).toEqual({ start: 1, poll: 0, fetchPart: 0 });
+      expect((await snap(j.snapshotId))?.provider_ref).toBeTruthy();
+      expect(await entry(P, KEY, j.snapshotId)).toMatchObject({ state: "uncertain_held", units_consumed: 0, units_reserved: 0, reason: "provider_disabled" });
+      const job = await db.prepare("SELECT status, last_error_code, last_error_message FROM jobs WHERE job_id = ?1").bind(j.jobId).first();
+      // the distinct F1 code (migration 0002), not a technical internal_error
+      expect(job).toEqual({ status: "failed", last_error_code: "provider_disabled", last_error_message: "provider_disabled" });
+      expect(await searchRow(j.searchId)).toMatchObject({ status: "failed" });
+    }
+  });
+
+  it("F1: config gate closed after a partial ingest (ready) => hold with seenUnits = persisted delivered_units; no fetch; live transport missing also closes", async () => {
+    const prov = recording({ bodies: bodies(30) });
+    const j = await triggered(prov);
+    const r1 = await ingestOnce(prov, j, {}, { maxPartsPerInvocation: 1 });
+    expect(r1.kind).toBe("ingest_continue");
+    const delivered = (await snap(j.snapshotId))?.delivered_units ?? -1;
+    expect(delivered).toBeGreaterThan(0);
+    const fetches = prov.counts.fetchPart;
+    const noTransport = readProviderConfig({ SCRAPING_ENABLED: "true" }); // liveTransportEnabled missing
+    const c = await reclaim(w, j, 2_000);
+    const r = await runIngestStage(deps(w, prov, { config: noTransport }), ingestInput(c));
+    expect(r).toMatchObject({ kind: "blocked_provider_disabled", reason: "config_closed", configReason: "live_transport_disabled", providerCalls: 0 });
+    expect(prov.counts.fetchPart).toBe(fetches);
+    expect(await entry(P, KEY, j.snapshotId)).toMatchObject({ state: "uncertain_held", units_consumed: delivered });
+    const row = await snap(j.snapshotId);
+    expect(row?.provider_ref).toBeTruthy();
+    expect(row?.status).not.toBe("ingested");
+    expect(await jobRow(j.jobId)).toMatchObject({ status: "failed" });
+  });
+
+  it("F1: a stale claim with a closed gate writes nothing (lease re-proved before the hold)", async () => {
+    const prov = recording({ bodies: bodies(2) });
+    const j = await triggered(prov);
+    const stale = await reclaim(w, j, 10_000);
+    await reclaim(w, j, 61_000); // newer claim
+    const r = await runIngestStage(deps(w, prov, { config: readProviderConfig({ SCRAPING_ENABLED: "false" }) }), ingestInput(stale));
+    expect(r).toMatchObject({ kind: "refused" });
+    expect(await entry(P, KEY, j.snapshotId)).toMatchObject({ state: "reserved" });
+    expect(await jobRow(j.jobId)).toMatchObject({ status: "running" });
+    expect(prov.counts.poll).toBe(0);
   });
 
   it("4 delivered + 1 legit empty: no trip; a 5th consecutive legit empty after 4 more trips empty_streak and stops new triggers", async () => {

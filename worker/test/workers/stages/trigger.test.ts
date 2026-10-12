@@ -327,7 +327,7 @@ describe("crash points and duplicate deliveries", () => {
     expect((await runTriggerStage(deps(w, prov), triggerInput(j, c))).kind).toBe("triggered");
     const r = await runTriggerStage(deps(w, prov, { config: closed }), triggerInput(j, { ...c, snapshotId: j.snapshotId }));
     expect(r).toMatchObject({ kind: "already_triggered", providerCalled: false, next: { action: "poll" } });
-    expect(await entry(P, KEY, j.snapshotId)).toMatchObject({ state: "reserved" }); // the in-flight run is not failed
+    expect(await entry(P, KEY, j.snapshotId)).toMatchObject({ state: "reserved" }); // not failed BY THE TRIGGER STAGE (F1: the ingest stage holds it, see ingest.test)
 
     const k = await mkJob(w);
     const ck = await claim(w, k);

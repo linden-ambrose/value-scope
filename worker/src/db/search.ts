@@ -372,6 +372,50 @@ export async function recordCacheHit(db: Db, p: CacheHitParams): Promise<{ reado
   });
 }
 
+// ---- search completion stamp ---------------------------------------------------------------------------------------
+
+export type MarkSearchCompletedParams =
+  | { readonly searchId: string; readonly queryKey?: undefined }
+  | { readonly queryKey: string; readonly searchId?: undefined };
+
+/**
+ * Stamps recent_queries.last_completed_at (query key = '<marketplace>|<query_normalized>', as finalizeListing derives it) for a
+ * search that is `complete` or `partial`. ONE statement: the status condition is evaluated inside it (no read-then-write gap).
+ * By queryKey the most recently requested search of that key is used. The value is the search's completed_at (else now) and
+ * only moves forward, so a replay changes nothing. Any other search status, or an unknown key, is a no-op.
+ */
+export async function markSearchCompleted(db: Db, clock: { now(): EpochMs }, p: MarkSearchCompletedParams): Promise<{ readonly changed: boolean }> {
+  const op = "markSearchCompleted";
+  const now = clock.now();
+  requireInt(op, "now", now);
+  let pick: string;
+  let binds: (string | number)[];
+  if (typeof p.searchId === "string" && p.searchId !== "" && p.queryKey === undefined) {
+    pick = "WHERE search_id = ?2";
+    binds = [now, p.searchId];
+  } else if (typeof p.queryKey === "string" && p.searchId === undefined) {
+    const i = p.queryKey.indexOf("|");
+    if (i <= 0 || i === p.queryKey.length - 1) throw new DbError("invalid_input", `${op}: queryKey must be '<marketplace>|<query>'`);
+    pick = "WHERE marketplace = ?2 AND query_normalized = ?3";
+    binds = [now, p.queryKey.slice(0, i), p.queryKey.slice(i + 1)];
+  } else {
+    throw new DbError("invalid_input", `${op}: exactly one of searchId or queryKey is required`);
+  }
+  return guard(op, async () => {
+    const r = await db
+      .prepare(
+        `UPDATE recent_queries SET last_completed_at = s.t
+         FROM (SELECT marketplace || '|' || query_normalized AS k, COALESCE(completed_at, ?1) AS t, status AS st
+               FROM searches ${pick} ORDER BY requested_at DESC LIMIT 1) AS s
+         WHERE recent_queries.query_key = s.k AND s.st IN ('complete','partial')
+           AND (recent_queries.last_completed_at IS NULL OR recent_queries.last_completed_at < s.t)`,
+      )
+      .bind(...binds)
+      .run();
+    return { changed: (r.meta.changes ?? 0) > 0 };
+  });
+}
+
 // ---- H5 ------------------------------------------------------------------------------------------------------------
 
 export interface PageSummaryRow {
@@ -513,5 +557,36 @@ export async function getSearch(db: Db, searchId: string, opts: { readonly inclu
       previous,
       pages,
     };
+  });
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Query class (provider-budget.md 8.4), derived from persisted data only.
+
+export const QUERY_CLASS_SQL =
+  `SELECT s.marketplace, s.query_normalized,
+          (SELECT q.curated FROM recent_queries q WHERE q.query_key = s.marketplace || '|' || s.query_normalized) AS curated,
+          EXISTS (SELECT 1 FROM searches e WHERE e.search_key = s.search_key AND e.search_id <> s.search_id
+                  AND e.status IN ('complete','partial')) AS has_finished
+   FROM searches s WHERE s.search_id = ?1`;
+
+/**
+ * `curated` when recent_queries.curated = 1 for the search's query_key; else `repeat` when an EARLIER finished (complete or
+ * partial) search with the same search_key exists (a refresh of an already cached key, 8.4); else `public_new`.
+ * FAIL-CLOSED: an unknown searchId or a corrupt row throws DbError corrupt_state (never a silent `public_new` default, so the
+ * caller cannot spend on a search it cannot identify). Reads only; one statement.
+ */
+export async function readQueryClass(db: Db, searchId: string): Promise<"public_new" | "repeat" | "curated"> {
+  const op = "readQueryClass";
+  if (typeof searchId !== "string" || searchId === "") throw new DbError("invalid_input", `${op}: searchId is required`);
+  return guard(op, async () => {
+    const r = await db.prepare(QUERY_CLASS_SQL).bind(searchId).first<Raw>();
+    if (r === null) throw corrupt(op, "unknown search");
+    if (r.marketplace !== "US" || typeof r.query_normalized !== "string" || r.query_normalized === "") throw corrupt(op, "search row is malformed");
+    const curated = r.curated;
+    if (curated !== null && curated !== 0 && curated !== 1) throw corrupt(op, "curated is not 0/1");
+    if (r.has_finished !== 0 && r.has_finished !== 1) throw corrupt(op, "has_finished is not 0/1");
+    if (curated === 1) return "curated";
+    return r.has_finished === 1 ? "repeat" : "public_new";
   });
 }

@@ -401,7 +401,7 @@ Admin recovery actions (bearer-authenticated): cancel search; late-ingest of a `
                   +-----------+            +----------+                 +-----------+
                   (finalize ok)    (trigger_rejected, trigger_retries_exhausted, trigger_outcome_unknown,
                                     snapshot_failed, snapshot_deadline_exceeded, download_failed,
-                                    payload_invalid, ingest_failed, search_capacity_reached, internal_error)
+                                    payload_invalid, ingest_failed, search_capacity_reached, provider_disabled, internal_error)
                                                                     (snapshot_canceled, canceled_by_admin)
 ```
 

@@ -545,3 +545,39 @@ export function publicResetsAt(resetsAtMs: number, nowMs: number): IsoTimestamp 
   }
 }
 
+
+// ---------------------------------------------------------------- derived capacity reset (public CapacityNotice.resetsAt)
+
+/**
+ * Public `CapacityNotice.resetsAt`, DERIVED at read time (the repository persists only the reason; there is no
+ * `capacity_resets_at` column). Single source for every public capacity notice:
+ *   - allowance_exhausted: the UTC start of the month after the refusal's period (the ledger period of `refusedAtMs`);
+ *   - period_boundary: the end of the boundary guard around the refusal's period edge (start + guard when the refusal
+ *     fell right after the period start, end + guard when right before it); anything else (e.g. shadow pass still
+ *     pending mid-period) has no knowable reset -> null;
+ *   - scraping_disabled / headroom_reserved / any unknown reason: null (the switch or class share does not reset by
+ *     the calendar, and no reset time is invented).
+ * Never throws; null for a non-finite or out-of-range clock, a refusal time, or a result not strictly in the future
+ * (a stale notice read after the period rolled over carries no reset), via publicResetsAt.
+ */
+export function deriveCapacityResetsAt(
+  reason: string | null,
+  refusedAtMs: number,
+  nowMs: number,
+  guardMin: number = DEFAULT_BUDGET_CONFIG.boundaryGuardMin,
+): IsoTimestamp | null {
+  if (reason !== "allowance_exhausted" && reason !== "period_boundary") return null;
+  if (typeof refusedAtMs !== "number" || typeof nowMs !== "number" || !Number.isFinite(refusedAtMs) || !Number.isFinite(nowMs)) return null;
+  if (!isNonNegInt(guardMin)) return null;
+  let p: PeriodBounds;
+  try {
+    p = periodBounds(refusedAtMs);
+  } catch {
+    return null;
+  }
+  if (reason === "allowance_exhausted") return publicResetsAt(p.endsAt, nowMs);
+  const guardMs = guardMin * MIN_MS;
+  if (refusedAtMs >= p.startsAt && refusedAtMs < p.startsAt + guardMs) return publicResetsAt(p.startsAt + guardMs, nowMs);
+  if (refusedAtMs >= p.endsAt - guardMs) return publicResetsAt(p.endsAt + guardMs, nowMs);
+  return null;
+}

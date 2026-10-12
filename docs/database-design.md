@@ -322,7 +322,7 @@ CREATE TABLE jobs (
   next_attempt_at   INTEGER,
   wake_at           INTEGER,                            -- sweeper index: running = lease_until; waiting = next_attempt_at + 120000; queued = enqueue time + 120000; NULL when terminal
   deadline_at       INTEGER NOT NULL,
-  last_error_code   TEXT CHECK (last_error_code IN ('trigger_rejected','trigger_retries_exhausted','trigger_outcome_unknown','snapshot_failed','snapshot_canceled','snapshot_deadline_exceeded','download_failed','payload_invalid','ingest_failed','search_capacity_reached','canceled_by_admin','internal_error')),
+  last_error_code   TEXT CHECK (last_error_code IN ('trigger_rejected','trigger_retries_exhausted','trigger_outcome_unknown','snapshot_failed','snapshot_canceled','snapshot_deadline_exceeded','download_failed','payload_invalid','ingest_failed','search_capacity_reached','provider_disabled','canceled_by_admin','internal_error')),
   last_error_message TEXT CHECK (last_error_message IS NULL OR length(last_error_message) <= 300),
   last_error_at     INTEGER,
   enqueued_at       INTEGER,
@@ -1008,6 +1008,7 @@ Differs from the prototype, which stored every snapshot's full `raw_json` plus p
 
 - One forward-only numbered SQL file per change, applied with the D1 migrations tooling to a local D1 first (tests), then staging, then production. Remote application of migrations requires explicit user approval (CLAUDE.md safety list). Record a Time Travel restore point (7 days on Free, verified 2026-10-09) before each remote migration.
 - `0001_init` creates every table in section 3 except `provider_raw_records`. Later changes are additive (`ALTER TABLE ... ADD COLUMN` nullable or defaulted). SQLite cannot alter a `CHECK` or `WITHOUT ROWID`; adding an enum value means: create `<table>_new`, copy in chunks that respect the write budget, rename. Plan for it by keeping enums in one TS file that generates the `CHECK` text (data-contracts.md section 15 test).
+- `0002_job_failure_provider_disabled` (M5 closeout) is the first use of that pattern: `jobs` is renamed, recreated with the extended `last_error_code` CHECK, copied row for row, the old table dropped and `idx_jobs_wake` recreated (nothing references `jobs(job_id)`; one D1 migration batch, so atomic). It is tested over a populated 0001 database (`test/unit/migration-0002.test.ts`, real SQLite) and its CHECK list is compared with `JOB_FAILURE_CODES` over the concatenated migrations (`enum-drift.test.ts`). Remote application still needs explicit approval and a Time Travel restore point first.
 - Data migrations that rewrite many rows (rebuilds, ranking version bumps) run as scheduled, bounded passes, not in one invocation (50 queries / 100,000 rows-written-per-day budget on Free).
 - `ranking_version` bump: write new `search_results` rows lazily on next read of a search whose `ranking_version` differs; old rows pruned with the search.
 - Never edit an applied migration; fix forward.

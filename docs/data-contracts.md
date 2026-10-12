@@ -462,6 +462,7 @@ export type JobFailureCode =
   | 'payload_invalid'
   | 'ingest_failed'
   | 'search_capacity_reached'     // ledger refused the reservation, scraping disabled/tripped, or period-boundary guard (provider-budget.md)
+  | 'provider_disabled'           // F1 hold, live gate closed while a started run holds its snapshot ref and reservation (operational, not a failure of the provider), added by migration 0002
   | 'canceled_by_admin'
   | 'internal_error';
 
@@ -1105,7 +1106,7 @@ export interface CreateSearchResponse {
 
 export interface CapacityNotice {
   reason: CapacityReason;
-  resetsAt: IsoTimestamp | null;       // start of the next budget period when reason is allowance_exhausted | period_boundary
+  resetsAt: IsoTimestamp | null;       // allowance_exhausted: start of the next budget period; period_boundary: the end of the boundary guard (boundary + guard), null when unknowable; other reasons: null (derived at read time by deriveCapacityResetsAt, never persisted)
   suggestions: RecentQuery[];          // up to 10 completed searches, newest/most requested first
 }
 
@@ -1217,6 +1218,7 @@ Mapping of internal failure to public (single table, used by the API serialiser)
 | `snapshot_deadline_exceeded` | `upstream_timeout` | true |
 | `search_capacity_reached` | `search_capacity_reached` | true (after the next period start or when headroom returns) |
 | `snapshot_canceled`, `canceled_by_admin` | `canceled` | true |
+| `provider_disabled` | `internal_error` (stored on the listing today; the F1 hold is an operational state, the job keeps the distinct code and the reservation stays `uncertain_held`; M6 may surface it as a capacity notice without changing the stored job code) | true (only after an authorised re-enable and the fenced late-ingest) |
 | `internal_error` | `internal_error` | true |
 
 Admin auth: `Authorization: Bearer <ADMIN_TOKEN>` compared in constant time against the Worker secret `ADMIN_TOKEN`; admin routes return `404` when the secret is unset. Admin routes live under `/api/admin/*`.

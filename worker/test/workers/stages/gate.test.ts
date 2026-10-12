@@ -5,9 +5,9 @@ import { restoreFlags } from "../db/ledger-helpers";
 import { liveCallsAllowed, readProviderConfig } from "../../../src/providers/config";
 import { createDenyHttpClient, createDenyRecorder } from "../../../src/providers/net-guard";
 import { createBrightDataProvider } from "../../../src/providers/search/brightdata";
-import { evaluateLiveGate, evaluateLiveGateFromEnv, fetchPartGuarded, pollGuarded } from "../../../src/stages/gate";
+import { evaluateLiveGate, evaluateLiveGateFromEnv, fetchPartForRecovery, fetchPartGuarded, pollGuarded } from "../../../src/stages/gate";
 import { runTriggerStage } from "../../../src/stages/trigger";
-import { createD1RunStore } from "../../../src/stages/run-store";
+import { createD1RunStore, readRecoveryBinding } from "../../../src/stages/run-store";
 import { runIngestStage } from "../../../src/stages/ingest";
 import { P, claim, db, deps, ingestInput, mkJob, recording, reclaim, resetWorld, snapCount, triggerInput, type World } from "./stage-fixtures";
 
@@ -159,5 +159,24 @@ describe("guarded poll / fetchPart", () => {
     expect((await runTriggerStage(deps(w, crashed), triggerInput(j2, c3))).kind).toBe("outcome_unknown");
     expect(await runIngestStage(deps(w, crashed), ingestInput(c3))).toMatchObject({ kind: "refused", reason: "no_provider_ref", providerCalls: 0 });
     expect(prov.counts.poll + crashed.counts.poll + prov.counts.fetchPart + crashed.counts.fetchPart).toBe(0);
+  });
+
+  it("admin recovery download: closed gate, run bindings, forged/live-job recovery bindings are all refused without a call", async () => {
+    const prov = recording({ bodies: [] });
+    const j = await mkJob(w);
+    await runTriggerStage(deps(w, prov), triggerInput(j, await claim(w, j)));
+    const c2 = await reclaim(w, j, 10_000);
+    const run = await createD1RunStore(db, w.clock).readRunBinding(j.jobId, { attempts: c2.attempts });
+    if (!run.ok) throw new Error("binding refused");
+    const signal = new AbortController().signal;
+    const open = readProviderConfig({ SCRAPING_ENABLED: "true" }, { liveTransportEnabled: true });
+    // the job is live: no recovery binding is issued
+    expect(await readRecoveryBinding(db, w.clock, j.jobId, j.snapshotId)).toEqual({ ok: false, reason: "job_not_terminal" });
+    expect(await fetchPartForRecovery(prov, readProviderConfig({ SCRAPING_ENABLED: "false" }), run.binding as never, 0, 10, signal)).toEqual({ kind: "gate_closed", reason: "scraping_disabled" });
+    expect(await fetchPartForRecovery(prov, open, run.binding as never, 0, 10, signal)).toEqual({ kind: "refused", reason: "run_not_bound" });
+    expect(await fetchPartForRecovery(prov, open, { ...run.binding } as never, 0, 10, signal)).toEqual({ kind: "refused", reason: "run_not_bound" });
+    // a plain object shaped like a binding is refused by the run-path wrapper as well
+    expect(await fetchPartGuarded(prov, { providerRef: "x", provider: P, snapshotStatus: "ready", recordsIngested: 0 } as never, 0, 10, signal)).toEqual({ kind: "refused", reason: "run_not_bound" });
+    expect(prov.counts).toEqual({ start: 1, poll: 0, fetchPart: 0 });
   });
 });
