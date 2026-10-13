@@ -836,7 +836,7 @@ describe("enriching searches: deadline, lost fan-out, owning search", () => {
 });
 
 describe("daily sweep", () => {
-  it("is an explicit no-op until M8", () => {
-    expect(runDailySweep()).toEqual({ pruned: 0, note: "M8" });
+  it("runs the dry-run prune by default (detailed drills in daily-ops.test.ts)", async () => {
+    expect((await runDailySweep(deps())).mode).toBe("dry_run");
   });
 });

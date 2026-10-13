@@ -199,7 +199,7 @@ Sizing: S = a few hours, M = about a day, L = several days, relative to one Deve
 
 ### M8. Scheduled maintenance
 
-- **Scope**: `scheduled()` with the three crons in architecture.md section 9: sweeper, hourly, daily; pruning per database-design.md section 9; orphan audit; (no prefetch of any kind).
+- **Scope**: `scheduled()` with the three crons in architecture.md section 9: sweeper, hourly, daily; pruning per database-design.md section 9 (M8 implemented subset, dry-run by default; see database-design.md section 9 note); orphan audit (deferred, not implemented in M8); (no prefetch of any kind).
 - **Deliverables**: maintenance module, simulated-clock tests.
 - **Acceptance tests**: each stuck-state row of queue-lifecycle.md section 13 is repaired as specified; the sweeper never triggers a scrape; ledger sweeps (orphaned reservations, period rollover, boundary shadows, late check, auto-trip) behave as in provider-budget.md sections 10 and 11 (fake counts triggers = 0); work per run respects the bounds (statement and row counts asserted); idempotent when run twice; prune deletes children first and stays within `LIMIT`s; `recent_queries` capped at 200; 24 h queue-retention scenario (messages lost) is recovered from D1.
 - **QA verifies**: injects lost messages and expired leases, confirms recovery without duplicate scrapes, reviews cron expressions vs the 5-trigger limit.

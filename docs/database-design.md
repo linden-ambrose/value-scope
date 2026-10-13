@@ -446,7 +446,7 @@ FKs above are documentation plus a local test aid; behaviour in D1 is UNVERIFIED
 1. **Write order**: repositories always write parents first (`searches` -> `fetch_snapshots`/`jobs` -> `products` -> `search_products`/`price_observations`).
 2. **No FK where pruning would conflict**: `price_observations.snapshot_id`, `products.latest_snapshot_id`, `search_products.snapshot_id` are plain text so snapshots can be pruned at 30 days while observations live a year.
 3. **Delete order** (bounded batches): `search_results`, `page_fetch_state`, `search_products`, `fetch_snapshots`, `jobs`, then `searches`. Products and nutrition rows are pruned by their own rules.
-4. **Orphan audit**: a daily bounded query set (architecture.md section 9, `daily` cron) counts orphans (`search_products` without `searches`, `nutrition_matches` without `products`, `jobs` without `searches`); non-zero results are logged and surfaced in `GET /api/admin/stats`.
+4. **Orphan audit (DESIGNED, NOT IMPLEMENTED in M8)**: a daily bounded query set (architecture.md section 9, `daily` cron) counts orphans (`search_products` without `searches`, `nutrition_matches` without `products`, `jobs` without `searches`); non-zero results would be logged and surfaced in `GET /api/admin/stats`; neither exists in the code today (the only orphan logic implemented is the ledger L11 orphan-reservation release).
 5. **Tests**: integration tests run twice, with `PRAGMA foreign_keys = ON` and `OFF`, and both must pass.
 
 ## 5. Hot-path queries, exact SQL, row estimates
@@ -913,7 +913,7 @@ So "under 50 statements" holds per invocation only for the splits above; the who
 
 ## 6. Index justification
 
-Every hot-path query (H1 to H16) is served by a primary key or the indexes below. The only bounded scans are in maintenance: the daily search prune (a few thousand `searches` rows, section 9) and the orphan audit.
+Every hot-path query (H1 to H16) is served by a primary key or the indexes below. The only bounded scans are in maintenance: the daily search prune (a few thousand `searches` rows, section 9) and the designed (not yet implemented) orphan audit.
 
 | Index | Table | Serves | Extra writes |
 |---|---|---|---|
@@ -968,6 +968,8 @@ Deletes count as rows written; each statement is bounded (`LIMIT`) and ordered c
 | `recent_queries` | newest 200 rows by `last_requested_at` (prototype `MAX_QUEUE_ITEMS = 200`, preserved), EXCEPT rows with `curated = 1` or `last_completed_at IS NOT NULL` within 365 days (they feed suggestions and curation) | daily |
 | `rate_limit_counters` | rows with `window_end < now - 2 days` | daily |
 | `provider_raw_records` (if ever enabled) | 14 days | daily |
+
+**Implemented subset (M8).** The daily cron (`0 3 * * *`, `runDailySweep` in `worker/src/scheduled/sweeper.ts`, `worker/src/db/prune.ts`) implements only: the search family (`fetch_snapshots`, and `searches` with `search_results`, `page_fetch_state`, `search_products`, `jobs`, with the protections for active searches, previous-list serving, recovery references and open ledger holds), `rate_limit_counters`, and `recent_queries`. It is a **dry run by default**: rows are counted and reported (`sweep_daily`, `mode:"dry_run"`) but never deleted. Deletes happen only when the env var `PRUNE_APPLY` is exactly the string `"true"` (any other value or unset is a dry run). Still **policy-only, not implemented, and needing explicit approval** because they cascade over product/nutrition provenance and the audit ledger: monthly `products`, `nutrition_records`/`nutrition_matches`/`nutrition_lookups`, the 24-month `budget_periods`/`budget_ledger` pass, and `provider_raw_records`; `price_observations` remains opportunistic during ingest.
 
 ## 10. Raw provider payload storage
 

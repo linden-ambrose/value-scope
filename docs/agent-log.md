@@ -209,3 +209,14 @@ Residuals: Show more does not verify the loaded page matches the on-screen list 
 | Overseer direct fix | Overseer | n/a | sample fixture `computedAt` made stable (was Date.now() per call: flaky test + demo Show more always dropped) |
 | QA of the final delta | qa | sonnet | medium risk floor (router qa_model_upgraded:medium); PASS (qualified: QA hook could not run vite build; Overseer ran it) |
 Residual lows: no test varies only sourceSearchId/searchId; an aborted in-flight load does not clear `loadingFor` (unreachable with the current state machine).
+
+## M8 Operations, pruning, observability, deployment readiness (baseline HEAD f2c90f5; LOCAL/OFFLINE, nothing deployed)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| W1 prune module + ops snapshot reader (db/prune.ts, db/ops.ts) | data-developer | sonnet | GLiDE live: sonnet; destructive path -> Opus QA via hazard floor |
+| W2 daily prune / hourly ops_snapshot wiring + drill tests | platform-developer | sonnet | GLiDE live: sonnet |
+| W3 runbook, deployment readiness, readiness config test | platform-developer | sonnet | GLiDE said overseer/haiku; sonnet chosen: accuracy against code names and config |
+| QA W1 | qa | opus | FAIL (cost: correlated per-row guards, M1; lows L1-L5) -> fixed (uncorrelated set guards, exact-cutoff tests, closed error codes) |
+| QA final integrated | qa | opus | PASS (qualified): 0 correctness/safety/privacy/gate defects; 3 docs lows + L3/L4 |
+| QA doc rechecks (2 cycles) | qa | haiku | FAIL (stale orphan-audit claims, missing clause) then PASS (mechanical doc recheck, low risk) |
+Residuals: sweep_daily logs only the NUMBER of prune errors (family/code in PruneReport only); no test for a partially-run batch; batch atomicity unverified (U18); budget_ledger has no index on state (bounded scan, grows until the 24-month pass exists); rate_limit_counters cleanup only runs under PRUNE_APPLY; products/nutrition/ledger/price_observations passes and the orphan audit are policy-only/deferred; previous-list guard mutation reasoned not executed by final QA.

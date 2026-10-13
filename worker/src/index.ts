@@ -16,6 +16,8 @@ export interface Env {
   ADMIN_TOKEN?: string;
   /** HMAC salt of the per-client counters (public creation limit, admin lockout); unset => unsalted hash + alert. */
   IP_HASH_SALT?: string;
+  /** Daily retention prune applies deletes only when exactly "true"; anything else (or unset) is a dry run. */
+  PRUNE_APPLY?: string;
 }
 
 export default {

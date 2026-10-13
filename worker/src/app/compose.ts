@@ -86,6 +86,8 @@ export interface AppDeps {
   readonly materialise: MaterialiseContext;
   readonly searchProducer: QueueProducer<SearchAdvanceMessage>;
   readonly nutritionProducer: QueueProducer<NutritionLookupMessage>;
+  /** True only when env.PRUNE_APPLY is exactly the string "true"; otherwise the daily prune is a dry run. */
+  readonly pruneApply: boolean;
   searchDeps(signal: ProviderSignal): SearchConsumerDeps;
   nutritionDeps(signal: ProviderSignal): NutritionConsumerInput;
   sweepDeps(): SweepDeps;
@@ -159,6 +161,7 @@ export function buildAppDeps(env: Env, injected?: AppInjected): AppDeps {
   const sink: LogSink = injected?.sink ?? productionSink;
   const scrub = makeScrubber(rawSecrets(e));
 
+  const pruneApply = e.PRUNE_APPLY === "true";
   let logs = 0;
   const logger: ProviderLogger = {
     log(event, fields) {
@@ -239,7 +242,7 @@ export function buildAppDeps(env: Env, injected?: AppInjected): AppDeps {
   const nutritionProducer = producer<NutritionLookupMessage>(env.NUTRITION_QUEUE);
 
   return {
-    db, clock, logger, alerts, ids, config, liveTransport, recorder, searchProvider, nutritionProviders, ledgerCtx, materialise,
+    db, clock, logger, alerts, ids, config, liveTransport, recorder, pruneApply, searchProvider, nutritionProviders, ledgerCtx, materialise,
     searchProducer, nutritionProducer,
     searchDeps(signal) {
       // config may be null: the stage gate treats anything but a validated config as closed
@@ -259,7 +262,7 @@ export function buildAppDeps(env: Env, injected?: AppInjected): AppDeps {
       };
     },
     sweepDeps() {
-      return { db, clock, alerts, provider: searchProvider.id, searchProducer, nutritionProducer, ids, materialise };
+      return { db, clock, alerts, provider: searchProvider.id, searchProducer, nutritionProducer, ids, materialise, pruneApply };
     },
   };
 }

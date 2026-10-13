@@ -17,6 +17,8 @@
 import { CAPACITY_REASONS, type CapacityReason, type EpochMs, type IdempotencyKey, type JobId, type ProductId, type SearchId } from "@valuescope/contracts";
 import type { Clock, Db } from "../db/core";
 import { DbError } from "../db/core";
+import { readOpsSnapshot, type OpsSnapshot } from "../db/ops";
+import { pruneRetention, type PruneReport } from "../db/prune";
 import {
   SWEEP_LIMIT,
   armResend,
@@ -180,6 +182,8 @@ export interface SweepDeps {
   readonly materialise?: MaterialiseContext;
   /** Lowers (never raises) the counted-statement budget; used by tests. */
   readonly statementBudget?: number;
+  /** Daily prune mode: true only when env.PRUNE_APPLY === "true" (exact); absent/false => dry run. */
+  readonly pruneApply?: boolean;
 }
 
 export interface SweepStepError {
@@ -260,12 +264,21 @@ export interface HourlySweepResult {
   readonly boundary: HourlyResult | null;
   readonly autoTrip: { readonly periodKey: string; readonly trip: boolean; readonly reasons: readonly string[] } | null;
   readonly errors: readonly SweepStepError[];
+  /** Read-only M8 snapshot taken after the hourly work; null when skipped (budget) or failed. Never part of `errors`. */
+  readonly opsSnapshot: OpsSnapshot | null;
+  readonly opsSnapshotFailed: boolean;
 }
 
 export interface DailySweepResult {
-  readonly pruned: 0;
-  readonly note: "M8";
+  readonly mode: "dry_run" | "apply";
+  readonly statements: number;
+  readonly report: PruneReport | null;
+  /** Error name only (never a message) when the prune threw. */
+  readonly errorName: string | null;
 }
+
+/** Worst-case statements of readOpsSnapshot (documented <= 4). Hourly worst case = 20 + 6 + 4 = 30 <= 45. */
+export const OPS_SNAPSHOT_WORST_STATEMENTS = 4;
 
 // ------------------------------------------------------------------ helpers
 
@@ -744,12 +757,32 @@ export async function runHourlySweep(deps: SweepDeps): Promise<HourlySweepResult
   if (stoppedEarly && remaining > 0) {
     safeAlert(deps.alerts, { code: "sweep_stopped_early", fields: { remaining, statements: used() } });
   }
-  return { now, statements: used(), stoppedEarly, remaining, boundary, autoTrip: trip, errors };
+  // M8 ops snapshot: read-only, counted, never an error of the sweep and never a reason to stop early.
+  let opsSnapshot: OpsSnapshot | null = null;
+  let opsSnapshotFailed = false;
+  if (used() + OPS_SNAPSHOT_WORST_STATEMENTS <= budget) {
+    try {
+      opsSnapshot = await readOpsSnapshot(db, deps.provider, now);
+    } catch {
+      opsSnapshotFailed = true;
+    }
+  }
+  return { now, statements: used(), stoppedEarly, remaining, boundary, autoTrip: trip, errors, opsSnapshot, opsSnapshotFailed };
 }
 
 // ------------------------------------------------------------------ daily sweep
 
-/** Daily 03:00 cron: an explicit no-op until M8 (pruning). No D1 access, no producers, no alerts. */
-export function runDailySweep(_deps?: unknown): DailySweepResult {
-  return { pruned: 0, note: "M8" };
+/**
+ * Daily 03:00 cron: bounded retention prune (db/prune.ts). Dry run unless deps.pruneApply === true. Never throws, never
+ * touches a provider or a producer; the prune's own statements are counted and bounded by its per-run LIMITs.
+ */
+export async function runDailySweep(deps: SweepDeps): Promise<DailySweepResult> {
+  const mode: "dry_run" | "apply" = deps.pruneApply === true ? "apply" : "dry_run";
+  const counter = countingDb(deps.db);
+  try {
+    const report = await pruneRetention(counter.db, deps.clock.now(), { mode });
+    return { mode, statements: counter.count(), report, errorName: null };
+  } catch (e) {
+    return { mode, statements: counter.count(), report: null, errorName: e instanceof Error ? e.name.slice(0, 40) : "non_error" };
+  }
 }
