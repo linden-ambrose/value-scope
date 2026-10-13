@@ -1,0 +1,3170 @@
+{
+ "numerator=magnesium&denominator=sodium|higher_is_better": {
+  "metric": {
+   "numerator": "magnesium",
+   "denominator": "sodium",
+   "direction": "higher_is_better",
+   "unit": "mg per mg",
+   "label": "Magnesium per sodium"
+  },
+  "counts": {
+   "ranked": 2,
+   "unrankable": 5,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "ranked",
+    "rank": 1,
+    "value": 3.3333333333333335,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 10,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 3,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "ranked",
+    "rank": 2,
+    "value": 1.6666666666666667,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     },
+     {
+      "code": "missing_denominator",
+      "message": "Sodium is not reported (invalid)."
+     }
+    ]
+   },
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 23,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The sodium value is zero."
+     }
+    ]
+   },
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=magnesium&denominator=sodium|lower_is_better": {
+  "metric": {
+   "numerator": "magnesium",
+   "denominator": "sodium",
+   "direction": "lower_is_better",
+   "unit": "mg per mg",
+   "label": "Magnesium per sodium"
+  },
+  "counts": {
+   "ranked": 2,
+   "unrankable": 5,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "ranked",
+    "rank": 1,
+    "value": 1.6666666666666667,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "ranked",
+    "rank": 2,
+    "value": 3.3333333333333335,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 10,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 3,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     },
+     {
+      "code": "missing_denominator",
+      "message": "Sodium is not reported (invalid)."
+     }
+    ]
+   },
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 23,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The sodium value is zero."
+     }
+    ]
+   },
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=energy&denominator=protein|higher_is_better": {
+  "metric": {
+   "numerator": "energy",
+   "denominator": "protein",
+   "direction": "higher_is_better",
+   "unit": "kcal per g",
+   "label": "Calories per gram of protein"
+  },
+  "counts": {
+   "ranked": 2,
+   "unrankable": 5,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "ranked",
+    "rank": 1,
+    "value": 18,
+    "unit": "kcal per g",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 450,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 25,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "ranked",
+    "rank": 2,
+    "value": 15.000000000000002,
+    "unit": "kcal per g",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 321,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 21.4,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Calories is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 4,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The protein value is zero."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "incompatible_basis",
+      "message": "The nutrition data does not say what amount it refers to, or the amounts are not comparable."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 0,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The protein value is zero."
+     }
+    ]
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 6,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The protein value is zero."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=energy&denominator=protein|lower_is_better": {
+  "metric": {
+   "numerator": "energy",
+   "denominator": "protein",
+   "direction": "lower_is_better",
+   "unit": "kcal per g",
+   "label": "Calories per gram of protein"
+  },
+  "counts": {
+   "ranked": 2,
+   "unrankable": 5,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "ranked",
+    "rank": 1,
+    "value": 15.000000000000002,
+    "unit": "kcal per g",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 321,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 21.4,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "ranked",
+    "rank": 2,
+    "value": 18,
+    "unit": "kcal per g",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 450,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 25,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Calories is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 4,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The protein value is zero."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "incompatible_basis",
+      "message": "The nutrition data does not say what amount it refers to, or the amounts are not comparable."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 0,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The protein value is zero."
+     }
+    ]
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "kcal per g",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "energy",
+      "amount": 6,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The protein value is zero."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=potassium&denominator=energy|higher_is_better": {
+  "metric": {
+   "numerator": "potassium",
+   "denominator": "energy",
+   "direction": "higher_is_better",
+   "unit": "mg per kcal",
+   "label": "Potassium per calorie"
+  },
+  "counts": {
+   "ranked": 3,
+   "unrankable": 4,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "ranked",
+    "rank": 1,
+    "value": 3,
+    "unit": "mg per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": 12,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 4,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "ranked",
+    "rank": 2,
+    "value": 2.5,
+    "unit": "mg per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 6,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "ranked",
+    "rank": 3,
+    "value": 2.071111111111111,
+    "unit": "mg per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": 932,
+      "unit": "mg",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 450,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Potassium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_denominator",
+      "message": "Calories is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Potassium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Potassium is not reported."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=potassium&denominator=energy|lower_is_better": {
+  "metric": {
+   "numerator": "potassium",
+   "denominator": "energy",
+   "direction": "lower_is_better",
+   "unit": "mg per kcal",
+   "label": "Potassium per calorie"
+  },
+  "counts": {
+   "ranked": 3,
+   "unrankable": 4,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "ranked",
+    "rank": 1,
+    "value": 2.071111111111111,
+    "unit": "mg per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": 932,
+      "unit": "mg",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 450,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "ranked",
+    "rank": 2,
+    "value": 2.5,
+    "unit": "mg per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 6,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "ranked",
+    "rank": 3,
+    "value": 3,
+    "unit": "mg per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": 12,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 4,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Potassium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_denominator",
+      "message": "Calories is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Potassium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Potassium is not reported."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=fiber&denominator=energy|higher_is_better": {
+  "metric": {
+   "numerator": "fiber",
+   "denominator": "energy",
+   "direction": "higher_is_better",
+   "unit": "g per kcal",
+   "label": "Fiber per calorie"
+  },
+  "counts": {
+   "ranked": 3,
+   "unrankable": 4,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "ranked",
+    "rank": 1,
+    "value": 0.12242990654205607,
+    "unit": "g per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": 39.3,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 321,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "ranked",
+    "rank": 2,
+    "value": 0.05,
+    "unit": "g per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": 0.2,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 4,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "ranked",
+    "rank": 3,
+    "value": 0,
+    "unit": "g per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 450,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_denominator",
+      "message": "Calories is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "incompatible_basis",
+      "message": "The nutrition data does not say what amount it refers to, or the amounts are not comparable."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Dietary fiber is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Dietary fiber is not reported."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=fiber&denominator=energy|lower_is_better": {
+  "metric": {
+   "numerator": "fiber",
+   "denominator": "energy",
+   "direction": "lower_is_better",
+   "unit": "g per kcal",
+   "label": "Fiber per calorie"
+  },
+  "counts": {
+   "ranked": 3,
+   "unrankable": 4,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "ranked",
+    "rank": 1,
+    "value": 0,
+    "unit": "g per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 450,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "ranked",
+    "rank": 2,
+    "value": 0.05,
+    "unit": "g per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": 0.2,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 4,
+      "unit": "kcal",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "ranked",
+    "rank": 3,
+    "value": 0.12242990654205607,
+    "unit": "g per kcal",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": 39.3,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": 321,
+      "unit": "kcal",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_denominator",
+      "message": "Calories is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "incompatible_basis",
+      "message": "The nutrition data does not say what amount it refers to, or the amounts are not comparable."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Dietary fiber is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per kcal",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "fiber",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "energy",
+      "amount": null,
+      "unit": "kcal",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_numerator",
+      "message": "Dietary fiber is not reported."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=protein&denominator=sodium|higher_is_better": {
+  "metric": {
+   "numerator": "protein",
+   "denominator": "sodium",
+   "direction": "higher_is_better",
+   "unit": "g per mg",
+   "label": "Protein per Sodium"
+  },
+  "counts": {
+   "ranked": 3,
+   "unrankable": 4,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "ranked",
+    "rank": 1,
+    "value": 1.3888888888888888,
+    "unit": "g per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 25,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 18,
+      "unit": "mg",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "ranked",
+    "rank": 2,
+    "value": 0,
+    "unit": "g per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 3,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "ranked",
+    "rank": 3,
+    "value": 0,
+    "unit": "g per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_denominator",
+      "message": "Sodium is not reported (invalid)."
+     }
+    ]
+   },
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 32.1,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The sodium value is zero."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "incompatible_basis",
+      "message": "The nutrition data does not say what amount it refers to, or the amounts are not comparable."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The sodium value is zero."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=protein&denominator=sodium|lower_is_better": {
+  "metric": {
+   "numerator": "protein",
+   "denominator": "sodium",
+   "direction": "lower_is_better",
+   "unit": "g per mg",
+   "label": "Protein per Sodium"
+  },
+  "counts": {
+   "ranked": 3,
+   "unrankable": 4,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "ranked",
+    "rank": 1,
+    "value": 0,
+    "unit": "g per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 3,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "ranked",
+    "rank": 2,
+    "value": 0,
+    "unit": "g per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "ranked",
+    "rank": 3,
+    "value": 1.3888888888888888,
+    "unit": "g per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 25,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 18,
+      "unit": "mg",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "missing_denominator",
+      "message": "Sodium is not reported (invalid)."
+     }
+    ]
+   },
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 32.1,
+      "unit": "g",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100g",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The sodium value is zero."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": null,
+      "unit": "g",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "incompatible_basis",
+      "message": "The nutrition data does not say what amount it refers to, or the amounts are not comparable."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "g per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "protein",
+      "amount": 0,
+      "unit": "g",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     {
+      "code": "zero_denominator",
+      "message": "The sodium value is zero."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=magnesium&denominator=price|higher_is_better": {
+  "metric": {
+   "numerator": "magnesium",
+   "denominator": "price",
+   "direction": "higher_is_better",
+   "unit": "mg per USD",
+   "label": "Magnesium per dollar"
+  },
+  "counts": {
+   "ranked": 0,
+   "unrankable": 7,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "no_priced_products",
+    "message": "No product in this search has a usable USD price."
+   },
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [],
+  "unrankable": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "incompatible_basis",
+      "message": "Weight and volume cannot be combined without the product density."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "incompatible_basis",
+      "message": "Weight and volume cannot be combined without the product density."
+     }
+    ]
+   },
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "incompatible_basis",
+      "message": "Weight and volume cannot be combined without the product density."
+     }
+    ]
+   }
+  ]
+ },
+ "numerator=magnesium&denominator=price|lower_is_better": {
+  "metric": {
+   "numerator": "magnesium",
+   "denominator": "price",
+   "direction": "lower_is_better",
+   "unit": "mg per USD",
+   "label": "Magnesium per dollar"
+  },
+  "counts": {
+   "ranked": 0,
+   "unrankable": 7,
+   "total": 7
+  },
+  "notices": [
+   {
+    "code": "no_priced_products",
+    "message": "No product in this search has a usable USD price."
+   },
+   {
+    "code": "partial_nutrition",
+    "message": "Some products lack the nutrition data this metric needs."
+   }
+  ],
+  "ranked": [],
+  "unrankable": [
+   {
+    "fdcId": 1882058,
+    "title": "Synthetic bigNa 1882058",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2278349,
+    "title": "Synthetic noEnergy 2278349",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2393360,
+    "title": "Synthetic basil 2393360",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "incompatible_basis",
+      "message": "Weight and volume cannot be combined without the product density."
+     }
+    ]
+   },
+   {
+    "fdcId": 2507022,
+    "title": "Synthetic iu 2507022",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2567324,
+    "title": "Synthetic water 2567324",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "incompatible_basis",
+      "message": "Weight and volume cannot be combined without the product density."
+     }
+    ]
+   },
+   {
+    "fdcId": 2608445,
+    "title": "Synthetic seeds 2608445",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "missing_numerator",
+      "message": "Magnesium is not reported."
+     }
+    ]
+   },
+   {
+    "fdcId": 2665105,
+    "title": "Synthetic mood 2665105",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     {
+      "code": "price_unavailable",
+      "message": "No price was found for this listing."
+     },
+     {
+      "code": "incompatible_basis",
+      "message": "Weight and volume cannot be combined without the product density."
+     }
+    ]
+   }
+  ]
+ }
+}
