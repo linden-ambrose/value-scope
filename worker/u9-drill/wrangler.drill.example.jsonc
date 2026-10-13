@@ -1,0 +1,17 @@
+// U9 queue drill TEMPLATE (staging only, temporary, bounded). Not read by any script by default.
+// Bounded: 1 message, 4 deliveries (initial + 3 retries), then the dead-letter queue (1 delivery, ack).
+// Isolated: no D1, assets, crons, routes, vars, services or secrets; DRILL_TOKEN is set separately at deploy time.
+// Teardown: delete this Worker first, then both queues (vs-u9-drill-staging, vs-u9-drill-dlq-staging).
+// retry_delay deliberately omitted so the explicit message.retry({delaySeconds}) is what is observed.
+{
+  "name": "valuescope-u9-drill-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "queues": {
+    "producers": [{ "binding": "DRILL_QUEUE", "queue": "vs-u9-drill-staging" }],
+    "consumers": [
+      { "queue": "vs-u9-drill-staging", "max_batch_size": 1, "max_retries": 3, "dead_letter_queue": "vs-u9-drill-dlq-staging" },
+      { "queue": "vs-u9-drill-dlq-staging", "max_batch_size": 1, "max_retries": 0 }
+    ]
+  }
+}

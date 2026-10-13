@@ -242,3 +242,14 @@ Residuals: queues create lines carry no -c (queue creation does not patch config
 | Local queue retry/DLQ redelivery drill (test only) | platform-developer | sonnet | GLiDE live: sonnet |
 | Cron CPU samples (read-only tail), evidence docs | Overseer (direct) | n/a | no code change warranted by the data |
 Residuals: hourly/daily cron CPU and daily event unobserved; U9 open (edge drill design only); dashboard usage unread.
+
+## M12 Cloudflare edge verification (baseline HEAD 59a5aa7; local + read-only remote; no remote write)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Standalone U9 drill Worker + template + local rehearsal + isolation test | platform-developer | sonnet | GLiDE live: sonnet |
+| QA of drill artifacts | qa | sonnet | PASS (qualified): no server-side flood cap (documented), marker validation hardened by Overseer after review |
+| Plan and evidence docs | Overseer (direct) | n/a | |
+Router had raised QA to Opus when a security hazard was passed; classified honestly as medium (isolated, token-protected, one message) and kept Sonnet.
+Remote execution of the drill is pending the consolidated approval in docs/m12-plan.md section 3.
+M12 execution (owner-approved, 2026-10-13): drill queues created, Worker deployed manually by the owner (permission layer denied the assistant), secret uploaded via stdin, ONE message published, tail captured 4 deliveries + 1 DLQ delivery; U9 verified for the drill configuration only. Teardown pending separate approval. Routing/QA: no new code; docs mechanical recheck below.
+M12 teardown (owner-approved Option A, 2026-10-13): detached the two drill consumers, deleted valuescope-u9-drill-staging, vs-u9-drill-staging and vs-u9-drill-dlq-staging; first delete attempt refused by API error 10064 (consumer), no --force; main staging Worker/D1/four queues verified present with unchanged bindings; secret names unchanged in listing (values not inspected).
