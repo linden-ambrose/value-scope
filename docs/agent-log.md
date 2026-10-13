@@ -253,3 +253,17 @@ Router had raised QA to Opus when a security hazard was passed; classified hones
 Remote execution of the drill is pending the consolidated approval in docs/m12-plan.md section 3.
 M12 execution (owner-approved, 2026-10-13): drill queues created, Worker deployed manually by the owner (permission layer denied the assistant), secret uploaded via stdin, ONE message published, tail captured 4 deliveries + 1 DLQ delivery; U9 verified for the drill configuration only. Teardown pending separate approval. Routing/QA: no new code; docs mechanical recheck below.
 M12 teardown (owner-approved Option A, 2026-10-13): detached the two drill consumers, deleted valuescope-u9-drill-staging, vs-u9-drill-staging and vs-u9-drill-dlq-staging; first delete attempt refused by API error 10064 (consumer), no --force; main staging Worker/D1/four queues verified present with unchanged bindings; secret names unchanged in listing (values not inspected).
+
+## M13 generalized nutrition/price data foundation (baseline HEAD 0dfde2e; local only)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Pure measures/metrics primitives + goldens (new files only) | nutrition-developer | sonnet | GLiDE live: sonnet |
+| Independent QA of final bytes | qa | opus | router effective model opus (GLiDE pick over the Sonnet floor for nutrition units) |
+| Audit, plan, data-foundation docs | Overseer (direct) | n/a | |
+Migration 0003 (nutrition_nutrients) designed in docs/m13-data-foundation.md section 6, NOT applied; awaits approval.
+M13 QA: Opus FAIL (D1 parenthetical guessing, D2 per_unit pack count) -> fixed (cycle 1); Opus re-review FAIL (M1 qualifier leak 'Calories (fat)', M2 folate/vitamin A aliases) -> fixed (cycle 2); final Opus re-review FAIL (unit word outside ASCII parentheses vs raw.unit, e.g. 'Vitamin A, IU'+ug, 'Energy-kj'+kcal): 2-cycle cap reached, NOT fixed; module remains unwired. Residuals documented in docs/m13-data-foundation.md.
+
+### M13 authorised extra cycle: implied-unit defect (user-authorised, one cycle)
+- Task / Agent / Model / Reason: unit words outside parentheses (NFKC; `Energy-kj`, `Vitamin A, IU`, `International Units`, full-width/bracket forms) vs supplied unit / Overseer direct edit (narrow, spec'd) / n.a. / user authorised exactly one more cycle.
+- Fix: `measures.ts` `impliedUnits` + `NAME_UNIT_WORDS`, NFKC in `squash`, conflict check uses all implied units; IU never converted; docstring refreshed. Tests measures 145 -> 147.
+- Independent QA (qa, Sonnet, key 4407a0b51de9): PASS (qualified: adversarial probes by code trace; QA could not execute them; full suite not run). Residual lows: closed unit vocabulary ("I.U.", "kilo joules") only reachable with explicit `raw.nutrient`; `Magnesium (mg)` treated as element symbol by design.
