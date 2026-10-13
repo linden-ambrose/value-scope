@@ -229,3 +229,9 @@ Residuals: sweep_daily logs only the NUMBER of prune errors (family/code in Prun
 | QA narrow re-review | qa | opus | PASS (qualified); lows L1-L4 fixed by Overseer |
 | QA mechanical recheck of those lows | qa | haiku | PASS (mechanical, low risk) |
 Residuals: queues create lines carry no -c (queue creation does not patch config; cosmetic); the dry-run exemption in staging-template.test.ts does not reject a single `&`/`|`/backtick chain; smoke SIGTERM exit code 130; wrangler update/registry checks and HOME/XDG config remain reachable by the local wrangler child (harmless with --local); real edge behaviour, queues/cron firing, CF-Connecting-IP, cache headers, D1 limits remain UNVERIFIED until an approved staging run.
+
+## M10 closeout (docs only; staging retained, nothing remote executed in this step)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Evidence capture: docs/m10-staging-evidence.md, reconcile docs/staging-validation.md | Overseer (direct) | n/a | Documentation of already-observed results from local tail output; no code change |
+| Documentation mechanical QA | qa | haiku | low-risk doc claims check (no unsupported billing/CPU/edge claims) |
