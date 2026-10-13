@@ -40,8 +40,8 @@ const MINUTE = 60_000;
 
 /** Hard per-delivery statement ceiling (queue-lifecycle.md N6; Free plan 50 D1 queries). */
 export const NUTRITION_STATEMENT_LIMIT = 45;
-/** Worst-case statements still needed after a provider call: persist 17 (2 pre-reads + 5 x 3), progress 1, materialise 10 (one retry), mark 1. */
-const TAIL_STATEMENTS = 29;
+/** Worst-case statements still needed after a provider call: persist 18 (product check + 15 main + 2 nutrient batch), progress 1, materialise 10 (one retry), mark 1. */
+const TAIL_STATEMENTS = 31;
 /** Statements one provider call may add before the tail: the (single) durable reservation, 2 on a denied retry. */
 const CALL_STATEMENTS = 2;
 /** Statements finalize may use (materialise 5, doubled on a supersede retry) + the recent_queries mark. */

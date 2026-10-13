@@ -8,12 +8,14 @@ import {
 import type {
   CapacityReason, CreateSearchResponse, CurrencyCode, EpochMs, ExtractionMethod, FreshnessState, FreshnessWindow, GetProductResponse,
   GetSearchResponse, IsoTimestamp, MatchConfidence, MatchMethod, NutritionSource, PollHint, ProductId, PublicField, RankedSearchResult,
-  RecentQuery, SearchId, SearchSummary,
+  ProductNutrientView, RecentQuery, SearchId, SearchSummary,
 } from "@valuescope/contracts";
 import { readJsonBody } from "../api/body";
 import {
   pagesAllowedForPublic, validateCreateSearchRequest, validateGetSearchQuery, type CreateSearchValue, type GetSearchValue, type SearchSection,
 } from "../api/validate";
+import { DbError } from "../db/core";
+import { readNutrientRows, type ReadNutrientRows } from "../db/nutrient-rows";
 import { getProductDetail, type ProductDetail } from "../db/ingest";
 import { readMaterialisedResult } from "../db/nutrition";
 import {
@@ -485,7 +487,9 @@ const METHOD_TO_EXTRACTION: Readonly<Record<MatchMethod, ExtractionMethod>> = {
  * DECISION: ProductSummary.page = null and position = 0 (no listing context on a product route).
  * Verified only when the stored match is verified AND not listing_embedded (data-contracts.md section 8).
  */
-export function toProductResponse(d: ProductDetail, now: EpochMs, deps: Pick<HttpAppDeps, "freshness">): GetProductResponse {
+export function toProductResponse(
+  d: ProductDetail, now: EpochMs, deps: Pick<HttpAppDeps, "freshness">, nutrientRows?: ReadNutrientRows | null,
+): GetProductResponse {
   const marketplace = oneOf(MARKETPLACES, d.marketplace) ?? "US";
   const product = {
     productId: d.productId as ProductId, marketplace, asin: (d.asin ?? null) as GetProductResponse["product"]["asin"],
@@ -541,13 +545,33 @@ export function toProductResponse(d: ProductDetail, now: EpochMs, deps: Pick<Htt
     observedAt: iso(h.observedAt), amountMinor: h.priceMinor, currency: (h.currency ?? null) as CurrencyCode | null,
     availability: oneOf(AVAILABILITY_STATES, h.availability) ?? "unknown",
   }));
-  return { product, price, nutrition, nutritionFacts, priceHistory };
+  const out: GetProductResponse = { product, price, nutrition, nutritionFacts, priceHistory };
+  // M15 additive `nutrients`: only when the matched record has per-nutrient TABLE rows (source table|merged); legacy-only
+  // records (and stale row sets, which read as legacy_columns) omit the key. Allowlist projection, no ids/source ids.
+  if (nutrientRows != null && nutrientRows.source !== "legacy_columns" && nutrientRows.rows.length > 0) {
+    out.nutrients = nutrientRows.rows.map((r): ProductNutrientView => ({
+      key: r.nutrientKey, state: r.state, amount: r.amount, unit: r.unit, originalName: r.originalName, originalValue: r.originalValue,
+      originalUnit: r.originalUnit, approximate: r.qualifier === "approximate", reason: r.note,
+    }));
+  }
+  return out;
 }
 
 export async function handleGetProduct(ctx: Ctx, productId: string): Promise<HandlerResult> {
   const d = await getProductDetail(ctx.deps.db, productId);
   if (d === null) return errorResult("not_found", { requestId: ctx.requestId });
-  return jsonResult(200, toProductResponse(d, ctx.now, ctx.deps));
+  // A nutrient-row read failure degrades to omitting `nutrients`; it must not fail the product route.
+  let rows: ReadNutrientRows | null = null;
+  if (d.nutrition !== null) {
+    try {
+      rows = await readNutrientRows(ctx.deps.db, d.nutrition.match.nutritionId);
+    } catch (e) {
+      // Bounded diagnostic only (route + DbError code): never the message (it may carry SQL), ids or payload. `nutrients` stays omitted.
+      ctx.deps.logger.log("http_product_nutrients_read_failed", e instanceof DbError ? { route: "get_product", code: e.code } : { route: "get_product" });
+      rows = null;
+    }
+  }
+  return jsonResult(200, toProductResponse(d, ctx.now, ctx.deps, rows));
 }
 
 // ------------------------------------------------------------------------------------------------ recent queries, health

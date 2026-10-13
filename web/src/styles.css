@@ -117,3 +117,21 @@ a { color: var(--accent); }
 }
 .site-header-demo { position: sticky; top: 0; z-index: 10; background: var(--bg); padding-bottom: 0.25rem; }
 .demo-banner { margin: 0 0 0.25rem; }
+
+/* M15 metric panel */
+.metric-panel { background: var(--surface); border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.75rem 1rem; margin: 1.5rem 0; }
+.metric-sample-banner { margin: 0.5rem 0; padding: 0.5rem 0.75rem; border: 2px dashed var(--warn); border-radius: 0.5rem; }
+.metric-presets { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 0.5rem 0; }
+.metric-form select { min-height: 2.5rem; max-width: 100%; }
+.metric-direction { border: 1px solid var(--border); border-radius: 0.4rem; margin: 0.5rem 0; }
+.metric-radio { display: inline-block; margin-right: 1rem; font-weight: 400; }
+.metric-list { margin: 0.25rem 0 1rem; padding-left: 0; }
+.metric-row { background: var(--bg); border: 1px solid var(--border); border-radius: 0.4rem; padding: 0.5rem 0.75rem; list-style-position: inside; }
+.metric-row-unrankable { border-style: dashed; }
+.metric-title { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.metric-value, .metric-weakest { margin: 0.2rem 0; }
+.metric-operands, .metric-reasons, .metric-notices { list-style: none; padding-left: 0; margin: 0.25rem 0; }
+.metric-chip { display: inline-block; padding: 0.05rem 0.5rem; border: 1px solid currentColor; border-radius: 0.3rem; font-size: 0.85rem; font-weight: 700; }
+.metric-chip-verified { color: var(--ok); }
+.metric-chip-unverified, .metric-chip-estimated { color: var(--warn); }
+.metric-chip-none { color: var(--muted); }

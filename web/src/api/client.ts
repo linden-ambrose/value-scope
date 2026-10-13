@@ -2,7 +2,7 @@
 // no custom auth headers. ETag cache is in-memory, per client instance, keyed by the exact request URL.
 import type {
   ApiClient, ApiError, ApiOutcome, CreateSearchResponse, GetProductResponse, GetSearchOptions, GetSearchResponse,
-  RecentQueriesResponse,
+  MetricRankingQuery, MetricRankingResponse, MetricRegistryResponse, RecentQueriesResponse,
 } from "../types";
 
 export interface ApiClientOptions {
@@ -93,6 +93,48 @@ function isApiErrorBody(v: unknown): v is ApiError {
     (e.retry === undefined || isNullOr(e.retry, isObj)) &&
     (e.capacity === undefined || (isObj(e.capacity) && isStr(e.capacity.reason) && Array.isArray(e.capacity.suggestions) &&
       e.capacity.suggestions.every((q) => isObj(q) && isStr(q.query))));
+}
+
+const OPERAND_KEY_RE = /^[a-z][a-z0-9_]{0,63}$/;
+const DIRECTIONS = ["higher_is_better", "lower_is_better"];
+const VERIFICATIONS = ["verified", "unverified", "estimated"];
+const isDirection = (v: unknown): boolean => isStr(v) && DIRECTIONS.includes(v);
+const isNullOrFinite = (v: unknown): boolean => v === null || isNum(v);
+
+function isRegistryBody(v: unknown): boolean {
+  if (!isObj(v)) return false;
+  const arr = (a: unknown, f: (x: Json) => boolean): boolean => Array.isArray(a) && a.every((x) => isObj(x) && f(x));
+  return arr(v.nutrients, (n) => isStr(n.key) && OPERAND_KEY_RE.test(n.key) && isStr(n.label) && isStr(n.unit)) &&
+    arr(v.operands, (o) => isStr(o.key) && OPERAND_KEY_RE.test(o.key) && isStr(o.label)) &&
+    arr(v.presets, (p) => isStr(p.id) && isStr(p.label) && isStr(p.numerator) && isStr(p.denominator) && isDirection(p.direction)) &&
+    isStrArray(v.currencies);
+}
+
+function isMetricOperand(o: unknown): boolean {
+  return isObj(o) && (o.role === "numerator" || o.role === "denominator") && isStr(o.key) && isNullOrFinite(o.amount) &&
+    isStr(o.unit) && isNullOr(o.verification, (x) => isStr(x) && VERIFICATIONS.includes(x)) && isNullOr(o.basis, isStr) &&
+    isNullOr(o.source, isStr);
+}
+function isMetricItem(v: unknown, status: "ranked" | "unrankable"): boolean {
+  if (!isObj(v) || v.status !== status) return false;
+  const p = v.product;
+  if (!(isStr(v.productId) && isObj(p) && isNullOr(p.title, isStr) && isNullOr(p.asin, isStr) && isNullOr(p.productUrl, isStr) &&
+    isNullOr(p.imageUrl, isStr) && isNullOr(p.brand, isStr))) return false;
+  if (!(isNullOr(v.rank, isNum) && isNullOrFinite(v.value) && isStr(v.unit) &&
+    isNullOr(v.verification, (x) => isStr(x) && VERIFICATIONS.includes(x)))) return false;
+  if (!(Array.isArray(v.operands) && v.operands.every(isMetricOperand))) return false;
+  if (!(Array.isArray(v.reasons) && v.reasons.every((r) => isObj(r) && isStr(r.code) && isStr(r.message)))) return false;
+  return status === "ranked" ? isNum(v.rank) && isNum(v.value) : v.value === null && v.rank === null && v.reasons.length > 0;
+}
+function isMetricRankingBody(v: unknown): boolean {
+  if (!isObj(v) || !isObj(v.metric) || !isObj(v.counts)) return false;
+  const m = v.metric;
+  const c = v.counts;
+  return isStr(v.searchId) && isStr(m.numerator) && isStr(m.denominator) && isDirection(m.direction) && isStr(m.unit) && isStr(m.label) &&
+    isStr(v.computedAt) && isNum(c.ranked) && isNum(c.unrankable) && isNum(c.total) &&
+    Array.isArray(v.ranked) && v.ranked.every((i) => isMetricItem(i, "ranked")) &&
+    Array.isArray(v.unrankable) && v.unrankable.every((i) => isMetricItem(i, "unrankable")) &&
+    Array.isArray(v.notices) && v.notices.every((n) => isObj(n) && isStr(n.code) && isStr(n.message));
 }
 
 function stripWeak(etag: string): string {
@@ -235,6 +277,24 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     },
     recentQueries(signal) {
       return plain<RecentQueriesResponse>("GET", "/api/recent-queries", undefined, isRecentBody, signal);
+    },
+    getMetricRegistry(signal) {
+      return plain<MetricRegistryResponse>("GET", "/api/metrics/registry", undefined, isRegistryBody, signal);
+    },
+    async getMetricRanking(searchId: string, query: MetricRankingQuery, signal) {
+      const bad: ApiOutcome<MetricRankingResponse> = { kind: "network_error", reason: "bad_response" };
+      if (!SEARCH_ID_RE.test(searchId)) return bad;
+      if (!OPERAND_KEY_RE.test(query.numerator) || !OPERAND_KEY_RE.test(query.denominator)) return bad;
+      if (query.direction !== undefined && !DIRECTIONS.includes(query.direction)) return bad;
+      if (query.limit !== undefined && !(Number.isInteger(query.limit) && query.limit >= 1 && query.limit <= 100)) return bad;
+      const qs = new URLSearchParams();
+      qs.set("numerator", query.numerator);
+      qs.set("denominator", query.denominator);
+      if (query.direction !== undefined) qs.set("direction", query.direction);
+      if (query.limit !== undefined) qs.set("limit", String(query.limit));
+      return plain<MetricRankingResponse>(
+        "GET", `/api/searches/${encodeURIComponent(searchId)}/metrics?${qs.toString()}`, undefined, isMetricRankingBody, signal,
+      );
     },
   };
 }

@@ -6,6 +6,7 @@ import type {
 } from "../shared/index";
 import type { ApiErrorCode, SearchNoticeCode } from "./enums";
 import type { FreshnessInfo, NutritionView, PriceView, ProductSummary, RankedSearchResult } from "./ranking";
+import type { ProductNutrientView } from "./metrics";
 
 export interface CreateSearchRequest {
   query: string; // 2..100 chars after normalisation
@@ -135,6 +136,8 @@ export interface GetProductResponse {
     sodiumMg: PublicField<number>;
   } | null;
   priceHistory: PriceHistoryPoint[]; // newest first, max 30
+  /** M15 (additive, optional): all observed nutrients on the record's basis; absent for legacy records. */
+  nutrients?: ProductNutrientView[];
 }
 
 export interface RecentQueriesResponse { queries: RecentQuery[] } // max 20

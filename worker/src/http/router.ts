@@ -4,6 +4,7 @@
 import { parseProductId, parseSearchId } from "../api/validate";
 import type { HandlerResult } from "./contracts";
 import { handleAdmin } from "./handlers-admin";
+import { handleMetricRegistry, handleSearchMetrics } from "./handlers-metrics";
 import { handleCreateSearch, handleGetProduct, handleGetSearch, handleHealth, handleRecentQueries, type Ctx } from "./handlers-public";
 import { errorResult } from "./headers";
 
@@ -35,6 +36,15 @@ export async function route(request: Request, ctx: Ctx): Promise<Routed> {
   if (path === "/api/health") return m === "GET" ? result(handleHealth(ctx)) : methodNotAllowed(ctx, ["GET"]);
   if (path === "/api/recent-queries") return m === "GET" ? result(await handleRecentQueries(ctx)) : methodNotAllowed(ctx, ["GET"]);
   if (path === "/api/searches") return m === "POST" ? result(await handleCreateSearch(ctx, request)) : methodNotAllowed(ctx, ["POST"]);
+
+  if (path === "/api/metrics/registry") return m === "GET" ? result(handleMetricRegistry(ctx, request)) : methodNotAllowed(ctx, ["GET"]);
+  const metrics = /^\/api\/searches\/([^/]+)\/metrics$/.exec(path);
+  if (metrics !== null) {
+    if (m !== "GET") return methodNotAllowed(ctx, ["GET"]);
+    const raw = decodeSegment(metrics[1] as string);
+    const id = raw === null ? null : parseSearchId(raw);
+    return id === null ? notFound() : result(await handleSearchMetrics(ctx, request, id, url));
+  }
 
   const search = /^\/api\/searches\/([^/]+)$/.exec(path);
   if (search !== null) {

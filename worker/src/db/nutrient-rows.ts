@@ -9,7 +9,8 @@
 import { NUTRIENT_REGISTRY } from "../domain/measures";
 import type { NutrientId } from "../domain/measures";
 import type { CanonicalUnit, NutrientKey, NutrientRow, NutrientRowState } from "../internal/nutrient-rows";
-import { DbError } from "./core";
+import type { NutrientObservation, NutritionId } from "@valuescope/contracts";
+import { chunk, DbError } from "./core";
 import type { Db } from "./core";
 
 /** Max rows per nutrition_id per write. */
@@ -102,6 +103,133 @@ export function nutrientRowStatements(db: Db, nutritionId: string, rows: readonl
 }
 
 /**
+ * HARD bound on the UTF-8 bytes of the single JSON parameter of the batched INSERT (D1 statement limit is 100 KB).
+ * The batched form is therefore ALWAYS at most 2 statements (1 DELETE + 1 INSERT), whatever the text lengths.
+ * Over budget, in this order and without ever touching nutrientKey/state/amount/unit/originalValue/qualifier:
+ *   1. note is dropped (null) on all rows, 2. originalName, 3. originalUnit, 4. sourceNutrientId is clipped to 40 chars;
+ *   5. still over: whole rows are dropped, unmapped rows first, then the highest nutrientKey (then nutritionId), until it fits.
+ * Only step 5 loses a row; it is reported as `truncatedRows` (never in practice: 160 typical rows are ~25 KB, and
+ * 160 rows of maximum-length text still fit after step 4).
+ */
+export const BATCH_JSON_MAX_BYTES = 60_000;
+
+export interface NutrientRowsBatchPlan {
+  readonly statements: D1PreparedStatement[];
+  /** Rows actually sent to the INSERT (sum of insert meta.changes when every parent exists). */
+  readonly plannedRows: number;
+  /** Rows dropped by the byte budget (step 5); 0 in every realistic case. */
+  readonly truncatedRows: number;
+  /** Rows kept per nutritionId (0 => DELETE-only group). */
+  readonly keptByNutritionId: ReadonlyMap<string, number>;
+}
+
+/** Exact UTF-8 byte length of a JS string (lone surrogates count as 3, like their U+FFFD replacement). */
+function utf8Bytes(s: string): number {
+  let b = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    if (c < 0x80) b += 1;
+    else if (c < 0x800) b += 2;
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < s.length && (s.charCodeAt(i + 1) & 0xfc00) === 0xdc00) { b += 4; i++; }
+    else b += 3;
+  }
+  return b;
+}
+
+/** First `max` code points of `s` (never splits a surrogate pair). */
+function clipCodePoints(s: string, max: number): string {
+  return Array.from(s).slice(0, max).join("");
+}
+
+const rowJson = (r: NutrientRow): string => JSON.stringify({
+  id: r.nutritionId, k: r.nutrientKey, s: r.state, a: r.amount, u: r.unit, sid: r.sourceNutrientId,
+  n: r.originalName, v: r.originalValue, ou: r.originalUnit, q: r.qualifier, t: r.note,
+});
+const arrayBytes = (rows: readonly NutrientRow[]): number => rows.reduce((n, r) => n + utf8Bytes(rowJson(r)), 0) + Math.max(0, rows.length - 1) + 2;
+
+/**
+ * Constant-cost form for several records: ONE `DELETE ... WHERE nutrition_id IN (...)` plus (when any row remains) ONE
+ * `INSERT ... SELECT ... FROM json_each(?1) JOIN nutrition_records` whose single bound parameter is a JSON array of all
+ * rows (n <= 50 records, 160 rows in the lookup writer). Exactly <= 2 statements, bounded by BATCH_JSON_MAX_BYTES (see there
+ * for the shrink/drop order and `truncatedRows`). record_fetched_at is copied from the parent in the same statement; a
+ * missing parent inserts nothing. Validation is identical to nutrientRowStatements.
+ * Returns no statements when no group has been planned; groups with zero rows still DELETE (clear to legacy columns).
+ */
+export function planNutrientRowsBatch(
+  db: Db, groups: readonly { readonly nutritionId: string; readonly rows: readonly NutrientRow[] }[],
+): NutrientRowsBatchPlan {
+  const kept = new Map<string, number>();
+  if (groups.length === 0) return { statements: [], plannedRows: 0, truncatedRows: 0, keptByNutritionId: kept };
+  if (groups.length > 50) bad(`at most 50 records per batched nutrient write (got ${groups.length})`);
+  const ids = new Set<string>();
+  let rows: NutrientRow[] = [];
+  for (const g of groups) {
+    if (typeof g.nutritionId !== "string" || g.nutritionId === "") bad("nutritionId is empty");
+    if (ids.has(g.nutritionId)) bad(`duplicate nutritionId "${g.nutritionId}" in batch`);
+    ids.add(g.nutritionId);
+    if (g.rows.length > MAX_NUTRIENT_ROWS) bad(`at most ${MAX_NUTRIENT_ROWS} rows per nutrition_id (got ${g.rows.length})`);
+    const seen = new Set<string>();
+    for (const r of g.rows) {
+      if (r.nutritionId !== g.nutritionId) bad(`row nutritionId "${r.nutritionId}" differs from "${g.nutritionId}"`);
+      validateNutrientRow(r);
+      if (seen.has(r.nutrientKey)) bad(`duplicate nutrientKey "${r.nutrientKey}"`);
+      seen.add(r.nutrientKey);
+      rows.push(r);
+    }
+  }
+  const total = rows.length;
+  if (arrayBytes(rows) > BATCH_JSON_MAX_BYTES) {
+    const steps: ((r: NutrientRow) => NutrientRow)[] = [
+      (r) => (r.note === null ? r : { ...r, note: null }),
+      (r) => (r.originalName === null ? r : { ...r, originalName: null }),
+      (r) => (r.originalUnit === null ? r : { ...r, originalUnit: null }),
+      (r) => (r.sourceNutrientId === null ? r : { ...r, sourceNutrientId: clipCodePoints(r.sourceNutrientId, 40) }),
+    ];
+    for (const step of steps) {
+      if (arrayBytes(rows) <= BATCH_JSON_MAX_BYTES) break;
+      rows = rows.map(step);
+    }
+    if (arrayBytes(rows) > BATCH_JSON_MAX_BYTES) {
+      const dropOrder = [...rows].sort((x, y) => {
+        const ux = x.state === "unmapped" ? 1 : 0, uy = y.state === "unmapped" ? 1 : 0;
+        if (ux !== uy) return uy - ux;
+        if (x.nutrientKey !== y.nutrientKey) return x.nutrientKey < y.nutrientKey ? 1 : -1;
+        return x.nutritionId < y.nutritionId ? 1 : x.nutritionId > y.nutritionId ? -1 : 0;
+      });
+      const drop = new Set<NutrientRow>();
+      let bytes = arrayBytes(rows); // each dropped row removes its own bytes plus one comma
+      for (const r of dropOrder) {
+        if (bytes <= BATCH_JSON_MAX_BYTES) break;
+        drop.add(r);
+        bytes -= utf8Bytes(rowJson(r)) + 1;
+      }
+      rows = rows.filter((x) => !drop.has(x));
+    }
+  }
+  const idList = [...ids];
+  for (const id of idList) kept.set(id, 0);
+  for (const r of rows) kept.set(r.nutritionId, (kept.get(r.nutritionId) ?? 0) + 1);
+  const stmts: D1PreparedStatement[] = [
+    db.prepare(`DELETE FROM nutrition_nutrients WHERE nutrition_id IN (${idList.map((_, i) => `?${i + 1}`).join(", ")})`).bind(...idList),
+  ];
+  if (rows.length > 0) {
+    const sql = `INSERT INTO nutrition_nutrients (${COLS}) SELECT r.nutrition_id, json_extract(j.value,'$.k'), json_extract(j.value,'$.s'), ` +
+      `json_extract(j.value,'$.a'), json_extract(j.value,'$.u'), json_extract(j.value,'$.sid'), json_extract(j.value,'$.n'), ` +
+      `json_extract(j.value,'$.v'), json_extract(j.value,'$.ou'), json_extract(j.value,'$.q'), json_extract(j.value,'$.t'), r.fetched_at ` +
+      `FROM json_each(?1) AS j JOIN nutrition_records r ON r.nutrition_id = json_extract(j.value,'$.id')`;
+    stmts.push(db.prepare(sql).bind(`[${rows.map(rowJson).join(",")}]`));
+  }
+  return { statements: stmts, plannedRows: rows.length, truncatedRows: total - rows.length, keptByNutritionId: kept };
+}
+
+/** Statements-only convenience wrapper of planNutrientRowsBatch (see there). */
+export function nutrientRowsBatchStatements(
+  db: Db, groups: readonly { readonly nutritionId: string; readonly rows: readonly NutrientRow[] }[],
+): D1PreparedStatement[] {
+  return planNutrientRowsBatch(db, groups).statements;
+}
+
+/**
  * Replace the whole nutrient set of `nutritionId` in one db.batch (nutrientRowStatements). A missing parent record
  * inserts nothing; that is detected from the INSERT change counts and surfaces as a permanent DbError('constraint').
  */
@@ -141,6 +269,7 @@ const LEGACY: readonly { col: string; key: NutrientId; unit: CanonicalUnit }[] =
 ];
 
 interface JoinedRow {
+  rec_id: string;
   protein_g: number | null; calories_kcal: number | null; fat_g: number | null; carbs_g: number | null;
   fiber_g: number | null; sugar_g: number | null; sodium_mg: number | null; rec_fetched_at: number;
   n_key: string | null; n_state: NutrientRowState | null; n_amount: number | null; n_unit: CanonicalUnit | null;
@@ -148,29 +277,17 @@ interface JoinedRow {
   n_qualifier: "approximate" | null; n_note: string | null; n_rec_at: number | null;
 }
 
-/**
- * One statement (PK-served on both tables). Unknown nutritionId => { source: 'legacy_columns', rows: [], stale: false }.
- * Table rows are ordered by nutrient_key, followed by legacy-synthesised rows in legacy column order.
- */
-export async function readNutrientRows(db: Db, nutritionId: string): Promise<ReadNutrientRows> {
-  if (typeof nutritionId !== "string" || nutritionId === "") bad("nutritionId is empty");
-  let res: D1Result<JoinedRow>;
-  try {
-    res = await db.prepare(
-      `SELECT r.protein_g, r.calories_kcal, r.fat_g, r.carbs_g, r.fiber_g, r.sugar_g, r.sodium_mg, r.fetched_at AS rec_fetched_at,
+const JOINED_SELECT = `SELECT r.nutrition_id AS rec_id, r.protein_g, r.calories_kcal, r.fat_g, r.carbs_g, r.fiber_g, r.sugar_g, r.sodium_mg,
+              r.fetched_at AS rec_fetched_at,
               n.nutrient_key AS n_key, n.state AS n_state, n.amount AS n_amount, n.unit AS n_unit,
               n.source_nutrient_id AS n_source_id, n.original_name AS n_name, n.original_value AS n_value,
               n.original_unit AS n_orig_unit, n.qualifier AS n_qualifier, n.note AS n_note,
               n.record_fetched_at AS n_rec_at
          FROM nutrition_records r
-         LEFT JOIN nutrition_nutrients n ON n.nutrition_id = r.nutrition_id
-        WHERE r.nutrition_id = ?1
-        ORDER BY n.nutrient_key`,
-    ).bind(nutritionId).all<JoinedRow>();
-  } catch (e) {
-    return wrap(e, "readNutrientRows");
-  }
-  const list = res.results;
+         LEFT JOIN nutrition_nutrients n ON n.nutrition_id = r.nutrition_id`;
+
+/** Merge/stale semantics for ONE nutrition_id from its joined rows (shared by the single and the bulk reader). */
+function assemble(nutritionId: string, list: readonly JoinedRow[]): ReadNutrientRows {
   const first = list[0];
   if (first === undefined) return { source: "legacy_columns", rows: [], stale: false };
   const hasTable = first.n_key !== null;
@@ -194,4 +311,81 @@ export async function readNutrientRows(db: Db, nutritionId: string): Promise<Rea
   }
   const source = tableRows.length === 0 ? "legacy_columns" : legacyRows.length === 0 ? "table" : "merged";
   return { source, rows: [...tableRows, ...legacyRows], stale };
+}
+
+/**
+ * One statement (PK-served on both tables). Unknown nutritionId => { source: 'legacy_columns', rows: [], stale: false }.
+ * Table rows are ordered by nutrient_key, followed by legacy-synthesised rows in legacy column order.
+ */
+export async function readNutrientRows(db: Db, nutritionId: string): Promise<ReadNutrientRows> {
+  if (typeof nutritionId !== "string" || nutritionId === "") bad("nutritionId is empty");
+  let res: D1Result<JoinedRow>;
+  try {
+    res = await db.prepare(`${JOINED_SELECT}\n        WHERE r.nutrition_id = ?1\n        ORDER BY n.nutrient_key`)
+      .bind(nutritionId).all<JoinedRow>();
+  } catch (e) {
+    return wrap(e, "readNutrientRows");
+  }
+  return assemble(nutritionId, res.results);
+}
+
+/** Max ids per IN statement of readNutrientRowsMany. */
+export const NUTRIENT_READ_CHUNK = 50;
+
+/**
+ * Bulk form of readNutrientRows: ceil(n / 50) statements, parameterised IN lists, identical merge/stale semantics
+ * (same assemble). Every distinct requested id is present in the map; unknown ids map to the empty legacy_columns result.
+ */
+export async function readNutrientRowsMany(db: Db, nutritionIds: readonly string[]): Promise<Map<NutritionId, ReadNutrientRows>> {
+  for (const id of nutritionIds) if (typeof id !== "string" || id === "") bad("nutritionId is empty");
+  const ids = [...new Set(nutritionIds)];
+  const out = new Map<NutritionId, ReadNutrientRows>();
+  for (const part of chunk(ids, NUTRIENT_READ_CHUNK)) {
+    let res: D1Result<JoinedRow>;
+    try {
+      res = await db.prepare(
+        `${JOINED_SELECT}\n        WHERE r.nutrition_id IN (${part.map((_, i) => `?${i + 1}`).join(", ")})\n        ORDER BY r.nutrition_id, n.nutrient_key`,
+      ).bind(...part).all<JoinedRow>();
+    } catch (e) {
+      return wrap(e, "readNutrientRowsMany");
+    }
+    const groups = new Map<string, JoinedRow[]>();
+    for (const x of res.results) {
+      const g = groups.get(x.rec_id);
+      if (g === undefined) groups.set(x.rec_id, [x]);
+      else g.push(x);
+    }
+    for (const id of part) out.set(id as NutritionId, assemble(id, groups.get(id) ?? []));
+  }
+  return out;
+}
+
+/** Max nutrient rows persisted per record by the lookup writer (the table allows MAX_NUTRIENT_ROWS). */
+export const MAX_NUTRIENT_ROWS_PER_RECORD = 32;
+
+/**
+ * Maps a record's NutrientObservations to validated NutrientRows of `nutritionId` (the facts' id wins; an observation
+ * that carries a different nutritionId is a programmer error). Every observation is validated and duplicate keys are
+ * rejected BEFORE the cap. Cap: registry-mapped rows first, then unmapped ones, each group in input order; the rest is
+ * dropped deterministically. Throws DbError('invalid_input'); never touches the database.
+ */
+export function observationsToNutrientRows(nutritionId: string, observations: readonly NutrientObservation[]): NutrientRow[] {
+  const seen = new Set<string>();
+  const rows: NutrientRow[] = [];
+  for (const o of observations) {
+    const claimed = (o as { nutritionId?: unknown }).nutritionId;
+    if (claimed !== undefined && claimed !== nutritionId) bad(`observation nutritionId "${String(claimed)}" differs from "${nutritionId}"`);
+    const r: NutrientRow = {
+      nutritionId, nutrientKey: o.nutrientKey as NutrientKey, state: o.state, amount: o.amount, unit: o.unit,
+      sourceNutrientId: o.sourceNutrientId, originalName: o.originalName, originalValue: o.originalValue,
+      originalUnit: o.originalUnit, qualifier: o.qualifier, note: o.note,
+    };
+    validateNutrientRow(r);
+    if (seen.has(r.nutrientKey)) bad(`duplicate nutrientKey "${r.nutrientKey}"`);
+    seen.add(r.nutrientKey);
+    rows.push(r);
+  }
+  const mapped = rows.filter((r) => !r.nutrientKey.startsWith("unmapped:"));
+  const unmapped = rows.filter((r) => r.nutrientKey.startsWith("unmapped:"));
+  return [...mapped, ...unmapped].slice(0, MAX_NUTRIENT_ROWS_PER_RECORD);
 }

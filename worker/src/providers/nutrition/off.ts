@@ -5,6 +5,9 @@ import type { CallBudget, NutritionCandidate, NutritionProvider, NutritionQuery,
 import { normalizeGtin } from "../../domain/gtin";
 import { selectOffNutrition } from "../../domain/nutrition";
 import type { HttpClient } from "../http-types";
+import { mapOffNutriments } from "./nutrient-map";
+import type { OffBasisSuffix } from "./nutrient-map";
+import { toObservations } from "./usda";
 import {
   aborted, classifyStatus, cleanText, DEFAULT_TTL_MS, fail, hasAnyAmount, isRecord, MAX_ITEMS_PER_RESPONSE, MAX_RESPONSE_BYTES,
   parseJson, REQUEST_TIMEOUT_MS, sanitiseAmounts, toEpoch, trimGtin,
@@ -65,6 +68,7 @@ export function parseOffProduct(p: unknown): OffRecord | null {
   if (amounts === null || !hasAnyAmount(amounts)) return null;
   const g = normalizeGtin(code);
   const brand = cleanText(p["brands"]);
+  const suffix = offNutrientSuffix(sel.basis);
   return {
     code,
     brand,
@@ -79,8 +83,23 @@ export function parseOffProduct(p: unknown): OffRecord | null {
       name: cleanText(p["product_name"]),
       brand,
       gtin: g.ok ? g.gtin : null,
+      ...(suffix === null ? {} : { nutrients: toObservations(mapOffNutriments(p["nutriments"], { nutritionId: `open_food_facts:${code}` }, suffix)) }),
     },
   };
+}
+
+/**
+ * M15: the OFF key suffix of the LEGACY-selected basis (never chooseOffBasisSuffix, which may pick another basis):
+ * per_100g / per_100ml => '_100g', per_serving => '_serving', no basis => null (no observations). Deliberate: when the legacy
+ * selector yields basis unknown (e.g. mineral water with *_100g minerals but no proteins_100g), NO observations are attached,
+ * even with a known solid/liquid state: facts.basis stays null and facts.amounts stay the bare-key values, so attaching
+ * per-100 rows would put two bases in one record.
+ */
+export function offNutrientSuffix(basis: NutritionFacts["basis"]): Exclude<OffBasisSuffix, ""> | null {
+  if (basis === null) return null;
+  if (basis.kind === "per_100g" || basis.kind === "per_100ml") return "_100g";
+  if (basis.kind === "per_serving") return "_serving";
+  return null;
 }
 
 export function parseOffProductResponse(body: string): readonly OffRecord[] | null {

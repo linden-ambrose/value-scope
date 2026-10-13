@@ -1,7 +1,13 @@
 // M7 frozen seam types (Overseer-owned). Public API shapes come from @valuescope/contracts (type-only imports).
-import type { ApiError, CreateSearchResponse, GetProductResponse, GetSearchResponse, RecentQueriesResponse } from "@valuescope/contracts";
+import type {
+  ApiError, CreateSearchResponse, GetProductResponse, GetSearchResponse, MetricRankingQuery, MetricRankingResponse,
+  MetricRegistryResponse, RecentQueriesResponse,
+} from "@valuescope/contracts";
 
-export type { ApiError, CreateSearchResponse, GetProductResponse, GetSearchResponse, RecentQueriesResponse };
+export type {
+  ApiError, CreateSearchResponse, GetProductResponse, GetSearchResponse, MetricRankingQuery, MetricRankingResponse,
+  MetricRegistryResponse, RecentQueriesResponse,
+};
 
 /** Every client call resolves (never throws) to one of these. */
 export type ApiOutcome<T> =
@@ -22,4 +28,7 @@ export interface ApiClient {
   getSearch(searchId: string, opts?: GetSearchOptions, signal?: AbortSignal): Promise<ApiOutcome<GetSearchResponse>>;
   getProduct(productId: string, signal?: AbortSignal): Promise<ApiOutcome<GetProductResponse>>;
   recentQueries(signal?: AbortSignal): Promise<ApiOutcome<RecentQueriesResponse>>;
+  /** M15 metric ranking. Optional so clients that predate it keep working; the metric panel is hidden when absent. */
+  getMetricRegistry?(signal?: AbortSignal): Promise<ApiOutcome<MetricRegistryResponse>>;
+  getMetricRanking?(searchId: string, query: MetricRankingQuery, signal?: AbortSignal): Promise<ApiOutcome<MetricRankingResponse>>;
 }

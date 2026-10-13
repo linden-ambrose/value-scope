@@ -90,7 +90,7 @@ function pushUnique<T>(list: T[], ...add: readonly T[]): void {
 
 const isCountInt = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1;
 
-function packCountOf(p: PackagingFacts): Resolved<number> {
+export function packCountOf(p: PackagingFacts): Resolved<number> {
   const f = p.packCount;
   if (f.state === "ambiguous") return { ok: false, state: "ambiguous", ambiguity: f.reason, unrankable: ["multipack_ambiguous"], rule: "F" };
   // A present but corrupt count (0, NaN, 2.5, negative, Infinity) is never replaced by the single-unit default.
@@ -109,7 +109,7 @@ function packCountOf(p: PackagingFacts): Resolved<number> {
   });
 }
 
-function netOf(p: PackagingFacts, packCount: Resolved<number>): Resolved<NetQuantities> {
+export function netOf(p: PackagingFacts, packCount: Resolved<number>): Resolved<NetQuantities> {
   // An unresolved pack count makes the whole-offer quantity unknowable; the pack-count reason is the root cause.
   if (!packCount.ok) return { ok: false, state: "ambiguous", ambiguity: packCount.ambiguity, unrankable: packCount.unrankable, rule: "C" };
   const u = p.unitNetQuantity;
@@ -131,7 +131,7 @@ function netOf(p: PackagingFacts, packCount: Resolved<number>): Resolved<NetQuan
   return r;
 }
 
-function pieceCountOf(p: PackagingFacts): Stated<number> | null {
+export function pieceCountOf(p: PackagingFacts): Stated<number> | null {
   const f = p.pieceCount;
   if (f.state === "verified" && Number.isFinite(f.value) && f.value > 0) return { value: f.value, level: "verified" };
   if (f.state === "unverified" && Number.isFinite(f.value) && f.value > 0) return { value: f.value, level: "unverified", why: f.why };
@@ -142,7 +142,7 @@ function pieceCountOf(p: PackagingFacts): Stated<number> | null {
 }
 
 /** S1 explicit servings: the facts' structured value first, then the packaging field (whose state is returned). */
-function explicitServings(facts: NutritionFacts, p: PackagingFacts): { value: number | null; unverified: UnverifiedWhy | null } {
+export function explicitServings(facts: NutritionFacts, p: PackagingFacts): { value: number | null; unverified: UnverifiedWhy | null } {
   const sp = facts.servingsPerPackage;
   if (sp !== null && Number.isFinite(sp) && sp > 0) return { value: sp, unverified: null };
   const f = p.servingsPerPackage;

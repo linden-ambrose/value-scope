@@ -1,12 +1,14 @@
 // USDA FoodData Central (branded) NutritionProvider. docs/nutrition-normalization.md section 5.1.
 // Basis comes ONLY from servingSizeUnit (g/grm => per_100g, ml/mlt => per_100ml, else basisIssue 'unknown').
 // Network only through the injected HttpClient; the API key comes from an injected opaque getter (never env, never logged).
-import type { Gtin14, NutrientAmounts, NutritionFacts, NutritionId } from "@valuescope/contracts";
+import type { Gtin14, NutrientAmounts, NutrientObservation, NutritionFacts, NutritionId } from "@valuescope/contracts";
 import type { CallBudget, NutritionCandidate, NutritionProvider, NutritionQuery, ProviderResult, ProviderSignal } from "../../internal/providers";
 import { normalizeGtin } from "../../domain/gtin";
 import { assertNoDemoKey } from "../config";
 import { convertQuantity, parseUnit } from "../../domain/units";
 import type { HttpClient } from "../http-types";
+import type { NutrientRow } from "../../internal/nutrient-rows";
+import { mapUsdaNutrients } from "./nutrient-map";
 import {
   aborted, classifyStatus, cleanText, DEFAULT_TTL_MS, fail, hasAnyAmount, isRecord, MAX_ITEMS_PER_RESPONSE, MAX_NUTRIENT_ENTRIES,
   MAX_RESPONSE_BYTES, NO_AMOUNTS, parseJson, REQUEST_TIMEOUT_MS, sanitiseAmounts, toEpoch, trimGtin,
@@ -113,8 +115,19 @@ export function parseUsdaFood(food: unknown): UsdaFood | null {
       name: cleanText(food["description"]),
       brand,
       gtin: g.ok ? g.gtin : null,
+      // M15: every mapped nutrient on the SAME basis as `amounts` (USDA branded values are per 100 g / 100 ml, the
+      // servingSizeUnit rule above). Unknown basis => no observations at all (the key is omitted, never a guessed basis).
+      ...(kind === null ? {} : { nutrients: toObservations(mapUsdaNutrients(food["foodNutrients"], { nutritionId: `usda_fdc:${id}` })) }),
     },
   };
+}
+
+/** NutrientRow -> NutrientObservation (drops the record id; the observation lives inside its NutritionFacts). */
+export function toObservations(rows: readonly NutrientRow[]): NutrientObservation[] {
+  return rows.map((r) => ({
+    nutrientKey: r.nutrientKey, state: r.state, amount: r.amount, unit: r.unit, sourceNutrientId: r.sourceNutrientId,
+    originalName: r.originalName, originalValue: r.originalValue, originalUnit: r.originalUnit, qualifier: r.qualifier, note: r.note,
+  }));
 }
 
 export function parseUsdaFoods(body: string): readonly UsdaFood[] | null {

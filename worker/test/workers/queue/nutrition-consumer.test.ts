@@ -269,6 +269,56 @@ describe("handleNutritionLookup: end to end", () => {
     expect(await searchRow(s)).toMatchObject({ status: "complete" });
   });
 
+  it("worst case: 5 fresh matches carrying nutrient rows stay within 45 statements and finalize", async () => {
+    const gtins = [newGtin(), newGtin(), newGtin(), newGtin(), newGtin()];
+    const ps: ProductId[] = [];
+    for (let i = 0; i < 5; i++) ps.push(await product({ gtin: gtins[i]!, title: `Nutrient Probe Item ${i}`, brand: "Probe" }));
+    const s = await search(ps);
+    const usda = fakeHttp(() => ok(usdaBody([])));
+    const off = fakeHttp((r) => {
+      const m = /product\/(\d+)\.json/.exec(r.url);
+      if (m !== null) return ok(offProductBody(m[1]!, "Probe Item", "Probe"));
+      return ok('{"products":[]}');
+    });
+    const c = countingDb(db);
+    const h = harness([usdaProvider(usda), offProvider(off)], makeClock(), { db: c.db });
+    expect((await handleNutritionLookup(lookupMessage(s, ps), delivery(), h.deps)).kind).toBe("ack");
+    expect(c.count()).toBeLessThanOrEqual(45);
+    for (const p of ps) {
+      const m = await matchRow(p);
+      expect(m).toMatchObject({ method: "barcode_exact", verified: 1 });
+      expect(await count("nutrition_nutrients", "nutrition_id = ?1", m!.nutrition_id)).toBeGreaterThan(0);
+    }
+    expect(await searchRow(s)).toMatchObject({ status: "complete" });
+    expect(h.alerts).toHaveLength(0);
+  });
+
+  it("two products with the same GTIN in one 5-product message persist in one pass within budget", async () => {
+    const shared = newGtin();
+    const gt = [shared, shared, newGtin(), newGtin(), newGtin()];
+    const ps: ProductId[] = [];
+    for (let i = 0; i < 5; i++) ps.push(await product({ gtin: gt[i]!, title: `Shared Gtin Item ${i}`, brand: "Probe" }));
+    const s = await search(ps);
+    const usda = fakeHttp(() => ok(usdaBody([])));
+    const off = fakeHttp((r) => {
+      const m = /product\/(\d+)\.json/.exec(r.url);
+      if (m !== null) return ok(offProductBody(m[1]!, "Probe Item", "Probe"));
+      return ok('{"products":[]}');
+    });
+    const c = countingDb(db);
+    const h = harness([usdaProvider(usda), offProvider(off)], makeClock(), { db: c.db });
+    expect((await handleNutritionLookup(lookupMessage(s, ps), delivery(), h.deps)).kind).toBe("ack");
+    expect(c.count()).toBeLessThanOrEqual(45);
+    const m0 = await matchRow(ps[0]!);
+    const m1 = await matchRow(ps[1]!);
+    expect(m0).toMatchObject({ method: "barcode_exact", verified: 1 });
+    expect(m1?.nutrition_id).toBe(m0?.nutrition_id);
+    expect(await count("nutrition_nutrients", "nutrition_id = ?1", m0!.nutrition_id)).toBeGreaterThan(0);
+    for (const p of ps) expect(await matchRow(p)).not.toBeNull();
+    expect(await searchRow(s)).toMatchObject({ status: "complete" });
+    expect(h.alerts).toHaveLength(0);
+  });
+
   it("a late lookup completing after the deadline upgrades partial -> complete, marks the query and re-materialises", async () => {
     const done = await product({ gtin: G_A });
     const late = await product({ title: "Whey Protein Isolate Vanilla", brand: null });

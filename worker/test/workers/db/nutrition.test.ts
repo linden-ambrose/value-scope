@@ -254,7 +254,7 @@ describe("H13 persist outcomes", () => {
     await inProgress(p);
     const f = facts();
     const res = await persistLookupOutcomes(db, clock, [matched(p, f, matchFor(p, f))]);
-    expect(res).toEqual([{ productId: p, status: "matched", droppedTierNone: false, lookupUpdated: true, matchWritten: true }]);
+    expect(res).toEqual([{ productId: p, status: "matched", droppedTierNone: false, lookupUpdated: true, matchWritten: true, nutrientsWritten: false }]);
     const m = await db.prepare("SELECT * FROM nutrition_matches WHERE product_id = ?").bind(p).first();
     expect(m).toMatchObject({
       nutrition_id: f.nutritionId, source: "usda_fdc", method: "barcode_exact", confidence: "verified", verified: 1,

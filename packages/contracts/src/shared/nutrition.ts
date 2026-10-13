@@ -26,6 +26,24 @@ export interface NutrientAmounts {
   readonly sodiumMg: number | null;
 }
 
+/** M15 (additive): one observed nutrient of a record, any registry nutrient. Canonical unit; original provider evidence kept. */
+export type NutrientObservationState = "present" | "zero" | "trace" | "unavailable" | "invalid" | "unmapped";
+export interface NutrientObservation {
+  /** Registry id (e.g. 'magnesium') or 'unmapped:<source>:<sourceNutrientId>'. */
+  readonly nutrientKey: string;
+  readonly state: NutrientObservationState;
+  /** Canonical-unit amount. Non-null ONLY for 'present' (> 0) and 'zero' (= 0); absence of an observation means 'not reported'. */
+  readonly amount: number | null;
+  readonly unit: "g" | "mg" | "ug" | "kcal" | null;
+  readonly sourceNutrientId: string | null;
+  readonly originalName: string | null;
+  readonly originalValue: number | null;
+  readonly originalUnit: string | null;
+  readonly qualifier: "approximate" | null;
+  /** Machine-ish reason for invalid / unmapped rows (bounded text, no provider markup). */
+  readonly note: string | null;
+}
+
 /** All amounts in one NutritionFacts share ONE basis. A source with mixed bases is split or rejected (never merged). */
 export interface NutritionFacts {
   readonly nutritionId: NutritionId;
@@ -40,6 +58,8 @@ export interface NutritionFacts {
   readonly gtin: Gtin14 | null;
   readonly fetchedAt: EpochMs;
   readonly expiresAt: EpochMs;
+  /** M15 (additive, optional): every mapped nutrient on the SAME basis as `amounts`. Absent on legacy records. */
+  readonly nutrients?: readonly NutrientObservation[];
 }
 
 export interface ProductNutritionMatch {

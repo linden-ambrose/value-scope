@@ -22,6 +22,8 @@ import { rankSearch } from "../domain/ranking";
 import type { RankingInputItem } from "../domain/ranking";
 import { chunk, DbError } from "./core";
 import type { Clock, Db } from "./core";
+import { observationsToNutrientRows, planNutrientRowsBatch } from "./nutrient-rows";
+import type { NutrientRow } from "../internal/nutrient-rows";
 
 /** A nutrition message carries at most this many products (queue-lifecycle.md section 6). */
 export const MAX_NUTRITION_MESSAGE_PRODUCTS = 5;
@@ -292,7 +294,7 @@ const RECORD_COLUMNS = `nr.nutrition_id AS nr_nutrition_id, nr.source AS nr_sour
   nr.fiber_g AS nr_fiber_g, nr.sugar_g AS nr_sugar_g, nr.sodium_mg AS nr_sodium_mg, nr.name AS nr_name, nr.brand AS nr_brand,
   nr.gtin AS nr_gtin, nr.fetched_at AS nr_fetched_at, nr.expires_at AS nr_expires_at`;
 
-type Raw = Record<string, unknown>;
+export type Raw = Record<string, unknown>;
 
 function decodeFacts(r: Raw): NutritionFacts | null {
   if (r["nr_nutrition_id"] === null || r["nr_nutrition_id"] === undefined) return null;
@@ -433,6 +435,12 @@ export interface PersistedOutcome {
   readonly lookupUpdated: boolean;
   /** The match row was written (false when an existing better/unexpired match was kept, or no match applies). */
   readonly matchWritten: boolean;
+  /**
+   * M15: the record's per-nutrient rows were persisted by the second (compensating) batch. False when the record has no
+   * nutrients, on the reuse path, or when that batch failed (record + match stay committed; readers fall back to the legacy
+   * columns, and rows predating the refreshed record are stale-detected).
+   */
+  readonly nutrientsWritten: boolean;
 }
 
 interface Plan {
@@ -595,7 +603,46 @@ ON CONFLICT (product_id) DO UPDATE SET nutrition_id = excluded.nutrition_id, sou
     index.push({ lookup: lookupIdx, match: matchIdx });
   }
 
+  // M15 nutrient rows: validated now (invalid input writes nothing), sent AFTER the main batch as ONE bounded batch
+  // (constant 2 statements: ONE DELETE ... IN + ONE json_each INSERT; see nutrientRowsBatchStatements). Reuse (facts === null) and no_match/dropped outcomes have none.
+  // A rejected observation set drops only that record's nutrients (legacy record + match persist as before).
+  // Same nutritionId => same upserted record: keep the LAST plan (record-upsert order), claim it for every sharing outcome.
+  // EVERY plan that upserts a record takes part in the dedupe (the last upsert's fetched_at/legacy columns win), also one
+  // with no/invalid observations: its group is zero-row (DELETE-only) so an earlier outcome's rows never survive it.
+  const perOutcome = plans.map((p) => {
+    const o = p.outcome;
+    if (p.match === null || o.kind !== "matched" || o.facts === null) return null;
+    const id = o.facts.nutritionId as string;
+    const obs = o.facts.nutrients;
+    if (obs === undefined || obs.length === 0) return { nutritionId: id, rows: [] as NutrientRow[] };
+    try {
+      return { nutritionId: id, rows: observationsToNutrientRows(o.facts.nutritionId, obs) };
+    } catch (e) {
+      if (e instanceof DbError && e.code === "invalid_input") return { nutritionId: id, rows: [] as NutrientRow[] };
+      throw e;
+    }
+  });
+  const lastById = new Map<string, NonNullable<(typeof perOutcome)[number]>>();
+  for (const np of perOutcome) if (np !== null) lastById.set(np.nutritionId, np);
+  const batchPlan = planNutrientRowsBatch(db, [...lastById.values()]);
+  const nutrientStmts = batchPlan.statements;
+
   const res = await guard("persistLookupOutcomes", () => db.batch(stmts));
+
+  const nutrientsOk: boolean[] = plans.map(() => false);
+  if (nutrientStmts.length > 0) {
+    try {
+      const nres = await db.batch(nutrientStmts);
+      // All-or-nothing per batch: meta.changes of the INSERT(s) is aggregate, so nutrientsWritten is true for every
+      // planned outcome only when the inserted total equals the planned row total (a missing parent => none claimed).
+      const inserted = nres.slice(1).reduce((n, r) => n + (r.meta?.changes ?? 0), 0);
+      if (inserted === batchPlan.plannedRows) {
+        perOutcome.forEach((np, i) => { if (np !== null && (batchPlan.keptByNutritionId.get(np.nutritionId) ?? 0) > 0) nutrientsOk[i] = true; });
+      }
+    } catch {
+      // Compensation by design: the record and match are committed; readers use the legacy columns.
+    }
+  }
   return plans.map((p, i) => {
     const ix = index[i];
     const changed = (n: number | undefined): number => (n === undefined ? 0 : (res[n]?.meta.changes ?? 0));
@@ -605,6 +652,7 @@ ON CONFLICT (product_id) DO UPDATE SET nutrition_id = excluded.nutrition_id, sou
       droppedTierNone: p.dropped,
       lookupUpdated: changed(ix?.lookup) > 0,
       matchWritten: ix !== undefined && ix.match >= 0 && changed(ix.match) > 0,
+      nutrientsWritten: nutrientsOk[i] === true,
     };
   });
 }
@@ -736,7 +784,7 @@ function decodePrice(r: Raw): { price: Field<Money>; observedAt: EpochMs | null;
   return { price, observedAt, availability };
 }
 
-function decodeItem(r: Raw): RankingInputItem {
+export function decodeItem(r: Raw): RankingInputItem {
   const productId = r["product_id"] as ProductId;
   const kind = r["identity_kind"] as ProductIdentity["kind"];
   const gtin = r["product_gtin"] as Gtin14 | null;

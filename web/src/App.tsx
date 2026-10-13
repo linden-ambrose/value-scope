@@ -5,6 +5,7 @@ import { createSearchController, type SearchController, type SearchState } from 
 import { CapacityPanel } from "./view/CapacityPanel";
 import { ErrorPanel } from "./view/ErrorPanel";
 import { FailedPanel } from "./view/FailedPanel";
+import { MetricPanel } from "./view/MetricPanel";
 import { Notices } from "./view/Notices";
 import { RecentQueries } from "./view/RecentQueries";
 import { ResultSections } from "./view/ResultSections";
@@ -105,6 +106,9 @@ export function App(props: AppProps) {
             nowMs={nowMs}
             headingRef={resultsRef}
           />
+        ) : null}
+        {showResults && state.search !== null && props.client.getMetricRegistry !== undefined ? (
+          <MetricPanel key={state.search.searchId} client={props.client} searchId={state.search.searchId} sample={props.demo === true} />
         ) : null}
       </main>
       <footer class="site-footer">
