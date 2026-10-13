@@ -533,7 +533,7 @@ Definitions: a product is *nutrition-pending* when it has no `nutrition_lookups`
 | `enriching` | `finalize` done and `products_total > 0` and `pending > 0` | no | yes: listing + partial rankings (`nutrition_pending` for unsettled) |
 | `complete` | job `succeeded` AND `pending = 0` AND `page_coverage = 'full'` | yes (may still re-materialise) | yes |
 | `partial` | job `succeeded` AND either (a) `pending = 0` but `page_coverage <> 'full'` (some requested page is `incomplete`, `attribution_unknown` or `failed`), or (b) the nutrition deadline passed with `pending > 0` | yes | yes |
-| `failed` | job `failed`/`canceled` and no usable listing was persisted | yes | `previous_search` results if any |
+| `failed` | job `failed`/`canceled` and no usable listing was persisted | yes | none of its own, and NO `previous_search` blob (the previous list is attached only while `queued`/`fetching`, section 14 GET semantics and database-design.md H5); a client that wants the older list reads the cached key through `POST /api/searches` (cooldown serves the previous finished search with its own freshness labels) |
 
 Transition rules:
 
@@ -1016,7 +1016,7 @@ Base path `/api`, JSON only, UTF-8. All times `IsoTimestamp`. All responses carr
 | `GET /api/admin/stats` | Admin: counters, USDA budget, searches/lookups by status | `200` (bearer auth) |
 | `GET /api/admin/budget` | Admin: provider-record ledger summary (`AdminBudgetSummary`) | `200` (bearer auth) |
 | `POST /api/admin/budget/seed`, `/reconcile`, `/resolve`, `/trip`, `/untrip` | Admin: opening balance, authoritative figure, resolve an uncertain entry, trip/untrip (provider-budget.md section 17) | `200` (bearer auth, idempotent) |
-| `POST /api/admin/scraping` | Admin: runtime scraping flag `{ enabled }` | `200` (bearer auth) |
+| `POST /api/admin/scraping` | Admin: runtime scraping flag `{ enabled }` (response `{enabled, changed, effective, blockedBy}`; enabling is refused `400` with `readiness_blocked:<blocker>` while IP_HASH_SALT/ADMIN_TOKEN are unset) | `200` (bearer auth) |
 | `POST /api/admin/queries/seed` | Admin: mark a query curated, optionally run it through the gate | `200`/`202` (bearer auth) |
 
 ```ts
@@ -1092,7 +1092,7 @@ export interface SearchSummary {
   pages: PageSummary[];             // empty until the listing is persisted
   asOf: IsoTimestamp | null;
   freshness: FreshnessInfo | null;
-  capacity: CapacityNotice | null;  // set by the serialiser at READ time ONLY when a stale or expired list is served instead of being refreshed for a BUDGET reason (allowance_exhausted, headroom_reserved, scraping_disabled, period_boundary); a demand-only stale serve (low_demand) sets `results.staleReason` but no notice; null whenever results are fresh; no provider detail; same shape as ApiError.error.capacity (which is used only for refused uncached queries with search_capacity_reached)
+  capacity: CapacityNotice | null;  // set by the serialiser at READ time ONLY when a stale or expired list is served instead of being refreshed for a BUDGET reason (allowance_exhausted, headroom_reserved, scraping_disabled, period_boundary); a demand-only stale serve (low_demand) sets `results.staleReason` but no notice; a stale list served because an ADMITTED refresh was refused by the failure cooldown or the per-client limit (H1) carries `results.staleReason = null` and no notice (no CapacityReason fits those refusals); null whenever results are fresh; no provider detail; same shape as ApiError.error.capacity (which is used only for refused uncached queries with search_capacity_reached)
   requestedAt: IsoTimestamp;
   completedAt: IsoTimestamp | null;
   version: number;                  // increments on every change; used for ETag
@@ -1123,9 +1123,9 @@ export interface GetSearchResponse {
   nextCursor: string | null;
   poll: PollHint | null;
 }
-// Headers: ETag: "<searchId>-v<version>-<limit>-<section>-<F>-<C>" where F = `fresh|stale|expired`, or `none` while `asOf` is null (queued/fetching with no results yet; then C = `0`) (the freshness class, derived at read time
-// from `asOf` and the freshness windows: no extra D1 read) and C = the CapacityNotice reason or `0` (C is non-zero only when F is not `fresh`;
-// when F is not `fresh` the handler reads `budget_periods` + `runtime_flags`, two small rows). `If-None-Match` is compared AFTER F and C are
+// Headers: ETag: "<searchId>-v<version>-<limit>-<section>-<F>-<C>" where <section> = `<section|all>` plus `@o<offset>` when a cursor is present (e.g. `ranked@o2`: the cursor offset is part of the section token), F = `fresh|stale|expired`, or `none` while `asOf` is null (queued/fetching with no results yet; then C = `0`) (the freshness class, derived at read time
+// from `asOf` and the freshness windows: one row for a single-page or empty search; a multi-page search with products also runs the empty-page probe (two statements)) and C = the CapacityNotice reason or `0` (suffixed `@<resetEpochSeconds>` when the notice carries a `resetsAt`, so a changed reset time changes the ETag; suffixed `~ld` when `results.staleReason` is `low_demand`, which has no notice but a different body) (C is non-zero only when F is not `fresh`;
+// when F is not `fresh` the handler reads `budget_periods` + `runtime_flags`, two small rows), plus an optional last segment R: `-rf<epochSeconds>` (or `-rf0`) of `failure.retryAfter` for a failed search and `-r<hex8>` (digest of the sanitised `retry` block) for a non-terminal search with retry state, omitted for complete/partial (failed/non-terminal pay one extra jobs PK read; a terminal fresh 304 stays one statement). `If-None-Match` is compared AFTER F, C and R are
 // computed, so a search that ages from fresh to stale, or gains a CapacityNotice, gets a new ETag and a `200`. Cache-Control: no-store while
 // non-terminal; "public, max-age=60" only for a terminal response with F = `fresh` (so never with a CapacityNotice), otherwise no-store; Retry-After (seconds) while non-terminal (equals poll.intervalMs/1000, rounded up).
 
@@ -1207,7 +1207,7 @@ export interface ApiError {
 | `search_capacity_reached` | 429 | true | monthly provider allowance exhausted, headroom reserved for repeat/curated queries, scraping disabled/tripped, or period-boundary guard; `Retry-After` and `retry.nextRetryAt` = next period start where applicable; `capacity.suggestions` lists completed searches; cached results are still served |
 | `unauthorized` | 401 | false | admin only |
 | `forbidden` | 403 | false | admin only |
-| `service_unavailable` | 503 | true | D1/queue enqueue failure; `Retry-After: 5` |
+| `service_unavailable` | 503 | true | D1 failure; an enqueue failure after the job is stored still returns 202, queue-lifecycle.md section 3; `Retry-After: 5` |
 | `internal_error` | 500 | true | generic; details only in logs |
 
 Mapping of internal failure to public (single table, used by the API serialiser):
@@ -1221,7 +1221,7 @@ Mapping of internal failure to public (single table, used by the API serialiser)
 | `provider_disabled` | `internal_error` (stored on the listing today; the F1 hold is an operational state, the job keeps the distinct code and the reservation stays `uncertain_held`; M6 may surface it as a capacity notice without changing the stored job code) | true (only after an authorised re-enable and the fenced late-ingest) |
 | `internal_error` | `internal_error` | true |
 
-Admin auth: `Authorization: Bearer <ADMIN_TOKEN>` compared in constant time against the Worker secret `ADMIN_TOKEN`; admin routes return `404` when the secret is unset. Admin routes live under `/api/admin/*`.
+Admin auth: `Authorization: Bearer <ADMIN_TOKEN>` compared in constant time against the Worker secret `ADMIN_TOKEN`; admin routes return `404` when the secret is unset. Admin routes live under `/api/admin/*`. Failed attempts (401 missing/malformed, 403 wrong token) are counted per client bucket and hour (`admin_fail:<bucket>:<yyyymmddhh>`, bucket = HMAC with `IP_HASH_SALT`; without the salt an unsalted SHA-256 of the client address plus an `ip_hash_salt_missing` alert; `unknown` only when no address exists); after 5 the client gets `429`. The 5/hour bound is per SEQUENTIAL attempt: parallel guesses may each be evaluated before the counter lands. `POST /api/admin/budget/seed` and `/reconcile` require an `opId` (1-64 of `[A-Za-z0-9_-]`) and are idempotent per `opId` within the period (ledger entries `seed:<opId>` / `adj:<opId>`); a replay returns `changed: false`, and a reused `opId` with a different body is ignored (first body wins). Every admin response is `Cache-Control: no-store` with `Vary: Authorization`.
 
 ## 15. Enum registry (single definition per name)
 

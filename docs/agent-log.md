@@ -164,3 +164,27 @@ Final QA (cycle 2, final bytes): Opus F1/composition/search consumer/stages/late
 | Independent QA of the closeout delta | qa | opus | critical (paid admission / held reservations / D1 migration); `route_agent.py --role qa --risk critical` -> opus (`qa_model_upgraded:critical`) |
 
 Result: QA PASS (qualified; 0 blocking/major, 4 minor, 3 nit). Post-review follow-ups (tests/docs only, production bytes unchanged): contract wording for `period_boundary` reset, non-vacuous decideCapacity agreement test, consumer-path test for a denied trigger, WITHOUT ROWID/PK/FK assertions in the migration test. Open nits: a denied start still raises the `trigger_rejected` alert label; DLQ interleaving between read and failJob is covered by SQL guards, not a dedicated test.
+
+## M6 Public API, capacity notices, ETags, admin (baseline HEAD c58b21a)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| T1 read repo + admin writes (db/read.ts, db/admin.ts) | data-developer | sonnet | GLiDE live (sonnet); D1 module |
+| T2 capacity view + public mapper (http/capacity-view.ts, map.ts) | product-developer | sonnet, fixes opus | GLiDE suggested platform; overridden to product (brief ownership, disjoint files); 2 fix cycles one tier up after QA FAIL |
+| T1b query stats + scraping-flag writer | data-developer | sonnet | NEEDS from T3a |
+| T3a public HTTP layer, T3b admin layer + fixes | platform-developer | opus | GLiDE live: opus (critical: spend admission, auth) |
+| QA T1 | qa | sonnet | PASS |
+| QA T2 (3 cycles) | qa | opus | FAIL (D1-D7), FAIL (F1-F6), PASS (qualified) |
+| QA T3a public / T3b admin | qa | opus | PASS (qualified) / FAIL (IP_HASH_SALT naming, opId idempotency) then fixed |
+| Integrated seam QA, final bytes | qa | opus | PASS (qualified); 5 low findings accepted as residuals |
+
+Residuals accepted at closeout: L1 POST gate maps negative/non-integer `used` to allowance_exhausted while the read view says unknown (fail-closed, admin-induced); L2 refreshing search that serves a previous multi-page list with a fetched_empty page uses two different freshness windows inside one body; L3 failed search ETag depends only on version (retryAfter can lapse behind a 304; response is no-store); L5 docs disagree on previous results for failed searches (code: none); cursor/low_demand/H1-attempts/refused-refresh/multi-page-304 documented in data-contracts and queue-lifecycle; raw SQL JOB_REF_SQL and ADMIN_FAIL_PEEK_SQL in src/http (move to db/ later); proposedRecordsPerPageEstimate returns null; ADMIN_TOKEN/IP_HASH_SALT not yet in the compose log scrubber (nothing logs them; canary-tested); reused opId with a different body is ignored; 1970 requestedAt sentinel for unrepresentable stored values.
+
+## M6 minimal-token closeout (A capacity agreement, B failed-search previous results, C ETag observable state, D opId conflict, E secrets/salt readiness)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| A, C, D (seed), E implementation | platform-developer | opus | GLiDE live: sonnet (low margin); overridden to opus: critical spend-admission/admin-security paths, no lowering to save tokens |
+| D (reconcile digest via additive ledger reason), E1 refusal, D1 race re-check, docs | Overseer (direct, small additive edits) | n/a | Fixes of QA findings on reviewed bytes |
+| QA closeout delta + seam | qa | opus | PASS (qualified): E1 enabling gate was report-only, reconcile race re-check, stale doc -> fixed |
+| QA narrow re-review | qa | opus | code PASS; one doc sentence stale -> fixed |
+| QA doc wording recheck | qa | haiku | PASS (mechanical doc recheck, low risk) |
+B decision: docs reconciled to implemented behaviour (a failed search attaches no previous_search blob; database-design.md H5 + GET semantics); the alternative (serve the previous list on failed refreshes) would need a M3 getSearch/mapper change and is left as a user decision. Residual: rule (d) autoTrip in a lost reconcile race can trip the period before the 400 (conservative, no untrip).

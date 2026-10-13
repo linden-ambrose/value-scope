@@ -837,7 +837,7 @@ export async function l8FoldUncertain(db: Db, provider: SearchProviderId, period
 }
 
 /** L8 step 2 (its own statement): adjust so SUM(consumed + adjust) over non-reserved entries = authoritative. */
-export async function l8AdjustAuthoritative(db: Db, provider: SearchProviderId, periodKey: string, key: string, authoritative: number, now: number): Promise<boolean> {
+export async function l8AdjustAuthoritative(db: Db, provider: SearchProviderId, periodKey: string, key: string, authoritative: number, now: number, reason: string = "authoritative"): Promise<boolean> {
   checkProvider(provider);
   checkPeriodKey(periodKey);
   const changed = await exec(
@@ -847,10 +847,10 @@ export async function l8AdjustAuthoritative(db: Db, provider: SearchProviderId, 
                                 units_uncertain, units_adjust, reason, created_at, updated_at)
      SELECT ?1, ?2, 'adj:' || ?3, 'manual_adjustment', 'reconciled', 0, 0, 0, 0,
             ?4 - COALESCE((SELECT SUM(units_consumed + units_adjust) FROM budget_ledger WHERE provider = ?1 AND period_key = ?2 AND state <> 'reserved'), 0),
-            'authoritative', ?5, ?5
+            ?6, ?5, ?5
      WHERE true
      ON CONFLICT (provider, period_key, entry_id) DO NOTHING`,
-    [provider, periodKey, checkText("key", key, KEY_RE), checkNonNeg("authoritative", authoritative), checkNonNeg("now", now)],
+    [provider, periodKey, checkText("key", key, KEY_RE), checkNonNeg("authoritative", authoritative), checkNonNeg("now", now), checkText("reason", reason)],
   );
   return changed > 0;
 }
@@ -865,15 +865,17 @@ export async function manualReconcile(
   periodKey: string,
   key: string,
   authoritativeConsumed: number,
+  reason: string = "authoritative",
 ): Promise<{ readonly adjusted: boolean; readonly foldedUncertain: number; readonly trip: LedgerAutoTripDecision }> {
   checkProvider(provider);
   checkPeriodKey(periodKey);
   const auth = checkNonNeg("authoritativeConsumed", authoritativeConsumed);
   checkText("key", key, KEY_RE);
+  checkText("reason", reason); // before step 1 writes anything
   const now = nowOf(ctx.clock);
   await requirePeriod(ctx, provider, periodKey);
   const foldedUncertain = await l8FoldUncertain(ctx.db, provider, periodKey, key, now); // step 1 (no-op once adj:<key> exists)
-  const adjusted = await l8AdjustAuthoritative(ctx.db, provider, periodKey, key, auth, now); // step 2: separate call
+  const adjusted = await l8AdjustAuthoritative(ctx.db, provider, periodKey, key, auth, now, checkText("reason", reason)); // step 2: separate call
   const trip = await autoTrip(ctx, provider, periodKey, auth);
   return { adjusted, foldedUncertain, trip };
 }

@@ -9,10 +9,10 @@
 // read clear, read-only ledger headroom pre-check passed, H1b cooldown not active. Authoritative reservation happens later
 // at trigger time (ledger L3).
 import {
-  PAGE_COVERAGES, PAGE_EVIDENCE_KINDS, PAGE_STATES, SEARCH_FAILURE_CODES, SEARCH_STATUSES, STAGE_STATUSES,
+  CAPACITY_REASONS, PAGE_COVERAGES, PAGE_EVIDENCE_KINDS, PAGE_STATES, SEARCH_FAILURE_CODES, SEARCH_STATUSES, STAGE_STATUSES,
 } from "@valuescope/contracts";
 import type {
-  EpochMs, PageCoverage, PageEvidenceKind, PageState, SearchFailureCode, SearchStatus, StageStatus,
+  CapacityReason, EpochMs, PageCoverage, PageEvidenceKind, PageState, SearchFailureCode, SearchStatus, StageStatus,
 } from "@valuescope/contracts";
 import { DbError, type Db } from "./core";
 
@@ -435,6 +435,12 @@ export interface PreviousResult {
 }
 export interface SearchView {
   readonly searchId: string;
+  /** Normalised query as searched (public SearchSummary.query). */
+  readonly queryNormalized: string;
+  readonly marketplace: "US";
+  readonly pagesRequested: 1 | 2 | 3 | 4 | 5;
+  /** Persisted refusal reason (searches.capacity_reason); non-null only for failure_code search_capacity_reached. */
+  readonly capacityReason: CapacityReason | null;
   readonly status: SearchStatus;
   readonly failureCode: SearchFailureCode | null;
   readonly listingStage: StageStatus;
@@ -470,7 +476,7 @@ export async function getSearch(db: Db, searchId: string, opts: { readonly inclu
     const stmts: D1PreparedStatement[] = [
       db
         .prepare(
-          `SELECT s.search_id, s.status, s.failure_code, s.listing_stage, s.nutrition_stage, s.products_total,
+          `SELECT s.search_id, s.query_normalized, s.marketplace, s.pages_requested, s.status, s.failure_code, s.capacity_reason, s.listing_stage, s.nutrition_stage, s.products_total,
                   s.nutrition_resolved, s.page_coverage, s.version, s.as_of, s.requested_at, s.completed_at,
                   s.ranking_version, s.previous_search_id, r.payload_json, r.computed_at
            FROM searches s
@@ -539,8 +545,16 @@ export async function getSearch(db: Db, searchId: string, opts: { readonly inclu
 
     return {
       searchId: str(op, "search_id", r.search_id),
+      queryNormalized: str(op, "query_normalized", r.query_normalized),
+      marketplace: enumOf(op, "marketplace", ["US"] as const, r.marketplace),
+      pagesRequested: ((): 1 | 2 | 3 | 4 | 5 => {
+        const n = int(op, "pages_requested", r.pages_requested);
+        if (n >= 1 && n <= 5) return n as 1 | 2 | 3 | 4 | 5;
+        throw corrupt(op, "unknown pages_requested value in database");
+      })(),
       status,
       failureCode,
+      capacityReason: nullableEnum(op, "capacity_reason", CAPACITY_REASONS, r.capacity_reason),
       listingStage: enumOf(op, "listing_stage", STAGE_STATUSES, r.listing_stage),
       nutritionStage: enumOf(op, "nutrition_stage", STAGE_STATUSES, r.nutrition_stage),
       productsTotal: int(op, "products_total", r.products_total),

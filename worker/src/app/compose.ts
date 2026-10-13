@@ -131,7 +131,9 @@ function safeEvent(e: unknown): string {
 
 function rawSecrets(env: Readonly<Record<string, unknown>>): string[] {
   const out: string[] = [];
-  for (const k of ["BRIGHT_DATA_API_KEY", "FDC_API_KEY"]) {
+  // Every secret env value the Worker reads (provider keys, the admin bearer token, the client-counter HMAC salt): each
+  // is replaced by [REDACTED] in every log/alert string field, whatever its length or charset (>= 4 characters).
+  for (const k of ["BRIGHT_DATA_API_KEY", "FDC_API_KEY", "ADMIN_TOKEN", "IP_HASH_SALT"]) {
     const v = env[k];
     if (typeof v === "string" && v !== "") {
       out.push(v);
