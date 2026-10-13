@@ -1,0 +1,59 @@
+{
+  // STAGING TEMPLATE (M9). Placeholders only. NOT read by wrangler (non-default filename) and NOT passed to wrangler
+  // by any repo script or test. To use it, a human copies it OUTSIDE version control (for example to
+  // wrangler.staging.jsonc, which is deliberately not committed) AFTER the approval table in docs/staging-validation.md
+  // section E is signed off. Secrets are never written here: they are set with `wrangler secret put` by the owner.
+  // No routes, no custom domain, no workers_dev override, no PRUNE_APPLY.
+  "name": "valuescope-staging",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-09-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "valuescope-staging",
+      "database_id": "REPLACE_WITH_STAGING_D1_ID_AFTER_APPROVAL",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "queues": {
+    "producers": [
+      { "binding": "SEARCH_QUEUE", "queue": "vs-search-staging" },
+      { "binding": "NUTRITION_QUEUE", "queue": "vs-nutrition-staging" }
+    ],
+    "consumers": [
+      {
+        "queue": "vs-search-staging",
+        "max_batch_size": 1,
+        "max_retries": 80,
+        "dead_letter_queue": "vs-search-dlq-staging"
+      },
+      {
+        "queue": "vs-nutrition-staging",
+        "max_batch_size": 1,
+        "max_retries": 20,
+        "dead_letter_queue": "vs-nutrition-dlq-staging"
+      },
+      {
+        "queue": "vs-search-dlq-staging",
+        "max_batch_size": 1,
+        "max_retries": 3
+      },
+      {
+        "queue": "vs-nutrition-dlq-staging",
+        "max_batch_size": 1,
+        "max_retries": 3
+      }
+    ]
+  },
+  "assets": {
+    "directory": "../web/dist",
+    "run_worker_first": ["/api/*"],
+    "not_found_handling": "single-page-application"
+  },
+  "triggers": {
+    "crons": ["*/5 * * * *", "0 * * * *", "0 3 * * *"]
+  },
+  "vars": {
+    "SCRAPING_ENABLED": "false"
+  }
+}

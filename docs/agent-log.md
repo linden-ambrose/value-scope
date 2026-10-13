@@ -220,3 +220,12 @@ Residual lows: no test varies only sourceSearchId/searchId; an aborted in-flight
 | QA final integrated | qa | opus | PASS (qualified): 0 correctness/safety/privacy/gate defects; 3 docs lows + L3/L4 |
 | QA doc rechecks (2 cycles) | qa | haiku | FAIL (stale orphan-audit claims, missing clause) then PASS (mechanical doc recheck, low risk) |
 Residuals: sweep_daily logs only the NUMBER of prune errors (family/code in PruneReport only); no test for a partially-run batch; batch atomicity unverified (U18); budget_ledger has no index on state (bounded scan, grows until the 24-month pass exists); rate_limit_counters cleanup only runs under PRUNE_APPLY; products/nutrition/ledger/price_observations passes and the orphan audit are policy-only/deferred; previous-list guard mutation reasoned not executed by final QA.
+
+## M9 Staging validation package (baseline HEAD 0f7855f; LOCAL ONLY, no remote operation executed)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Local smoke script, staging template + test, staging runbook, m9 plan | platform-developer | sonnet | GLiDE live: sonnet; agent hit a session rate limit mid-run, Overseer resumed from the tree (fixed two template-test bugs, tightened the smoke child env to an allowlist) |
+| QA package | qa | opus | FAIL (d1 create could patch production config; approval ordering; gitignore; smoke cleanup) -> fixed |
+| QA narrow re-review | qa | opus | PASS (qualified); lows L1-L4 fixed by Overseer |
+| QA mechanical recheck of those lows | qa | haiku | PASS (mechanical, low risk) |
+Residuals: queues create lines carry no -c (queue creation does not patch config; cosmetic); the dry-run exemption in staging-template.test.ts does not reject a single `&`/`|`/backtick chain; smoke SIGTERM exit code 130; wrangler update/registry checks and HOME/XDG config remain reachable by the local wrangler child (harmless with --local); real edge behaviour, queues/cron firing, CF-Connecting-IP, cache headers, D1 limits remain UNVERIFIED until an approved staging run.

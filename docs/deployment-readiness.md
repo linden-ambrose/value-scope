@@ -4,6 +4,8 @@ Status: **nothing here has been executed.** No deploy, remote migration, secret 
 
 **A dry-run build does not prove edge behaviour.** `npm run build` (`wrangler deploy --dry-run`) only proves the bundle and config parse and that bindings are listed. It does not exercise static asset routing, headers, queues, cron, D1 limits or CPU on Cloudflare.
 
+**Staging validation (M9):** the proposed staging topology, evidence matrix, approval request table and the local smoke (`node worker/scripts/local-smoke.mjs`) are in `staging-validation.md`. It uses the `-staging` suffix naming of `worker/wrangler.staging.example.jsonc` (for example `vs-search-staging`), which supersedes the `vs-staging-` prefix mentioned in section 2.1 and 3.1.
+
 ## 1. Source of truth
 
 `worker/wrangler.jsonc` is the config. `worker/test/unit/wrangler-readiness.test.ts` asserts it and asserts that this document names every cron and queue found there, so the two cannot silently drift.
