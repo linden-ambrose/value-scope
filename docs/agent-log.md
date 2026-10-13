@@ -235,3 +235,10 @@ Residuals: queues create lines carry no -c (queue creation does not patch config
 |---|---|---|---|
 | Evidence capture: docs/m10-staging-evidence.md, reconcile docs/staging-validation.md | Overseer (direct) | n/a | Documentation of already-observed results from local tail output; no code change |
 | Documentation mechanical QA | qa | haiku | low-risk doc claims check (no unsupported billing/CPU/edge claims) |
+
+## M11 operational hardening (baseline HEAD e2e1cd3; local + read-only remote observation, no remote write)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Local queue retry/DLQ redelivery drill (test only) | platform-developer | sonnet | GLiDE live: sonnet |
+| Cron CPU samples (read-only tail), evidence docs | Overseer (direct) | n/a | no code change warranted by the data |
+Residuals: hourly/daily cron CPU and daily event unobserved; U9 open (edge drill design only); dashboard usage unread.
