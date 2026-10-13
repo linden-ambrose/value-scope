@@ -7,12 +7,13 @@
   },
   "workspaces": [
     "packages/*",
-    "worker"
+    "worker",
+    "web"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit -p packages/contracts/tsconfig.json && npm run typecheck -w worker",
-    "test": "npm run test -w worker",
-    "build": "WRANGLER_SEND_METRICS=false npm run build -w worker"
+    "typecheck": "tsc --noEmit -p packages/contracts/tsconfig.json && npm run typecheck -w worker && npm run typecheck -w web",
+    "test": "npm run test -w worker && npm run test -w web",
+    "build": "npm run build -w web && WRANGLER_SEND_METRICS=false npm run build -w worker"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.4.0",

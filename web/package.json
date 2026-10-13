@@ -1,0 +1,17 @@
+{
+  "name": "@valuescope/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "jsdom": "30.1.1"
+  },
+  "dependencies": {
+    "preact": "10.29.8"
+  }
+}

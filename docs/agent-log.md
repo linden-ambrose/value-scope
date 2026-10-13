@@ -188,3 +188,24 @@ Residuals accepted at closeout: L1 POST gate maps negative/non-integer `used` to
 | QA narrow re-review | qa | opus | code PASS; one doc sentence stale -> fixed |
 | QA doc wording recheck | qa | haiku | PASS (mechanical doc recheck, low risk) |
 B decision: docs reconciled to implemented behaviour (a failed search attaches no previous_search blob; database-design.md H5 + GET semantics); the alternative (serve the previous list on failed refreshes) would need a M3 getSearch/mapper change and is left as a user decision. Residual: rule (d) autoTrip in a lost reconcile race can trip the period before the 400 (conservative, no untrip).
+
+## M7 Frontend (baseline HEAD 8cbdaa9; packages approved by the user: preact@10.29.8, jsdom@30.1.1)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| T-A API client + search state machine (web/src/api, state) | frontend-developer | sonnet | GLiDE live: sonnet |
+| T-B presentation helpers (web/src/lib) | frontend-developer | sonnet | GLiDE live: sonnet |
+| T-C Preact UI, a11y, fixtures, bundle test | frontend-developer | sonnet | GLiDE live: sonnet, sequential after A/B |
+| T-P Workers Static Assets wiring | platform-developer | sonnet | GLiDE suggested haiku; sonnet chosen: unfamiliar wrangler/vitest interplay |
+| Fix cycles: A/B (F1-F9), C (UI findings 1-8) | frontend-developer | sonnet | GLiDE (qa_fail) sonnet |
+| Overseer direct fix | Overseer | n/a | response guard rejecting pageCoverage (found by QA cycle 2) + fixture acceptance test |
+| QA client/state/lib (2 cycles), QA UI (1 cycle), final integrated QA | qa | opus | critical (verification claims, link safety, cache/ETag, secrets); GLiDE raised via hazards |
+Outcomes: A/B FAIL then FAIL (new guard regression) then fixed; UI FAIL (demo live links etc.) then fixed; final integrated review PASS (0 critical/high/medium; 4 low + 1 info accepted).
+Residuals: Show more does not verify the loaded page matches the on-screen list (self-corrects on next poll); remount on each computedAt while polling drops expanded rows; 'basis not available' wording; unknown notice code title; package-lock `libc` metadata churn from the npm version; 'per dollar' wording for non-USD; polling stops on rate limit until retry; no real-browser/screen-reader or Cloudflare edge verification.
+
+## M7 narrow cleanup (unknown notice fallback, currency-aware wording, Show more result-set identity)
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| A/B/C UI fixes | frontend-developer | sonnet | GLiDE live suggested haiku; sonnet chosen: result-set identity is state logic |
+| Overseer direct fix | Overseer | n/a | sample fixture `computedAt` made stable (was Date.now() per call: flaky test + demo Show more always dropped) |
+| QA of the final delta | qa | sonnet | medium risk floor (router qa_model_upgraded:medium); PASS (qualified: QA hook could not run vite build; Overseer ran it) |
+Residual lows: no test varies only sourceSearchId/searchId; an aborted in-flight load does not clear `loadingFor` (unreachable with the current state machine).
