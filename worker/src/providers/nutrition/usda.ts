@@ -8,13 +8,15 @@ import { assertNoDemoKey } from "../config";
 import { convertQuantity, parseUnit } from "../../domain/units";
 import type { HttpClient } from "../http-types";
 import type { NutrientRow } from "../../internal/nutrient-rows";
-import { mapUsdaNutrients } from "./nutrient-map";
+import { mapUsdaLabelNutrients, mapUsdaNutrients } from "./nutrient-map";
 import {
   aborted, classifyStatus, cleanText, DEFAULT_TTL_MS, fail, hasAnyAmount, isRecord, MAX_ITEMS_PER_RESPONSE, MAX_NUTRIENT_ENTRIES,
   MAX_RESPONSE_BYTES, NO_AMOUNTS, parseJson, REQUEST_TIMEOUT_MS, sanitiseAmounts, toEpoch, trimGtin,
 } from "./common";
 
 export const USDA_SEARCH_URL = "https://api.nal.usda.gov/fdc/v1/foods/search";
+
+export const USDA_DETAIL_URL = "https://api.nal.usda.gov/fdc/v1/food";
 
 export interface UsdaProviderOptions {
   readonly http: HttpClient;
@@ -191,6 +193,81 @@ function toCandidate(f: UsdaFood, wanted: readonly Gtin14[], fetchedAt: number, 
   return { facts, candidateName: facts.name, candidateBrand: facts.brand, gtinMatch: facts.gtin !== null && wanted.includes(facts.gtin) };
 }
 
+const basisKindOf = (unit: unknown): "per_100g" | "per_100ml" | null => {
+  const u = typeof unit === "string" ? unit.trim().toLowerCase() : "";
+  return u === "g" || u === "grm" ? "per_100g" : u === "ml" || u === "mlt" ? "per_100ml" : null;
+};
+
+const LEGACY_FIELD_KEYS: readonly (readonly [keyof NutrientAmounts, string])[] = [
+  ["proteinG", "protein"], ["caloriesKcal", "energy"], ["fatG", "fat"], ["carbsG", "carbohydrate"],
+  ["fiberG", "fiber"], ["sugarG", "sugar"], ["sodiumMg", "sodium"],
+];
+
+/** Per-100 plausibility with the sanitiseAmounts limits (g 1000, kcal 5000, mg 1e7); ug 1e10; always < 1e300 (present rows also need > 0, checked by the caller). */
+function plausiblePer100(amount: number, unit: string | null): boolean {
+  const max = unit === "g" ? 1000 : unit === "kcal" ? 5000 : unit === "mg" ? 10_000_000 : unit === "ug" ? 1e10 : 0;
+  return amount >= 0 && amount <= max && amount < 1e300;
+}
+
+/** M17: true when the record has no usable basis or no protein, so the (single) detail request is worth its call. */
+export function needsUsdaDetail(f: UsdaFood): boolean {
+  if (f.facts.basis === null) return true;
+  const hasProtein = (f.facts.nutrients ?? []).some((n) => n.nutrientKey === "protein"); // any state: the key is taken either way
+  return !hasProtein && f.facts.amounts.proteinG === null;
+}
+
+/**
+ * M17 pure gap-fill (docs/m17-plan.md). `detailBody` is the raw /v1/food/{fdcId} response for `food`. Returns the enriched
+ * food, or null when the detail is not acceptable or adds nothing (the caller then keeps `food` unchanged). Accepts the detail
+ * only when fdcId, dataType 'Branded' and the normalised gtinUpc match. Label values (per serving) are converted to the record
+ * basis as label * 100 / servingSize at FULL precision (no rounding), only when servingSize is finite > 0 and its unit kind
+ * equals the record basis kind. Label rows only ADD nutrient keys absent from the search rows; legacy amounts are untouched.
+ */
+export function gapFillUsdaFood(food: UsdaFood, detailBody: string): UsdaFood | null {
+  const j = parseJson(detailBody);
+  if (!j.ok || !isRecord(j.value)) return null;
+  const d = j.value;
+  if (d["fdcId"] !== food.fdcId || d["dataType"] !== "Branded") return null;
+  const g = normalizeGtin(typeof d["gtinUpc"] === "string" || typeof d["gtinUpc"] === "number" ? d["gtinUpc"] : null);
+  if (!g.ok || food.facts.gtin === null || g.gtin !== food.facts.gtin) return null;
+  const detailKind = basisKindOf(d["servingSizeUnit"]);
+  if (detailKind === null) return null; // unit missing/unknown: no basis and no label value
+  if (food.facts.basis !== null && food.facts.basis.kind !== detailKind) return null;
+  const basisSet = food.facts.basis === null;
+
+  const size = d["servingSize"];
+  const existing = food.facts.nutrients ?? [];
+  const taken = new Set<string>(existing.map((n) => n.nutrientKey));
+  // A basis-unknown record has no search rows, but its legacy amounts are real search data: those keys are taken too
+  // (mirrors LEGACY_KEYS in domain/metric-ranking.ts, which the metric reader merges the same way).
+  if (basisSet) for (const [field, key] of LEGACY_FIELD_KEYS) if (food.facts.amounts[field] !== null) taken.add(key);
+  const added: NutrientObservation[] = [];
+  if (typeof size === "number" && Number.isFinite(size) && size > 0) {
+    const rows = mapUsdaLabelNutrients(d["labelNutrients"], { nutritionId: food.facts.nutritionId, basis: "per_serving", servingSize: size });
+    for (const r of rows) {
+      if (r.state === "unmapped" || taken.has(r.nutrientKey)) continue;
+      if (r.state === "present" || r.state === "zero") {
+        const amount = r.state === "zero" ? 0 : ((r.amount as number) * 100) / size;
+        if (!Number.isFinite(amount)) continue;
+        // a 'present' label value must stay > 0 after conversion (IEEE underflow to 0 would fail persistence for the whole record)
+        if (!plausiblePer100(amount, r.unit) || (r.state === "present" && !(amount > 0))) {
+          added.push(...toObservations([{ ...r, state: "invalid", amount: null, unit: null, qualifier: null, note: "label_converted_implausible" }]));
+        } else added.push(...toObservations([{ ...r, amount, qualifier: "approximate", note: "label_per_serving_converted" }]));
+      } else added.push(...toObservations([r]));
+      taken.add(r.nutrientKey);
+    }
+  }
+  if (!basisSet && added.length === 0) return null;
+  return {
+    ...food,
+    facts: {
+      ...food.facts,
+      ...(basisSet ? { basis: { kind: detailKind }, basisIssue: null } : {}),
+      ...(basisSet || added.length > 0 ? { nutrients: [...existing, ...added] } : {}),
+    },
+  };
+}
+
 export function createUsdaProvider(o: UsdaProviderOptions): NutritionProvider {
   const now = o.now ?? (() => Date.now());
   const ttl = o.ttlMs ?? DEFAULT_TTL_MS;
@@ -213,6 +290,34 @@ export function createUsdaProvider(o: UsdaProviderOptions): NutritionProvider {
     const foods = parseUsdaFoods(res.value.body);
     if (foods === null) return fail("invalid_payload", "usda_payload_invalid");
     return { ok: true, value: foods };
+  };
+
+  /** Detail body, or null on ANY failure (never retried, never an error for the lookup). The key goes only in the header. */
+  const reserveSafe = async (budget: CallBudget): Promise<boolean> => {
+    try {
+      return await budget.reserve(1);
+    } catch {
+      return false; // a throwing counter is a denial: the lookup keeps its search candidates
+    }
+  };
+
+  const detailOnce = async (fdcId: number, key: string, signal: ProviderSignal): Promise<string | null> => {
+    try {
+      const res = await o.http.request(
+        {
+          method: "GET",
+          url: `${USDA_DETAIL_URL}/${fdcId}?format=full`,
+          headers: { "x-api-key": key },
+          timeoutMs: REQUEST_TIMEOUT_MS,
+          maxResponseBytes: MAX_RESPONSE_BYTES,
+        },
+        signal,
+      );
+      if (!res.ok || classifyStatus(res.value) !== null) return null;
+      return res.value.body;
+    } catch {
+      return null;
+    }
   };
 
   return {
@@ -264,8 +369,16 @@ export function createUsdaProvider(o: UsdaProviderOptions): NutritionProvider {
         }
       }
       if (calls === 0 && denied) return fail("rate_limited", "call_budget_exhausted");
+      let foods = dedupeUsdaFoods(collected);
+      // M17 bounded gap-fill: one detail request, only for the first exact-GTIN match that lacks a basis or protein.
+      const target = foods.find((f) => f.facts.gtin !== null && query.gtins.includes(f.facts.gtin));
+      if (target !== undefined && needsUsdaDetail(target) && !aborted(signal) && (await reserveSafe(budget))) {
+        const detail = await detailOnce(target.fdcId, key, signal);
+        const filled = detail === null ? null : gapFillUsdaFood(target, detail);
+        if (filled !== null) foods = foods.map((f) => (f === target ? filled : f));
+      }
       const at = now();
-      return { ok: true, value: dedupeUsdaFoods(collected).map((f) => toCandidate(f, query.gtins, at, ttl)) };
+      return { ok: true, value: foods.map((f) => toCandidate(f, query.gtins, at, ttl)) };
     },
   };
 }

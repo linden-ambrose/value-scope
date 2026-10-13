@@ -346,7 +346,7 @@ describe("readMetricInputs", () => {
     expect(r101?.items).toHaveLength(100);
     expect(r101?.truncated).toBe(true);
     expect(c.count()).toBeLessThanOrEqual(4);
-  });
+  }, 15_000); // seeds 201 products (~2.3 s alone); exceeded the 5 s default under full-suite load
 
   it("uses <= 4 statements for 100 products and writes nothing", async () => {
     const { sid } = await searchWith("partial", 100);

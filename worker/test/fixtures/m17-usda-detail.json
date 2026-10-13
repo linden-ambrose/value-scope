@@ -1,0 +1,60 @@
+{
+  "note": "Trimmed from the M16 U1 real USDA FoodData Central capture (almonds, fdc 2642417; USDA data is public domain). Only the fields M17 reads are kept; values are exact.",
+  "fdcId": 2642417,
+  "dataType": "Branded",
+  "description": "ALMONDS",
+  "brandOwner": "Glencourt Inc.",
+  "brandName": "O ORGANICS",
+  "gtinUpc": "079893162140",
+  "householdServingFullText": "1/4 cup",
+  "servingSize": 30.0,
+  "servingSizeUnit": "GRM",
+  "modifiedDate": "8/23/2023",
+  "labelNutrients": {
+    "fat": {
+      "value": 15.0
+    },
+    "saturatedFat": {
+      "value": 0.999
+    },
+    "transFat": {
+      "value": 0.0
+    },
+    "cholesterol": {
+      "value": 0.0
+    },
+    "sodium": {
+      "value": 0.0
+    },
+    "carbohydrates": {
+      "value": 6.0
+    },
+    "fiber": {
+      "value": 3.99
+    },
+    "sugars": {
+      "value": 0.999
+    },
+    "protein": {
+      "value": 6.0
+    },
+    "vitaminD": {
+      "value": 0.0
+    },
+    "calcium": {
+      "value": 60.0
+    },
+    "iron": {
+      "value": 1.08
+    },
+    "potassium": {
+      "value": 140
+    },
+    "addedSugar": {
+      "value": 0.0
+    },
+    "calories": {
+      "value": 170
+    }
+  }
+}

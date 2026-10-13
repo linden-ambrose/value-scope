@@ -279,6 +279,13 @@ const USDA_LABEL_KEYS: ReadonlyMap<string, { readonly nutrient: NutrientId; read
   ["vitaminD", { nutrient: "vitamin_d", unit: "mcg", convertUnit: "ug" }],
 ]);
 
+/** Normalised label unit name for the wrapper agreement check (mcg == ug == µg); non-strings never match. */
+const labelUnitName = (u: unknown): string | null => {
+  if (typeof u !== "string") return null;
+  const t = u.trim().toLowerCase();
+  return t === "mcg" || t === "µg" || t === "μg" ? "ug" : t;
+};
+
 export interface UsdaLabelContext extends NutrientMapContext {
   /** The caller MUST state the label basis; only 'per_serving' with a positive serving size is accepted (label values are per serving). */
   readonly basis: "per_serving";
@@ -291,8 +298,7 @@ export interface UsdaLabelContext extends NutrientMapContext {
  * 'label:<key>' and originalUnit = the implied unit with note 'implied_unit' (usable rows). Missing/null key => no row,
  * 0 => 'zero' (verified, distinct from missing). Each entry is the real nested `{ value: n }` wrapper (or a bare number/string); only a
  * plain object with an own number/string `value` is unwrapped, a null/missing inner value is a missing key, any other object
- * shape stays invalid (never guessed). Unknown key => 'unmapped' row. Not wired into the provider fetch (the detail
- * endpoint is a separate quota-bearing call): M17 wiring. Wrong/missing basis or serving size => [].
+ * shape stays invalid (never guessed). Unknown key => 'unmapped' row. Wired by M17 gap-fill in usda.ts (one bounded detail call). Wrong/missing basis or serving size => [].
  */
 export function mapUsdaLabelNutrients(label: unknown, ctx: UsdaLabelContext): NutrientRow[] {
   try {
@@ -303,20 +309,30 @@ export function mapUsdaLabelNutrients(label: unknown, ctx: UsdaLabelContext): Nu
     const keys = Object.keys(label).slice(0, MAX_SCANNED_ENTRIES);
     keys.forEach((key, i) => {
       let v = own(label, key);
+      let wrapperIssue: string | null = null;
+      const target = USDA_LABEL_KEYS.get(key);
       if (isObj(v) && Object.prototype.hasOwnProperty.call(v, "value")) {
         const inner = v["value"]; // real shape: { "protein": { "value": 6.0 } }; only an own number/string/null value is unwrapped
         if (inner === undefined || inner === null) return;
-        if (typeof inner === "number" || typeof inner === "string") v = inner;
+        if (typeof inner === "number" || typeof inner === "string") {
+          // M17: extra wrapper keys fail closed. A 'unit' key must agree with the implied unit (mcg == ug), any other key is unknown.
+          const extra = Object.keys(v).filter((k) => k !== "value");
+          if (extra.some((k) => k !== "unit")) wrapperIssue = "label_wrapper_unrecognized";
+          else if (extra.length === 1 && target !== undefined && labelUnitName(v["unit"]) !== labelUnitName(target.unit)) wrapperIssue = "label_unit_conflict";
+          else if (extra.length === 1 && target === undefined) wrapperIssue = "label_wrapper_unrecognized";
+          v = inner;
+        }
       }
       if (v === undefined || v === null) return;
-      const target = USDA_LABEL_KEYS.get(key);
       const sourceId = `label:${key}`;
       if (target === undefined) {
         const r: ValueReading = { name: key, value: v, unit: null, qualifier: null, bound: false, forceInvalid: null, convertUnit: null };
         distinct.push({ order: 1000 + i, row: unmappedRow(ctx, "usda_fdc", sourceId, r, "label_key_unknown_unit") });
         return;
       }
-      const reading: ValueReading = { name: key, value: v, unit: target.unit, qualifier: null, bound: false, forceInvalid: null, convertUnit: target.convertUnit };
+      // M17: vitamin D (IU vs mcg) is not evidenced on the label shape: fail closed whatever the value.
+      const forceInvalid = key === "vitaminD" ? "label_unit_ambiguous" : wrapperIssue;
+      const reading: ValueReading = { name: key, value: v, unit: target.unit, qualifier: null, bound: false, forceInvalid, convertUnit: target.convertUnit };
       const row = mappedRow(ctx, target.nutrient, sourceId, reading);
       if (row === null) return;
       const marked = row.state === "present" || row.state === "zero" ? { ...row, note: "implied_unit" } : row;

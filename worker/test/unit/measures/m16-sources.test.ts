@@ -96,7 +96,7 @@ describe("mapUsdaLabelNutrients (U1 almonds 2642417, per SERVING 30 g, no unit f
   it("verified zero is a 'zero' row, distinct from a missing key (no row)", () => {
     expect(by("sodium")).toMatchObject({ state: "zero", amount: 0, unit: "mg" });
     expect(by("trans_fat")).toMatchObject({ state: "zero", amount: 0 });
-    expect(by("vitamin_d")).toMatchObject({ state: "zero", amount: 0, unit: "ug", originalUnit: "mcg" });
+    expect(by("vitamin_d")).toMatchObject({ state: "invalid", amount: null, note: "label_unit_ambiguous" }); // M17: IU vs mcg not evidenced, fails closed
     expect(by("magnesium")).toBeUndefined();
   });
   it("unknown label keys are unmapped rows, a unit is never guessed", () => {
