@@ -6,12 +6,13 @@ import { builders, count, db, insert, insertStatement, NOW, parents, uid, type R
 
 const TABLES = [
   "budget_ledger", "budget_periods", "fetch_snapshots", "jobs", "nutrition_lookups", "nutrition_matches",
-  "nutrition_records", "page_fetch_state", "price_observations", "product_identifiers", "products",
+  "nutrition_nutrients", "nutrition_records", "page_fetch_state", "price_observations", "product_identifiers", "products",
   "provider_state", "rate_limit_counters", "recent_queries", "runtime_flags", "search_products",
   "search_results", "searches",
 ];
 const INDEXES = [
-  "idx_fetch_snapshots_search", "idx_jobs_wake", "idx_nutrition_lookups_wake", "idx_nutrition_records_gtin",
+  "idx_fetch_snapshots_search", "idx_jobs_wake", "idx_nutrition_lookups_wake", "idx_nutrition_nutrients_key",
+  "idx_nutrition_records_gtin",
   "idx_recent_queries_last", "idx_searches_key_done", "uq_fetch_snapshots_provider_ref", "uq_searches_active",
 ];
 

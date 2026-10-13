@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ASIN_SOURCES, AVAILABILITY_STATES, BUDGET_PERIOD_KINDS, CAPACITY_REASONS, FIELD_STATES, IDENTITY_CONFIDENCES,
@@ -9,6 +9,7 @@ import {
 import {
   JOB_FAILURE_CODES, JOB_STAGES, JOB_STATUSES, JOB_TYPES, SEARCH_PROVIDER_IDS, SNAPSHOT_STATUSES,
 } from "../../src/internal";
+import { NUTRIENT_ROW_STATES, NUTRIENT_ROW_UNITS } from "../../src/db/nutrient-rows";
 import { extractCheckLists } from "./helpers/sql-checks";
 
 type Mode = "exact" | "subset";
@@ -56,6 +57,8 @@ const MAPPING: Record<string, Mapped> = {
   "budget_ledger.kind": { values: LEDGER_ENTRY_KINDS },
   "budget_ledger.state": { values: LEDGER_ENTRY_STATES },
   "runtime_flags.flag": { values: RUNTIME_FLAG_NAMES },
+  "nutrition_nutrients.state": { values: NUTRIENT_ROW_STATES },
+  "nutrition_nutrients.unit": { values: NUTRIENT_ROW_UNITS },
 };
 
 // CHECK lists with no TypeScript enum counterpart. Every entry needs a reason.
@@ -71,6 +74,7 @@ const NON_ENUM_ALLOWLIST: Record<string, string> = {
   "budget_periods.tripped": "0/1 boolean flag",
   "budget_periods.shadows_done": "0/1 boolean flag",
   "runtime_flags.value": "0/1 boolean flag",
+  "nutrition_nutrients.qualifier": "single-member storage qualifier ('approximate'); validated by the nutrient-rows writer",
 };
 
 /** Returns a list of human-readable problems; empty when the SQL and TS enums agree. */
@@ -101,10 +105,11 @@ export function findDrift(
 }
 
 // The schema is the ordered concatenation of every migration; a later CREATE TABLE of a table (0002 rebuilds jobs) wins.
-const sql = [
-  "migrations/0001_init.sql",
-  "migrations/0002_job_failure_provider_disabled.sql",
-].map((f) => readFileSync(f, "utf8")).join("\n");
+const sql = readdirSync("migrations")
+  .filter((f) => /^\d{4}_.*\.sql$/.test(f))
+  .sort()
+  .map((f) => readFileSync(`migrations/${f}`, "utf8"))
+  .join("\n");
 
 describe("SQL CHECK enums vs TypeScript enums", () => {
   it("the migration matches the contracts (exact order, or documented subset)", () => {

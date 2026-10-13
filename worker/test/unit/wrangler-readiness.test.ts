@@ -89,9 +89,9 @@ describe("wrangler.jsonc deployment readiness", () => {
     expect(dbs[0]!.migrations_dir).toBe("migrations");
   });
 
-  it("has exactly the two migration files, in order", () => {
+  it("has exactly the three migration files, in order", () => {
     const files = readdirSync("migrations").filter((f) => f.endsWith(".sql")).sort();
-    expect(files).toEqual(["0001_init.sql", "0002_job_failure_provider_disabled.sql"]);
+    expect(files).toEqual(["0001_init.sql", "0002_job_failure_provider_disabled.sql", "0003_nutrition_nutrients.sql"]);
   });
 });
 
