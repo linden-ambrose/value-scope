@@ -81,6 +81,8 @@ describe("OFF adapter", () => {
     expect(parseOffProduct(null)).toBeNull();
     expect(parseOffProduct({ code: "5449000000996", nutriments: null })).toBeNull();
     expect(parseOffProduct({ code: "5449000000996", quantity: "100 g", nutriments: { proteins_100g: "abc", fat_100g: Number.NaN } })).toBeNull();
-    expect(parseOffProduct({ code: "5449000000996", quantity: "100 g", nutriments: { proteins_100g: -3, fat_100g: 4 } })).toBeNull(); // negative key is not a basis; bare keys absent
+    expect(parseOffProduct({ code: "5449000000996", quantity: "100 g", nutriments: { proteins_100g: -3, fat_100g: -4 } })).toBeNull(); // negative keys are not a basis; bare keys absent
+    // M16: a positive non-protein *_100g key is a basis on its own; the negative protein is simply missing
+    expect(parseOffProduct({ code: "5449000000996", quantity: "100 g", nutriments: { proteins_100g: -3, fat_100g: 4 } })?.facts).toMatchObject({ basis: { kind: "per_100g" }, amounts: { proteinG: null, fatG: 4 } });
   });
 });

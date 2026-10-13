@@ -254,6 +254,80 @@ export function mapUsdaNutrients(foodNutrients: unknown, ctx: NutrientMapContext
   }
 }
 
+// ---------------------------------------------------------------- USDA branded labelNutrients (per SERVING)
+
+/**
+ * USDA detail-endpoint `labelNutrients` carry NO unit field. The units below are the documented label units, cross-checked on
+ * the real record (almonds fdc 2642417: 30 g serving, per-100 g potassium 467 mg x 0.3 = 140 mg label). A key outside this
+ * table is NEVER given a guessed unit: it becomes an 'unmapped' row.
+ */
+const USDA_LABEL_KEYS: ReadonlyMap<string, { readonly nutrient: NutrientId; readonly unit: string; readonly convertUnit: string }> = new Map([
+  ["calories", { nutrient: "energy", unit: "kcal", convertUnit: "kcal" }],
+  ["fat", { nutrient: "fat", unit: "g", convertUnit: "g" }],
+  ["saturatedFat", { nutrient: "saturated_fat", unit: "g", convertUnit: "g" }],
+  ["transFat", { nutrient: "trans_fat", unit: "g", convertUnit: "g" }],
+  ["carbohydrates", { nutrient: "carbohydrate", unit: "g", convertUnit: "g" }],
+  ["fiber", { nutrient: "fiber", unit: "g", convertUnit: "g" }],
+  ["sugars", { nutrient: "sugar", unit: "g", convertUnit: "g" }],
+  ["addedSugar", { nutrient: "added_sugar", unit: "g", convertUnit: "g" }],
+  ["protein", { nutrient: "protein", unit: "g", convertUnit: "g" }],
+  ["cholesterol", { nutrient: "cholesterol", unit: "mg", convertUnit: "mg" }],
+  ["sodium", { nutrient: "sodium", unit: "mg", convertUnit: "mg" }],
+  ["calcium", { nutrient: "calcium", unit: "mg", convertUnit: "mg" }],
+  ["iron", { nutrient: "iron", unit: "mg", convertUnit: "mg" }],
+  ["potassium", { nutrient: "potassium", unit: "mg", convertUnit: "mg" }],
+  ["vitaminD", { nutrient: "vitamin_d", unit: "mcg", convertUnit: "ug" }],
+]);
+
+export interface UsdaLabelContext extends NutrientMapContext {
+  /** The caller MUST state the label basis; only 'per_serving' with a positive serving size is accepted (label values are per serving). */
+  readonly basis: "per_serving";
+  /** Serving size (g or ml) the label values refer to; required so the rows can never be read as per-100 g. */
+  readonly servingSize: number;
+}
+
+/**
+ * M16 pure mapper: USDA branded `labelNutrients` (per SERVING, no unit field) -> rows. Rows carry sourceNutrientId
+ * 'label:<key>' and originalUnit = the implied unit with note 'implied_unit' (usable rows). Missing/null key => no row,
+ * 0 => 'zero' (verified, distinct from missing). Each entry is the real nested `{ value: n }` wrapper (or a bare number/string); only a
+ * plain object with an own number/string `value` is unwrapped, a null/missing inner value is a missing key, any other object
+ * shape stays invalid (never guessed). Unknown key => 'unmapped' row. Not wired into the provider fetch (the detail
+ * endpoint is a separate quota-bearing call): M17 wiring. Wrong/missing basis or serving size => [].
+ */
+export function mapUsdaLabelNutrients(label: unknown, ctx: UsdaLabelContext): NutrientRow[] {
+  try {
+    if (!okCtx(ctx) || ctx.basis !== "per_serving" || typeof ctx.servingSize !== "number" || !Number.isFinite(ctx.servingSize) || ctx.servingSize <= 0) return [];
+    if (!isObj(label)) return [];
+    const cands: Cand[] = [];
+    const distinct: Ordered[] = [];
+    const keys = Object.keys(label).slice(0, MAX_SCANNED_ENTRIES);
+    keys.forEach((key, i) => {
+      let v = own(label, key);
+      if (isObj(v) && Object.prototype.hasOwnProperty.call(v, "value")) {
+        const inner = v["value"]; // real shape: { "protein": { "value": 6.0 } }; only an own number/string/null value is unwrapped
+        if (inner === undefined || inner === null) return;
+        if (typeof inner === "number" || typeof inner === "string") v = inner;
+      }
+      if (v === undefined || v === null) return;
+      const target = USDA_LABEL_KEYS.get(key);
+      const sourceId = `label:${key}`;
+      if (target === undefined) {
+        const r: ValueReading = { name: key, value: v, unit: null, qualifier: null, bound: false, forceInvalid: null, convertUnit: null };
+        distinct.push({ order: 1000 + i, row: unmappedRow(ctx, "usda_fdc", sourceId, r, "label_key_unknown_unit") });
+        return;
+      }
+      const reading: ValueReading = { name: key, value: v, unit: target.unit, qualifier: null, bound: false, forceInvalid: null, convertUnit: target.convertUnit };
+      const row = mappedRow(ctx, target.nutrient, sourceId, reading);
+      if (row === null) return;
+      const marked = row.state === "present" || row.state === "zero" ? { ...row, note: "implied_unit" } : row;
+      cands.push({ target: { nutrient: target.nutrient, rank: 0 }, order: i, sourceId, reading, row: marked });
+    });
+    return assemble(ctx, "usda_fdc", cands, distinct);
+  } catch {
+    return [];
+  }
+}
+
 // ---------------------------------------------------------------- Open Food Facts
 
 export type OffBasisSuffix = "_100g" | "_serving" | "";
@@ -266,8 +340,10 @@ const present = (n: Record<string, unknown>, k: string): boolean => {
 /**
  * NOTE: the bare '' suffix carries NO basis (OFF does not say what the unsuffixed value is per). Callers must pass basis kind
  * 'unknown' to rowsToDatums for '' rows (or derive the basis from nutrition_data_per); 'unknown' never yields a per_package total.
- * Basis choice for the M14 mapper (the legacy selectOffNutrition gates on proteins_100g and is left untouched): '_100g' when
- * ANY mapped key has a *_100g value (e.g. mineral water with only calcium/magnesium/sodium), else '_serving', else ''.
+ * Basis choice for the M14 mapper: '_100g' when ANY mapped key has a *_100g value (e.g. mineral water with only
+ * calcium/magnesium/sodium), else '_serving', else ''. This differs from legacy selectOffNutrition, which uses the 7 legacy keys
+ * with parseable values and keeps proteins_serving priority before its *_100g fallthrough. Production off.ts derives the suffix
+ * from the legacy basis (offNutrientSuffix), so callers must not mix this chooser's suffix with a legacy facts basis.
  */
 export function chooseOffBasisSuffix(nutriments: unknown): OffBasisSuffix {
   try {
@@ -286,7 +362,8 @@ const normUnit = (u: string): string => u.trim().toLowerCase().replace(/[µμ]/g
 /**
  * OFF *_100g / *_serving / bare values are stored in GRAMS (energy: kcal for energy-kcal, kJ for energy-kj and energy) and
  * `<key>_unit` is the unit the contributor typed. A mass `_unit` of 'g' is accepted. 'mg'/'ug' is AMBIGUOUS (OFF stores grams
- * but the field says otherwise), so it fails closed as 'invalid' (off_unit_not_grams) rather than risk a 1000x error. IU is
+ * but the field says otherwise), so it fails closed as 'invalid' (off_unit_not_grams) rather than risk a 1000x error. M16: no real
+ * product with an mg/ug unit field was observed (evidence gap), so this stays fail-closed. IU is
  * never converted. A missing unit field is 'invalid' (unit_missing): grams are never assumed.
  */
 function offUnitDecision(target: OffTarget, unitField: string | null): { convertUnit: string | null; forceInvalid: string | null } {

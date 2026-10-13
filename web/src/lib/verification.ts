@@ -9,7 +9,7 @@ export interface VerificationAspect {
   readonly label: string;
   readonly verified: boolean;
 }
-export type StatusLabel = "Verified" | "Estimate" | "Not rankable";
+export type StatusLabel = "Nutrition, quantity and price inputs verified" | "Estimate" | "Not rankable";
 export interface VerificationView {
   readonly generic: boolean;
   readonly aspects: readonly VerificationAspect[];
@@ -26,7 +26,7 @@ export function verificationView(item: AnyRankedItem): VerificationView {
     { key: "ranking", label: "Ranking", verified: v.ranking === true },
   ];
   const generic = item.rankStatus === "ranked" && v.allVerified === true;
-  if (generic) return { generic, aspects, statusLabel: "Verified" };
+  if (generic) return { generic, aspects, statusLabel: "Nutrition, quantity and price inputs verified" };
   const missing = aspects.filter((a) => !a.verified).map((a) => a.label.toLowerCase());
   const detail = missing.length > 0 ? `Not verified: ${missing.join(", ")}.` : "Product identity is not confirmed by ASIN.";
   switch (item.rankStatus) {

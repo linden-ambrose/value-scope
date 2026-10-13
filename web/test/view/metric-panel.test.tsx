@@ -215,9 +215,9 @@ describe("MetricPanel", () => {
 
   it("sample banner only when sample", async () => {
     const s = await panel({}, true);
-    expect(s.c.textContent).toContain("Sample data: prices and rankings are synthetic");
+    expect(s.c.textContent).toContain("Demo mode: nutrition values are real reference and label data; no marketplace prices are available");
     const l = await panel({}, false);
-    expect(l.c.textContent).not.toContain("Sample data");
+    expect(l.c.textContent).not.toContain("Demo mode");
     expect(l.c.textContent).not.toContain("synthetic");
   });
 
@@ -243,7 +243,7 @@ describe("App integration", () => {
     const ctl = fakeController(doneState());
     const m = await mount({ client: withApi, controller: ctl, demo: false });
     expect(q(m.container, ".metric-panel")).not.toBeNull();
-    expect(m.container.textContent).not.toContain("Sample data: prices and rankings");
+    expect(m.container.textContent).not.toContain("Demo mode");
     await m.unmount();
 
     const m2 = await mount({ client: fakeClient(), controller: fakeController(doneState()) });

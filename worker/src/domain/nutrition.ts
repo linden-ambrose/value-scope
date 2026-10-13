@@ -272,17 +272,23 @@ function offAmounts(n: Record<string, unknown>, suffix: "_100g" | "_serving" | "
   };
 }
 
-/** Choose ONE basis for the whole record: 100 g/ml keys, else per-serving keys (needs a positive serving_quantity), else unknown. */
+/**
+ * Choose ONE basis for the whole record, in this priority (legacy order preserved, M16 only extends the last fallthrough):
+ * 1. proteins_100g present => 100 g/ml basis; 2. proteins_serving + positive serving_quantity => per serving;
+ * 3. M16: proteins_100g absent/unreadable and the serving path unusable, but another legacy-mapped *_100g key (real mineral water has no proteins) => 100 g/ml basis;
+ * 4. unknown. The 100 g vs 100 ml choice always needs a known productState (solid/liquid), else basis unknown.
+ */
 export function selectOffNutrition(nutriments: unknown, opts: OffOptions): OffSelection {
   const n: Record<string, unknown> = typeof nutriments === "object" && nutriments !== null && !Array.isArray(nutriments) ? (nutriments as Record<string, unknown>) : {};
   const has = (key: string): boolean => parseAmount(n[key], US_HINT).ok;
-
-  if (has("proteins_100g")) {
+  const hundred = (): OffSelection => {
     const amounts = offAmounts(n, "_100g");
     if (opts.productState === "solid") return { basis: { kind: "per_100g" }, basisIssue: null, amounts };
     if (opts.productState === "liquid") return { basis: { kind: "per_100ml" }, basisIssue: null, amounts };
     return { basis: null, basisIssue: "unknown", amounts };
-  }
+  };
+
+  if (has("proteins_100g")) return hundred();
   const sq = parseAmount(opts.servingQuantity, US_HINT);
   if (has("proteins_serving") && sq.ok && sq.value > 0) {
     const liquid = opts.servingSizeText !== null && /\bml\b/i.test(opts.servingSizeText);
@@ -292,5 +298,6 @@ export function selectOffNutrition(nutriments: unknown, opts: OffOptions): OffSe
       amounts: offAmounts(n, "_serving"),
     };
   }
+  if (Object.values(OFF_KEYS).some((k) => has(`${k}_100g`))) return hundred();
   return { basis: null, basisIssue: "unknown", amounts: offAmounts(n, "") };
 }

@@ -38,6 +38,7 @@ export interface MetricRankingQuery {
 
 export type MetricReasonCode =
   | "no_nutrition_match"
+  | "nutrition_pending"
   | "missing_numerator"
   | "missing_denominator"
   | "zero_denominator"

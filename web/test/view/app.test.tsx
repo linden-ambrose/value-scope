@@ -207,7 +207,8 @@ describe("items", () => {
     }));
     const a = await m({ controller: ctl });
     expect(verifiedBadges(a.container).length).toBe(1);
-    expect((text(a.container).match(/\bVerified\b/g) ?? []).length).toBe(1);
+    expect((text(a.container).match(/Nutrition, quantity and price inputs verified/g) ?? []).length).toBe(1);
+    expect(/\bVerified\b/.test(text(a.container))).toBe(false);
     await ctl.set(doneState({
       results: sampleResults("s1", { ranked: [almost], rankedUnverified: [], unrankable: [], counts: { ranked: 1, rankedUnverified: 0, unrankable: 0, total: 1 } }),
     }));

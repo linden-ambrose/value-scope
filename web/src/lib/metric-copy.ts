@@ -2,7 +2,8 @@
 import type { MetricNoticeCode, MetricOperandView, MetricReasonCode, MetricVerification } from "@valuescope/contracts";
 
 const REASONS: Record<MetricReasonCode, string> = {
-  no_nutrition_match: "No nutrition data was matched to this product.",
+  no_nutrition_match: "No matching nutrition record was found.",
+  nutrition_pending: "Nutrition data for this product is still being looked up; this is not a zero value.",
   missing_numerator: "The top figure of this ratio is not available for this product.",
   missing_denominator: "The bottom figure of this ratio is not available for this product.",
   zero_denominator: "The bottom figure is zero, so a ratio cannot be calculated (dividing by zero).",
@@ -58,6 +59,28 @@ export function operandSourceText(source: string | null, key: string): string | 
     case "listing_embedded": return "Amazon listing";
     case "label_extraction": return "Label extraction";
     default: return "Unknown source";
+  }
+}
+
+/** Friendly basis text; never a raw enum id. */
+export function basisText(basis: string | null): string | null {
+  if (basis === null) return null;
+  switch (basis) {
+    case "per_100g": return "per 100 g";
+    case "per_100ml": return "per 100 ml";
+    case "per_serving": return "per serving";
+    case "package": case "package_total": return "package total";
+    default: return "basis not recognised";
+  }
+}
+
+/** Short explanation of a verification state, shown next to an operand. */
+export function verificationExplain(v: MetricVerification | null): string {
+  switch (v) {
+    case "verified": return "confirmed";
+    case "estimated": return "estimated: inferred or approximate, not confirmed";
+    case "unverified": return "not confirmed";
+    default: return "no figure";
   }
 }
 

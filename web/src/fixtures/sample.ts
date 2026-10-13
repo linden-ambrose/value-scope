@@ -4,7 +4,7 @@ import type {
   MetricRankingResponse, MetricRegistryResponse, RankedItem, RankedSearchResult, RankedUnverifiedItem,
   RecentQuery, SearchSummary, UnrankableItem,
 } from "@valuescope/contracts";
-import type { ApiClient, ApiOutcome, GetSearchOptions } from "../types";
+import type { ApiClient, ApiError, ApiOutcome, GetSearchOptions } from "../types";
 
 type Loose = Record<string, unknown>;
 const cast = <T>(v: unknown): T => v as T;
@@ -217,10 +217,19 @@ export function createDemoClient(): ApiClient {
       return ok({ queries: recent });
     },
     async getMetricRegistry() {
-      return ok(sampleMetricRegistry());
+      const demo = await import("./real-demo");
+      return ok(demo.demoRegistry());
     },
     async getMetricRanking(searchId, query) {
-      return ok(sampleMetricRanking(searchId, query.numerator, query.denominator, query.direction ?? "higher_is_better"));
+      const demo = await import("./real-demo");
+      const body = demo.demoRanking(searchId, query.numerator, query.denominator, query.direction);
+      if (body === null) {
+        return { kind: "api_error", status: 404, error: cast<ApiError["error"]>({ code: "not_found", message: demo.DEMO_UNAVAILABLE_MESSAGE, retryable: false }), retryAfterMs: null };
+      }
+      return ok(body);
     },
-  };
+    async getDemoProfiles() {
+      return (await import("./real-demo")).DEMO_PROFILES;
+    },
+  } as ApiClient & { getDemoProfiles(): Promise<readonly { id: string; title: string; basisNote: string; sourceLabel: string }[]> };
 }

@@ -4,11 +4,17 @@ import type {
 } from "@valuescope/contracts";
 import type { ApiClient, ApiOutcome } from "../types";
 import {
-  directionText, formatMetricNumber, metricNoticeText, metricReasonText, operandChipText, operandSourceText, safeProductHref,
+  basisText, directionText, formatMetricNumber, verificationExplain, metricNoticeText, metricReasonText, operandChipText, operandSourceText, safeProductHref,
   showingText, weakestOperandText,
 } from "../lib";
 
-export const SAMPLE_METRIC_BANNER = "Sample data: prices and rankings are synthetic.";
+export const SAMPLE_METRIC_BANNER =
+  "Demo mode: nutrition values are real reference and label data; no marketplace prices are available, so price-based ratios cannot be ranked.";
+
+/** Optional demo-only capability of the offline demo client: the authentic profiles being compared. */
+export interface DemoProfile { readonly id: string; readonly title: string; readonly basisNote: string; readonly sourceLabel: string }
+export interface DemoProfileSource { getDemoProfiles(): Promise<readonly DemoProfile[]> }
+const hasProfiles = (c: object): c is DemoProfileSource => typeof (c as Partial<DemoProfileSource>).getDemoProfiles === "function";
 
 interface OperandOption { readonly key: string; readonly label: string }
 
@@ -61,7 +67,8 @@ function OperandDetail({ op, labels }: { op: MetricOperandView; labels: Readonly
         {label}
         {hasAmount ? `: ${formatMetricNumber(op.amount as number)} ${op.unit}` : ": not available"}
         {source !== null ? `, ${source}` : ""}
-        {op.basis !== null ? `, ${op.basis.replace(/_/g, " ")}` : ""}
+        {basisText(op.basis) !== null ? `, ${basisText(op.basis)}` : ""}
+        {op.verification !== null ? ` (${verificationExplain(op.verification)})` : ""}
       </span>
     </li>
   );
@@ -131,6 +138,7 @@ export function MetricPanel(props: MetricPanelProps) {
   const [dir, setDir] = useState<MetricDirection>("higher_is_better");
   const [rank, setRank] = useState<RankingState>({ phase: "idle" });
   const [regTry, setRegTry] = useState(0);
+  const [profiles, setProfiles] = useState<readonly DemoProfile[]>([]);
   const inflight = useRef<AbortController | null>(null);
   const seq = useRef(0);
 
@@ -154,6 +162,14 @@ export function MetricPanel(props: MetricPanelProps) {
     });
     return () => ctl.abort();
   }, [client, regTry]);
+
+  useEffect(() => {
+    // Demo profiles are only ever offered by the demo client and only shown in sample mode.
+    if (props.sample !== true || !hasProfiles(client)) { setProfiles([]); return; }
+    let live = true;
+    void client.getDemoProfiles().then((p) => { if (live) setProfiles(p); }, () => { if (live) setProfiles([]); });
+    return () => { live = false; };
+  }, [client, props.sample]);
 
   useEffect(() => () => inflight.current?.abort(), []);
   useEffect(() => {
@@ -197,6 +213,14 @@ export function MetricPanel(props: MetricPanelProps) {
     <section class="metric-panel" aria-labelledby="metric-heading">
       <h2 id="metric-heading">Compare by a ratio</h2>
       {props.sample === true ? <p class="metric-sample-banner"><strong>{SAMPLE_METRIC_BANNER}</strong></p> : null}
+      {props.sample === true && profiles.length > 0 ? (
+        <div class="metric-profiles">
+          <h3>Products being compared</h3>
+          <ul aria-label="Demo profiles">
+            {profiles.map((p) => <li key={p.id}><strong>{p.title}</strong>{`: ${p.basisNote}; ${p.sourceLabel}`}</li>)}
+          </ul>
+        </div>
+      ) : null}
       <p class="hint">Pick two figures to divide, such as magnesium per dollar. Each figure shows how well it is verified.</p>
 
       {reg.phase === "loading" ? <p role="status" aria-live="polite">Loading available ratios...</p> : null}

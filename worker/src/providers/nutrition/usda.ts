@@ -89,12 +89,27 @@ function amountsFrom(nutrients: unknown): NutrientAmounts {
 
 /** Strictly validate one food entry. Unknown shapes, absurd magnitudes or no usable nutrient => null (never a guess). */
 export function parseUsdaFood(food: unknown): UsdaFood | null {
+  return parseUsdaEntry(food, false);
+}
+
+/**
+ * M16: USDA reference data (dataType 'Foundation' | 'SR Legacy') is documented per 100 g and carries no servingSize; the
+ * basis is per_100g ONLY when dataType says so explicitly (a missing/other dataType is rejected). Not used by the Branded-only
+ * search provider; for demos and fixtures. Everything else is the same strict parser.
+ */
+export function parseUsdaReferenceFood(food: unknown): UsdaFood | null {
+  return parseUsdaEntry(food, true);
+}
+
+function parseUsdaEntry(food: unknown, reference: boolean): UsdaFood | null {
   if (!isRecord(food)) return null;
   const id = food["fdcId"];
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id <= 0) return null;
-  if (food["dataType"] !== undefined && food["dataType"] !== "Branded") return null;
+  if (reference) {
+    if (food["dataType"] !== "Foundation" && food["dataType"] !== "SR Legacy") return null;
+  } else if (food["dataType"] !== undefined && food["dataType"] !== "Branded") return null;
   const unit = typeof food["servingSizeUnit"] === "string" ? food["servingSizeUnit"].trim().toLowerCase() : null;
-  const kind = unit === "g" || unit === "grm" ? "per_100g" : unit === "ml" || unit === "mlt" ? "per_100ml" : null;
+  const kind = reference ? "per_100g" : unit === "g" || unit === "grm" ? "per_100g" : unit === "ml" || unit === "mlt" ? "per_100ml" : null;
   const amounts = sanitiseAmounts(amountsFrom(food["foodNutrients"]), true);
   if (amounts === null || !hasAnyAmount(amounts)) return null;
   const g = normalizeGtin(typeof food["gtinUpc"] === "string" || typeof food["gtinUpc"] === "number" ? food["gtinUpc"] : null);

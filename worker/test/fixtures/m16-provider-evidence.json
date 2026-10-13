@@ -1,0 +1,452 @@
+{
+ "_about": "M16 minimized provider evidence from 3 USDA + 4 OFF read-only requests on 2026-10-13 (cap 5+5; no retries). USDA (public domain) ids/units/values; OFF: keys, units, modifiers and quantity fields ONLY, no nutrient values (ODbL). No price or package evidence exists here.",
+ "usda": [
+  {
+   "request": "U1 GET /fdc/v1/food/{fdcId}?format=full",
+   "fdcId": 2642417,
+   "dataType": "Branded",
+   "servingSize": 30.0,
+   "servingSizeUnit": "GRM",
+   "householdServingFullText": "1/4 cup",
+   "packageWeight": "6 oz/170 g",
+   "labelNutrients": {
+    "fat": { "value": 15.0 },
+    "saturatedFat": { "value": 0.999 },
+    "transFat": { "value": 0.0 },
+    "cholesterol": { "value": 0.0 },
+    "sodium": { "value": 0.0 },
+    "carbohydrates": { "value": 6.0 },
+    "fiber": { "value": 3.99 },
+    "sugars": { "value": 0.999 },
+    "protein": { "value": 6.0 },
+    "vitaminD": { "value": 0.0 },
+    "calcium": { "value": 60.0 },
+    "iron": { "value": 1.08 },
+    "potassium": { "value": 140 },
+    "addedSugar": { "value": 0.0 },
+    "calories": { "value": 170 }
+   },
+   "foodNutrients": [
+    {
+     "nutrientId": 1089,
+     "nutrientName": "Iron, Fe",
+     "unitName": "mg",
+     "amount": 3.6
+    },
+    {
+     "nutrientId": 2000,
+     "nutrientName": "Total Sugars",
+     "unitName": "g",
+     "amount": 3.33
+    },
+    {
+     "nutrientId": 1092,
+     "nutrientName": "Potassium, K",
+     "unitName": "mg",
+     "amount": 467.0
+    },
+    {
+     "nutrientId": 1079,
+     "nutrientName": "Fiber, total dietary",
+     "unitName": "g",
+     "amount": 13.3
+    },
+    {
+     "nutrientId": 1003,
+     "nutrientName": "Protein",
+     "unitName": "g",
+     "amount": 20.0
+    },
+    {
+     "nutrientId": 1008,
+     "nutrientName": "Energy",
+     "unitName": "kcal",
+     "amount": 567.0
+    },
+    {
+     "nutrientId": 1093,
+     "nutrientName": "Sodium, Na",
+     "unitName": "mg",
+     "amount": 0.0
+    },
+    {
+     "nutrientId": 1005,
+     "nutrientName": "Carbohydrate, by difference",
+     "unitName": "g",
+     "amount": 20.0
+    },
+    {
+     "nutrientId": 1004,
+     "nutrientName": "Total lipid (fat)",
+     "unitName": "g",
+     "amount": 50.0
+    },
+    {
+     "nutrientId": 1087,
+     "nutrientName": "Calcium, Ca",
+     "unitName": "mg",
+     "amount": 200.0
+    }
+   ],
+   "note": "detail endpoint nests nutrient id under .nutrient.id and uses .amount; labelNutrients are per SERVING and carry no unit field"
+  },
+  {
+   "request": "U2 GET /fdc/v1/foods/search (Branded)",
+   "fdcId": 2133897,
+   "dataType": "Branded",
+   "servingSize": 240.0,
+   "servingSizeUnit": "ml",
+   "packageWeight": null,
+   "foodNutrients": [
+    {
+     "nutrientId": 1003,
+     "nutrientName": "Protein",
+     "unitName": "G",
+     "value": 0.83
+    },
+    {
+     "nutrientId": 1004,
+     "nutrientName": "Total lipid (fat)",
+     "unitName": "G",
+     "value": 0.0
+    },
+    {
+     "nutrientId": 1005,
+     "nutrientName": "Carbohydrate, by difference",
+     "unitName": "G",
+     "value": 10.8
+    },
+    {
+     "nutrientId": 1008,
+     "nutrientName": "Energy",
+     "unitName": "KCAL",
+     "value": 46.0
+    },
+    {
+     "nutrientId": 2000,
+     "nutrientName": "Total Sugars",
+     "unitName": "G",
+     "value": 9.17
+    },
+    {
+     "nutrientId": 1092,
+     "nutrientName": "Potassium, K",
+     "unitName": "MG",
+     "value": 188
+    },
+    {
+     "nutrientId": 1093,
+     "nutrientName": "Sodium, Na",
+     "unitName": "MG",
+     "value": 0.0
+    }
+   ]
+  },
+  {
+   "request": "U3 GET /fdc/v1/foods/search (SR Legacy)",
+   "fdcId": 170556,
+   "dataType": "SR Legacy",
+   "servingSize": null,
+   "servingSizeUnit": null,
+   "foodNutrients": [
+    {
+     "nutrientId": 1114,
+     "nutrientName": "Vitamin D (D2 + D3)",
+     "unitName": "UG",
+     "value": 0.0
+    },
+    {
+     "nutrientId": 1110,
+     "nutrientName": "Vitamin D (D2 + D3), International Units",
+     "unitName": "IU",
+     "value": 0.0
+    },
+    {
+     "nutrientId": 1005,
+     "nutrientName": "Carbohydrate, by difference",
+     "unitName": "G",
+     "value": 10.7
+    },
+    {
+     "nutrientId": 1008,
+     "nutrientName": "Energy",
+     "unitName": "KCAL",
+     "value": 559
+    },
+    {
+     "nutrientId": 1190,
+     "nutrientName": "Folate, DFE",
+     "unitName": "UG",
+     "value": 58.0
+    },
+    {
+     "nutrientId": 1062,
+     "nutrientName": "Energy",
+     "unitName": "kJ",
+     "value": 2340.0
+    },
+    {
+     "nutrientId": 1162,
+     "nutrientName": "Vitamin C, total ascorbic acid",
+     "unitName": "MG",
+     "value": 1.9
+    },
+    {
+     "nutrientId": 1177,
+     "nutrientName": "Folate, total",
+     "unitName": "UG",
+     "value": 58.0
+    },
+    {
+     "nutrientId": 1178,
+     "nutrientName": "Vitamin B-12",
+     "unitName": "UG",
+     "value": 0.0
+    },
+    {
+     "nutrientId": 1003,
+     "nutrientName": "Protein",
+     "unitName": "G",
+     "value": 30.2
+    },
+    {
+     "nutrientId": 1106,
+     "nutrientName": "Vitamin A, RAE",
+     "unitName": "UG",
+     "value": 1.0
+    },
+    {
+     "nutrientId": 1079,
+     "nutrientName": "Fiber, total dietary",
+     "unitName": "G",
+     "value": 6.0
+    },
+    {
+     "nutrientId": 1089,
+     "nutrientName": "Iron, Fe",
+     "unitName": "MG",
+     "value": 8.82
+    },
+    {
+     "nutrientId": 1090,
+     "nutrientName": "Magnesium, Mg",
+     "unitName": "MG",
+     "value": 592
+    },
+    {
+     "nutrientId": 1091,
+     "nutrientName": "Phosphorus, P",
+     "unitName": "MG",
+     "value": 1230.0
+    },
+    {
+     "nutrientId": 1093,
+     "nutrientName": "Sodium, Na",
+     "unitName": "MG",
+     "value": 7.0
+    },
+    {
+     "nutrientId": 1104,
+     "nutrientName": "Vitamin A, IU",
+     "unitName": "IU",
+     "value": 16.0
+    },
+    {
+     "nutrientId": 2000,
+     "nutrientName": "Total Sugars",
+     "unitName": "G",
+     "value": 1.4
+    },
+    {
+     "nutrientId": 1087,
+     "nutrientName": "Calcium, Ca",
+     "unitName": "MG",
+     "value": 46.0
+    },
+    {
+     "nutrientId": 1092,
+     "nutrientName": "Potassium, K",
+     "unitName": "MG",
+     "value": 809
+    },
+    {
+     "nutrientId": 1095,
+     "nutrientName": "Zinc, Zn",
+     "unitName": "MG",
+     "value": 7.81
+    },
+    {
+     "nutrientId": 1004,
+     "nutrientName": "Total lipid (fat)",
+     "unitName": "G",
+     "value": 49.0
+    }
+   ]
+  }
+ ],
+ "off": [
+  {
+   "request": "O1",
+   "code": "3274080005003",
+   "quantity": "1500 ml",
+   "product_quantity": 1500,
+   "product_quantity_unit": "ml",
+   "serving_size": "1,5L",
+   "serving_quantity": 1500,
+   "nutrition_data_per": "100g",
+   "keys": [
+    "added-sugars",
+    "added-sugars_100g",
+    "added-sugars_serving",
+    "added-sugars_unit",
+    "bicarbonate",
+    "bicarbonate_100g",
+    "bicarbonate_serving",
+    "bicarbonate_unit",
+    "calcium",
+    "calcium_100g",
+    "calcium_serving",
+    "calcium_unit",
+    "chloride",
+    "chloride_100g",
+    "chloride_serving",
+    "chloride_unit",
+    "fluoride",
+    "fluoride_100g",
+    "fluoride_serving",
+    "fluoride_unit",
+    "magnesium",
+    "magnesium_100g",
+    "magnesium_serving",
+    "magnesium_unit",
+    "nitrate",
+    "nitrate_100g",
+    "nitrate_serving",
+    "nitrate_unit",
+    "nova-group",
+    "nova-group_100g",
+    "nova-group_serving",
+    "nova-group_unit",
+    "ph",
+    "ph_100g",
+    "ph_serving",
+    "ph_unit",
+    "potassium",
+    "potassium_100g",
+    "potassium_serving",
+    "potassium_unit",
+    "salt",
+    "salt_100g",
+    "salt_serving",
+    "salt_unit",
+    "silica",
+    "silica_100g",
+    "silica_serving",
+    "silica_unit",
+    "sodium",
+    "sodium_100g",
+    "sodium_serving",
+    "sodium_unit"
+   ],
+   "units": {
+    "added-sugars_unit": "g",
+    "bicarbonate_unit": "g",
+    "calcium_unit": "g",
+    "chloride_unit": "g",
+    "fluoride_unit": "g",
+    "magnesium_unit": "g",
+    "nitrate_unit": "g",
+    "nova-group_unit": "",
+    "ph_unit": "",
+    "potassium_unit": "g",
+    "salt_unit": "g",
+    "silica_unit": "g",
+    "sodium_unit": "g"
+   },
+   "modifiers": {}
+  },
+  {
+   "request": "O2",
+   "code": "5449000000996",
+   "quantity": "330 ml",
+   "product_quantity": 330,
+   "product_quantity_unit": "ml",
+   "serving_size": "1 portion (330 ml)",
+   "serving_quantity": 330,
+   "nutrition_data_per": "100g",
+   "keys": [
+    "added-sugars",
+    "added-sugars_100g",
+    "added-sugars_modifier",
+    "added-sugars_serving",
+    "added-sugars_unit",
+    "carbohydrates",
+    "carbohydrates_100g",
+    "carbohydrates_serving",
+    "carbohydrates_unit",
+    "energy",
+    "energy-kcal",
+    "energy-kcal_100g",
+    "energy-kcal_modifier",
+    "energy-kcal_serving",
+    "energy-kcal_unit",
+    "energy-kj",
+    "energy-kj_100g",
+    "energy-kj_serving",
+    "energy-kj_unit",
+    "energy_100g",
+    "energy_serving",
+    "energy_unit",
+    "fat",
+    "fat_100g",
+    "fat_serving",
+    "fat_unit",
+    "nova-group",
+    "nova-group_100g",
+    "nova-group_serving",
+    "nova-group_unit",
+    "proteins",
+    "proteins_100g",
+    "proteins_serving",
+    "proteins_unit",
+    "salt",
+    "salt_100g",
+    "salt_serving",
+    "salt_unit",
+    "saturated-fat",
+    "saturated-fat_100g",
+    "saturated-fat_serving",
+    "saturated-fat_unit",
+    "sodium",
+    "sodium_100g",
+    "sodium_modifier",
+    "sodium_serving",
+    "sodium_unit",
+    "sugars",
+    "sugars_100g",
+    "sugars_serving",
+    "sugars_unit"
+   ],
+   "units": {
+    "added-sugars_unit": "g",
+    "carbohydrates_unit": "g",
+    "energy-kcal_unit": "kcal",
+    "energy-kj_unit": "kJ",
+    "energy_unit": "kJ",
+    "fat_unit": "g",
+    "nova-group_unit": "",
+    "proteins_unit": "g",
+    "salt_unit": "g",
+    "saturated-fat_unit": "g",
+    "sodium_unit": "g",
+    "sugars_unit": "g"
+   },
+   "modifiers": {
+    "added-sugars_modifier": "~",
+    "energy-kcal_modifier": "~",
+    "sodium_modifier": "~"
+   }
+  }
+ ],
+ "off_gaps": "O3 (supplements category, 3 products) and O4 (text search 'magnesium tablets', 5 products): no nutriment `_unit` other than g/kcal/kJ observed; mg/ug unit-field semantics NOT established."
+}

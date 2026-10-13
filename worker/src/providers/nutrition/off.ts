@@ -91,9 +91,9 @@ export function parseOffProduct(p: unknown): OffRecord | null {
 /**
  * M15: the OFF key suffix of the LEGACY-selected basis (never chooseOffBasisSuffix, which may pick another basis):
  * per_100g / per_100ml => '_100g', per_serving => '_serving', no basis => null (no observations). Deliberate: when the legacy
- * selector yields basis unknown (e.g. mineral water with *_100g minerals but no proteins_100g), NO observations are attached,
- * even with a known solid/liquid state: facts.basis stays null and facts.amounts stay the bare-key values, so attaching
- * per-100 rows would put two bases in one record.
+ * selector yields basis unknown (e.g. no usable protein/serving path and no legacy *_100g key, or the solid/liquid state is
+ * unknown), NO observations are attached: facts.basis stays null and facts.amounts stay the bare-key values, so attaching
+ * per-100 rows would put two bases in one record. (Mineral water with legacy-mapped *_100g keys and a known state gets a 100 g/ml basis.)
  */
 export function offNutrientSuffix(basis: NutritionFacts["basis"]): Exclude<OffBasisSuffix, ""> | null {
   if (basis === null) return null;

@@ -148,18 +148,26 @@ describe("OFF attach (legacy-selected basis only)", () => {
     expect("nutrients" in f).toBe(false);
   });
 
-  it("mineral water (no proteins_100g; *_100g minerals): legacy basis unknown => NO nutrients even with a known liquid state", () => {
+  it("mineral water (no proteins_100g; sodium_100g): M16 gate => per_100ml with nutrients on the same basis", () => {
     const n = offNutriments({ calcium: 0.08, magnesium: 0.026, sodium: 0.0065 }, {}, { sodium: 0.0065 });
     n["calcium_unit"] = "g";
     n["magnesium_unit"] = "g";
     const p = product(n, { quantity: "1.5 l", product_quantity_unit: "ml" });
     const f = parseOffProduct(p)?.facts as Facts;
-    expect(legacyExpected(p)).toEqual({ basis: null, basisIssue: "unknown" });
+    expect(legacyExpected(p)).toEqual({ basis: { kind: "per_100ml" }, basisIssue: null });
+    expect(f.basis).toEqual({ kind: "per_100ml" });
+    expect(f.amounts.sodiumMg).toBeCloseTo(6.5, 9);
+    expect(obs(f, "magnesium")).toMatchObject({ originalName: "magnesium_100g" });
+    expect(obs(f, "magnesium")?.amount).toBeCloseTo(26, 9);
+    expect(f.nutrients?.every((o) => o.originalName === null || !o.originalName.endsWith("_serving"))).toBe(true);
+  });
+
+  it("mineral water with unknown solid/liquid state stays unmapped (no nutrients)", () => {
+    const n = offNutriments({ calcium: 0.08, magnesium: 0.026, sodium: 0.0065 }, {}, { sodium: 0.0065 });
+    const f = parseOffProduct(product(n, { quantity: "1 bottle", product_quantity_unit: undefined }))?.facts as Facts;
     expect(f.basis).toBeNull();
-    expect(f.amounts.sodiumMg).toBeCloseTo(6.5, 9); // legacy bare-key value, unchanged
+    expect(f.basisIssue).toBe("unknown");
     expect("nutrients" in f).toBe(false);
-    // the mapper COULD read them, but they would sit on a different basis than facts.amounts
-    expect(mapOffNutriments(n, { nutritionId: "x" }, "_100g").some((r) => r.nutrientKey === "magnesium")).toBe(true);
   });
 
   it("offNutrientSuffix table", () => {
@@ -173,6 +181,7 @@ describe("OFF attach (legacy-selected basis only)", () => {
   it("existing fixtures: legacy fields unchanged, nutrients consistent with basis", () => {
     const body = JSON.parse(fixture("off/product-mixed.json")) as { product: Record<string, unknown> };
     const f = parseOffProduct(body.product)?.facts as Facts;
+    // legacy priority preserved: proteins_serving beats a non-protein *_100g key
     expect(f.basis?.kind).toBe("per_serving");
     expect(f.amounts.proteinG).toBe(6);
     // no *_unit fields in this fixture: the M14 mapper fails closed (unit_missing), grams are never assumed

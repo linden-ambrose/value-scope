@@ -152,6 +152,8 @@ interface Prepared {
   readonly engine: EngineItem;
   readonly nutritionUsable: boolean;
   readonly nutritionWhy: string | null;
+  /** M16: no readable pair AND the lookup is not settled (none / in_progress / retry_wait; matched-but-unreadable stays no_nutrition_match): 'nutrition_pending'. */
+  readonly nutritionPending: boolean;
   readonly priceProblem: PriceProblem;
   readonly priceUsable: boolean;
   /** Servings per unit came from an unverified source (text, approximate): weakens per_serving_x_servings operands. */
@@ -244,7 +246,8 @@ function prepare(input: MetricRankingItemInput, ctx: { needsPackage: boolean; cu
     match.nutritionId === facts.nutritionId && match.source === facts.source ? { match, facts } : null;
   let nutritionWhy: string | null = null;
   let nutritionVerification: Verification = "unverified";
-  if (pair === null) nutritionWhy = "No nutrition data is matched to this product.";
+  const nutritionPending = pair === null && (item.lookup === null || item.lookup === "in_progress" || item.lookup === "retry_wait");
+  if (pair === null) nutritionWhy = nutritionPending ? "Nutrition data is still being looked up for this product." : "No nutrition data is matched to this product.";
   else if (pair.match.confidence === "low") nutritionWhy = "The nutrition data match is too uncertain to use.";
   else {
     const labelExtracted = pair.match.method === "label_extraction" || pair.facts.source === "label_extraction";
@@ -312,7 +315,7 @@ function prepare(input: MetricRankingItemInput, ctx: { needsPackage: boolean; cu
     }
   }
   return {
-    productId, product, engine: { id: productId, data, packaging, price }, nutritionUsable: usablePair !== null, nutritionWhy,
+    productId, product, engine: { id: productId, data, packaging, price }, nutritionUsable: usablePair !== null, nutritionWhy, nutritionPending,
     priceProblem, priceUsable: price !== null && price.currency === ctx.currency, servingsUnverified,
   };
 }
@@ -376,7 +379,10 @@ function reasonsFor(o: EngineOutcome, p: Prepared, keys: { numerator: string; de
   const add = (code: MetricReasonCode, message: string): void => {
     if (!out.some((r) => r.code === code)) out.push({ code, message });
   };
-  if (usesNutrient && !p.nutritionUsable) add("no_nutrition_match", p.nutritionWhy ?? "No usable nutrition data.");
+  if (usesNutrient && !p.nutritionUsable) {
+    if (p.nutritionPending) add("nutrition_pending", p.nutritionWhy ?? "Nutrition data is still being looked up.");
+    else add("no_nutrition_match", p.nutritionWhy ?? "No usable nutrition data.");
+  }
   if (usesPrice && p.priceProblem !== null) add("price_unavailable", PRICE_MESSAGES[p.priceProblem]);
   const roleOf = (key: string): "numerator" | "denominator" => (keys.numerator === key ? "numerator" : "denominator");
   switch (o.status) {
@@ -474,7 +480,7 @@ export function buildMetricRanking(input: BuildMetricRankingInput): MetricRankin
   if (usesPrice && unrankable.some((u) => u.reasons.some((r) => r.code === "package_quantity_unverified"))) {
     notices.push({ code: "price_metric_needs_package_quantity", message: "Some products are not ranked because their package quantity is unknown or unverified." });
   }
-  if (usesNutrient && unrankable.some((u) => u.reasons.some((r) => r.code === "no_nutrition_match" || r.code === "missing_numerator" || r.code === "missing_denominator"))) {
+  if (usesNutrient && unrankable.some((u) => u.reasons.some((r) => r.code === "no_nutrition_match" || r.code === "nutrition_pending" || r.code === "missing_numerator" || r.code === "missing_denominator"))) {
     notices.push({ code: "partial_nutrition", message: "Some products lack the nutrition data this metric needs." });
   }
 

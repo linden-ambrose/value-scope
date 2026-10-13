@@ -27,7 +27,7 @@ describe("verificationView", () => {
   it("generic Verified only when allVerified", () => {
     const v = verificationView(item("ranked", ver({})));
     expect(v.generic).toBe(true);
-    expect(v.statusLabel).toBe("Verified");
+    expect(v.statusLabel).toBe("Nutrition, quantity and price inputs verified");
     expect(v.aspects.map((a) => a.key)).toEqual(["nutrition", "quantities", "price", "ranking"]);
     expect(v.aspects.every((a) => a.verified)).toBe(true);
   });
@@ -35,7 +35,7 @@ describe("verificationView", () => {
     for (const k of ["nutrition", "quantities", "price", "ranking"] as const) {
       const v = verificationView(item("ranked", ver({ [k]: false, allVerified: false })));
       expect(v.generic).toBe(false);
-      expect(v.statusLabel).not.toBe("Verified");
+      expect(v.statusLabel).not.toBe("Nutrition, quantity and price inputs verified");
       expect(v.aspects.filter((a) => !a.verified).map((a) => a.key)).toEqual([k]);
       expect(v.note).toContain("Not verified");
     }

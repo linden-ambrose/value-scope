@@ -287,10 +287,10 @@ describe("real data: OFF evidence (invented values)", () => {
     expect(must(serving, "protein").amount).toBeCloseTo(6.3 * 3.3, 12);
     allValid(serving);
   });
-  it("mineral water (3274080005003): no proteins key, legacy selector misses the 100 g basis, chooser does not", () => {
+  it("mineral water (3274080005003): no proteins key; M16 legacy selector and chooser agree on the 100 g basis", () => {
     const n = offNutriments(2);
     expect(Object.keys(n).some((k) => k.startsWith("proteins"))).toBe(false);
-    expect(selectOffNutrition(n, { productState: "liquid", servingQuantity: null, servingSizeText: "1,5L" }).basis).toBeNull();
+    expect(selectOffNutrition(n, { productState: "liquid", servingQuantity: null, servingSizeText: "1,5L" }).basis).toEqual({ kind: "per_100ml" });
     expect(chooseOffBasisSuffix(n)).toBe("_100g");
     const rows = mapOffNutriments(n, ctx, "_100g");
     allValid(rows);
