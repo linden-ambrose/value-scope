@@ -1,0 +1,32 @@
+{
+  "images": [
+    {
+      "offer_id": "offer-cereal-1",
+      "path": "images/cereal_dual.png",
+      "product_id": "prod-cereal"
+    },
+    {
+      "offer_id": "offer-soup-1",
+      "path": "images/soup_single.png",
+      "product_id": "prod-soup"
+    },
+    {
+      "offer_id": "offer-soup-1",
+      "path": "images/soup_single_copy.png",
+      "product_id": "prod-soup"
+    },
+    {
+      "offer_id": "offer-soup-1",
+      "path": "images/soup_second.png",
+      "product_id": "prod-soup"
+    },
+    {
+      "path": "images/front.png",
+      "product_id": "prod-soup"
+    },
+    {
+      "path": "images/corrupt.png",
+      "product_id": "prod-cereal"
+    }
+  ]
+}

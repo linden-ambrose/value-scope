@@ -36,3 +36,6 @@ worker/dist-staging/
 # editor swap files can hold secrets
 *.swp
 *.tsbuildinfo
+
+# Local OCR practice images
+/practice-images/
