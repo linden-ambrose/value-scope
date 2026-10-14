@@ -7,10 +7,13 @@ import re
 import time
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
 from . import SCHEMA_VERSION
 from .classify import CROP_THRESHOLDS, NEGATIVE_LINE_RE, classify, classify_crop, negative_line_indices, variant_quality
 from .derive import apply_derivation
 from .inputs import DEFAULT_MAX_BYTES, DEFAULT_MAX_IMAGES, DEFAULT_MAX_PIXELS, Entry, InputError, list_entries, load_entry
+from .layout import find_column_split, split_refused, stack
 from .localize import DEFAULT_MAX_CANDIDATES, Candidate, crop_candidate, get_localizer, iou, load_oriented
 from .models import (
     BBox, CandidateInfo, Classification, CropInfo, ErrorEntry, ExtraPanel, GlobalError, ImageInfo, ImageResult, OcrResult, Panel,
@@ -20,7 +23,7 @@ from .multi import group_products
 from .names import nutrient_key
 from .ocr import (
     DEFAULT_MAX_VARIANTS, DEFAULT_PSM, MAX_WORDS, SMALL_TEXT_PX, OcrError, load_fixture, render_variant, run_tesseract, tesseract_path,
-    variant_feasible, variant_plan,
+    MAX_VARIANT_PIXELS, variant_feasible, variant_plan,
 )
 from .parse import cluster_lines, parse_number, parse_panel
 from .preprocess import preprocess
@@ -45,13 +48,13 @@ def _ocr_words(im, scale: float, *, engine: str, fixture_dir: Path | None, sha25
     return words, source, None
 
 
-def _parse_words(words: list[Word], *, engine: str, used_psm: int | None, source: str | None):
+def _parse_words(words: list[Word], *, engine: str, used_psm: int | None, source: str | None, side_by_side: bool = True):
     truncated = len(words) > MAX_WORDS
     words = words[:MAX_WORDS]
     lines = cluster_lines(words)
     mean_conf = round(sum(w.conf for w in words) / len(words), 1) if words else None
     ocr = OcrResult(engine=engine, psm=used_psm, word_count=len(words), truncated=truncated, mean_conf=mean_conf, source=source, words=words, lines=lines)  # type: ignore[arg-type]
-    panel, sig = parse_panel(words, lines)
+    panel, sig = parse_panel(words, lines, side_by_side=side_by_side)
     return ocr, panel, sig
 
 
@@ -108,6 +111,62 @@ def _crop_variant(cim, cpre: Preprocessing, transform: str, vpsm: int, index: in
     cls, ev = classify_crop(sig, panel, texts, ocr.words, ocr.mean_conf, c.features.get("rules", 0.0))
     return dict(index=index, transform=transform, psm=used_psm, extra=extra, ocr=ocr, panel=panel, sig=sig, cls=cls, ev=ev, texts=texts,
                 quality=variant_quality(ev), rules=c.features.get("rules", 0.0))
+
+
+COLUMN_FIXED_SCALE = 4.0  # "columns_x4": small print in a column region, upscaled 4x (above the M20 3x preprocess cap)
+
+
+def _region_words(crop_im, box: tuple[int, int, int, int], vpsm: int, *, timeout_s: float, scale: float | None = None, **kw) -> list[Word]:
+    """OCR one region of the (unpreprocessed) crop; word boxes are returned in crop pixels. ``scale``: a fixed upscale
+    (grayscale + autocontrast + LANCZOS, bounded by the variant pixel cap) instead of the M20 preprocess."""
+    l, t, r, b = box
+    region = crop_im.crop(box)
+    if scale is not None and region.width * region.height * scale * scale <= MAX_VARIANT_PIXELS:
+        rim = ImageOps.autocontrast(region.convert("L")).resize((round(region.width * scale), round(region.height * scale)), Image.Resampling.LANCZOS)
+        rscale = scale
+    else:
+        buf = io.BytesIO()
+        region.save(buf, format="PNG")
+        rim, rpre = preprocess(buf.getvalue())
+        rscale = rpre.scale
+    words, _, _ = _ocr_words(rim, rscale, timeout_s=timeout_s, psm=vpsm, **kw)
+    return [w.model_copy(update={"left": w.left + l, "top": w.top + t}) for w in words]
+
+
+def _columns_variant(ent: dict, vpsm: int, index: int, spend, *, transform: str = "columns", engine: str, fixture_dir: Path | None, sha256: str, path: str, psm: int,
+                     timeout_s: float) -> dict | None:
+    """M23: OCR each column of a two-column panel separately (``spend()`` must allow each of the 2 calls), take the full-width
+    top band (heading, serving lines) from the crop's first read, stack the columns into one virtual single-column panel, parse
+    it (no side-by-side segmentation) and map every box back to crop pixels. None when the call budget does not allow both."""
+    split = ent["split"]
+    crop_im = ent["crop_im"]
+    W, H = crop_im.size
+    kw = dict(engine=engine, fixture_dir=fixture_dir, sha256=sha256, path=path, timeout_s=timeout_s)
+    regions = split.regions(W, H)
+    parts: dict[str, list[Word]] = {}
+    for n in ("left", "right"):
+        if not spend():
+            return None
+        parts[n] = _region_words(crop_im, regions[n], vpsm, scale=COLUMN_FIXED_SCALE if transform == "columns_x4" else None, **kw)
+    if split_refused(parts["left"], parts["right"]):  # two panels side by side after all: keep the M20 segmentation
+        ent["split"] = None
+        return None
+    # the full-width top band (heading, serving lines) is taken from the crop's first read: no extra OCR call
+    parts["top"] = [w for w in ent["runs"][0]["ocr"].words if w.top + w.height / 2 < split.y0]
+    st = stack(parts, split, H)
+    ocr, panel, sig = _parse_words(st.words, engine=engine, used_psm=vpsm, source=None, side_by_side=False)
+    # back to crop pixels (same word order, so line word indices stay valid)
+    ocr.words = [w.model_copy(update={"left": bb.left, "top": bb.top}) for w in ocr.words
+                 for bb in [st.to_crop(BBox(left=w.left, top=w.top, width=w.width, height=w.height))]]
+    for ln in ocr.lines:
+        ln.bbox = st.to_crop(ln.bbox)
+    for r in panel.rows:
+        r.bbox = st.to_crop(r.bbox)
+    texts = [ln.text for ln in ocr.lines]
+    c = ent["cand"]
+    cls, ev = classify_crop(sig, panel, texts, ocr.words, ocr.mean_conf, c.features.get("rules", 0.0))
+    return dict(index=index, transform=transform, psm=vpsm, extra=1.0, ocr=ocr, panel=panel, sig=sig, cls=cls, ev=ev, texts=texts,
+                quality=variant_quality(ev), rules=c.features.get("rules", 0.0), split=split)
 
 
 _TRUSTED_ST = ("present", "zero", "less_than")
@@ -259,7 +318,17 @@ def _apply_crop_disputes(panel: Panel | None, box: tuple[int, int, int, int], cr
 def _finish_crop(ent: dict) -> None:
     """Pick the variant with the highest bounded quality (ties: the earlier variant), gate it, re-classify, derive if likely."""
     runs = ent["runs"]
-    chosen = max(runs, key=lambda r: (r["quality"], -r["index"]))
+    # M23: a column read (two-column layout, pixel AND text evidence) is chosen only when its bounded quality is strictly above
+    # the best whole-crop read (ties keep the whole-crop read); otherwise the M22 choice stands.
+    key = lambda r: (r["quality"], -r["index"])  # noqa: E731
+    col_runs = [r for r in runs if r["transform"] in ("columns", "columns_x4") and r["cls"].label == "likely_label"]
+    crop_runs = [r for r in runs if r["transform"] not in ("columns", "columns_x4")]
+    best_col = max(col_runs, key=key) if col_runs else None
+    best_crop = max(crop_runs, key=key) if crop_runs else None
+    if best_col is not None and (best_crop is None or best_col["quality"] > best_crop["quality"]):
+        chosen = best_col
+    else:
+        chosen = best_crop if best_crop is not None else max(runs, key=key)
     _gate_crop_panel(chosen, [r for r in runs if r is not chosen])
     cls, ev = classify_crop(chosen["sig"], chosen["panel"], chosen["texts"], chosen["ocr"].words, chosen["ocr"].mean_conf, chosen["rules"])
     panel = chosen["panel"] if cls.label == "likely_label" else None
@@ -268,6 +337,9 @@ def _finish_crop(ent: dict) -> None:
     c, cpre, prov = ent["cand"], ent["cpre"], ent["prov"]
     transforms = ["crop"] + (["perspective_warp"] if prov["warp"] == "perspective" else []) + (["deskew"] if prov["rotation_deg"] else [])
     transforms += cpre.steps + ([chosen["transform"]] if chosen["transform"] != "base" else [])
+    if chosen.get("split") is not None:
+        sp = chosen["split"]
+        transforms += [f"column_split:{sp.kind}:x={sp.x}:y0={sp.y0}"]
     ent.update(disputed=_disputed(ent), ocr=chosen["ocr"], cls=cls, panel=panel, reason=None, variant=chosen["transform"], quality=chosen["quality"], ev=ev,
                crop=CropInfo(box=BBox(left=c.x, top=c.y, width=c.w, height=c.h), method=c.method, score=c.score, rotation_deg=prov["rotation_deg"],
                              warp=prov["warp"], scale=round(cpre.scale * chosen["extra"], 4), variant=chosen["transform"], psm=chosen["psm"],
@@ -324,7 +396,7 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
         except Exception:  # noqa: BLE001
             ent["reason"] = "crop_ocr_failed"
             continue
-        ent.update(cim=cim, cpre=cpre, prov=prov)
+        ent.update(cim=cim, cpre=cpre, prov=prov, crop_im=crop_im)
         try:
             calls += 1
             ent["calls"] = 1
@@ -343,12 +415,33 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
         order = {id(x): i for i, x in enumerate(entries)}
         eligible.sort(key=lambda x: (-_RANK[x["runs"][0]["cls"].label], -x["runs"][0]["quality"], -x["score"], order[id(x)]))
         for ent in eligible:
-            for k, (transform, vpsm) in enumerate(variant_plan(psm, ent["small_text"])[1:max_variants], start=1):
+            r0 = ent["runs"][0]
+            split = find_column_split(ent["crop_im"], r0["ocr"].words, r0["ocr"].lines) if r0["cls"].label != "other" else None
+            ent["split"] = split
+            plan = variant_plan(psm, ent["small_text"], columns=split is not None)
+            for k, (transform, vpsm) in enumerate(plan[1:max_variants], start=1):
                 if calls >= max_ocr_calls or time.monotonic() - started > max_image_s:
                     break
                 if not variant_feasible(ent["cim"], transform):
                     continue  # e.g. a 2x upscale above the pixel cap: skipped, no OCR call spent
                 try:
+                    if transform in ("columns", "columns_x4"):
+                        def spend(ent=ent) -> bool:
+                            nonlocal calls
+                            if calls >= max_ocr_calls or time.monotonic() - started > max_image_s:
+                                return False
+                            calls += 1
+                            ent["calls"] += 1
+                            return True
+                        if ent["split"] is None:
+                            continue
+                        run_ = _columns_variant(ent, vpsm, k, spend, transform=transform, timeout_s=timeout_s, **kw)
+                        if run_ is None:
+                            if ent["split"] is None:
+                                continue  # refused: the remaining M22 variants still run
+                            break
+                        ent["runs"].append(run_)
+                        continue
                     calls += 1
                     ent["calls"] += 1
                     ent["runs"].append(_crop_variant(ent["cim"], ent["cpre"], transform, vpsm, k, ent["cand"], timeout_s=timeout_s, **kw))

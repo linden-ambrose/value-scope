@@ -105,10 +105,14 @@ SMALL_TEXT_PX = 20
 MAX_VARIANT_PIXELS = 12_000_000
 
 
-def variant_plan(psm: int, small_text: bool) -> list[tuple[str, int]]:
+def variant_plan(psm: int, small_text: bool, columns: bool = False) -> list[tuple[str, int]]:
+    """M23: a crop with a detected two-column layout first gets column reads (``columns``: top band + each column OCRed
+    separately, see layout.py) with psm=<--psm> and psm=4, then a 4x-upscaled column read (``columns_x4``), then the M22
+    variants (all within --max-variants and the per-image OCR-call cap)."""
     last = ("upscale_2x", psm) if small_text else ("otsu", psm)
     plan: list[tuple[str, int]] = [("base", psm)]
-    for v in (("base", 4), ("base", 11), last):
+    extra = [("columns", psm), ("columns", 4), ("columns_x4", psm)] if columns else []
+    for v in (*extra, ("base", 4), ("base", 11), last):
         if v not in plan:
             plan.append(v)
     return plan

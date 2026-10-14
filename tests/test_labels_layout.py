@@ -102,13 +102,14 @@ class TestNumericTrust:
 
     @pytest.mark.parametrize("conf,status", [(NUMBER_CONF_MIN - 1, "unparsed"), (NUMBER_CONF_MIN, "present")])
     def test_threshold_boundary(self, conf, status):
-        words = words_from_text(LABEL_SINGLE)
+        # M23: without a corroborating printed %DV (a %DV that confirms the amount lifts the gate, see test_labels_m23.py)
+        words = words_from_text(LABEL_SINGLE.replace("Sodium 480mg                21%", "Sodium 480mg"))
         set_conf(words, "480mg", conf)
         p, _ = parse_words(words)
         assert by_name(p, "Sodium").status == status
 
     def test_low_confidence_separate_unit_token(self):
-        words = words_from_text(LABEL_SINGLE + "Magnesium 30 mg 7%\n")
+        words = words_from_text(LABEL_SINGLE + "Magnesium 30 mg 9%\n")  # M23: a %DV that does not confirm the amount
         set_conf(words, "mg", 30.0)
         p, _ = parse_words(words)
         assert by_name(p, "Magnesium").status == "unparsed"
@@ -151,8 +152,15 @@ class TestNumericTrust:
         from value_scope.labels.derive import apply_derivation
         apply_derivation(p)
         shaky = {"Total Fat", "Saturated Fat", "Sodium", "Total Carbohydrate", "Protein"}
-        assert all(r.status == "unparsed" for r in p.rows if r.name in shaky)
-        assert not shaky & {c.name for c in p.container_amounts}
+        # M23: a shaky number is trusted only when its own confident printed %DV confirms it in the panel's DV regime. This
+        # label's confident rows vote for both regimes (undetermined), so only single-DV nutrients can be corroborated:
+        # Saturated Fat 1 g = 5 % of 20 g. Total Fat/Carbohydrate match both regimes, Sodium only one (regime unknown),
+        # Protein has no %DV -> all stay unparsed and never derived.
+        corroborated = {r.name for r in p.rows if r.name in shaky and r.status != "unparsed"}
+        assert corroborated == {"Saturated Fat"}
+        assert all("dv_corroborated" in r.flags for r in p.rows if r.name in corroborated)
+        assert all(r.amount is None for r in p.rows if r.name in shaky - corroborated)
+        assert not (shaky - corroborated) & {c.name for c in p.container_amounts}
 
     def test_low_confidence_dv_only_is_unparsed(self):
         words = words_from_text(LABEL_SINGLE + "Vitamin C 20%\n")

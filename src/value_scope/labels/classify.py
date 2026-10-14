@@ -75,6 +75,7 @@ def negative_line_indices(line_texts: list[str]) -> set[int]:
 
 
 _MASS_UNITS = {"g", "mg", "mcg"}
+_LAYOUT_FLAGS = {"segment_ambiguous", "segment_straddle", "overlapping_words", "too_many_columns", "dual_column_unlabeled", "column_ambiguous"}
 _TRUSTED = ("present", "zero", "less_than")
 
 
@@ -153,11 +154,12 @@ def crop_evidence(sig: Signals, panel: Panel, line_texts: list[str], words: list
     negative_lines = negative_line_indices(line_texts)
     hdr = [i for i, t in enumerate(line_texts) if _AMOUNT_HDR_RE.search(t)]
     amount_rows = 0
-    with_amount = coherent = 0
+    with_amount = coherent = intact = 0
     for r in panel.rows:
         if r.amount_text is not None:
             with_amount += 1
             coherent += r.status in _TRUSTED and r.unit is not None
+            intact += not (set(r.flags) & _LAYOUT_FLAGS)
         if (r.status in _TRUSTED and r.unit in _MASS_UNITS and r.line_index not in negative_lines and not NEGATIVE_LINE_RE.search(r.original_text)
                 and sum(c.isalpha() for c in r.name) >= 3 and is_table_amount_row(r, hdr[0] if hdr else None, words)):
             amount_rows += 1
@@ -177,6 +179,7 @@ def crop_evidence(sig: Signals, panel: Panel, line_texts: list[str], words: list
         "rules": int(rules),
         "negative_lines": len(negative_lines),
         "unit_coherence": round(coherent / with_amount, 3) if with_amount else 0.0,
+        "row_integrity": round(intact / with_amount, 3) if with_amount else 0.0,
         "numeric_conf": round(sum(nums) / len(nums) / 100.0, 3) if nums else 0.0,
     }
 

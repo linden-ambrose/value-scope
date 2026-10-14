@@ -234,7 +234,7 @@ class TestOcrNoise:
     def test_low_confidence_number_flagged(self):
         from labels_support import words_from_text
         from value_scope.labels.parse import cluster_lines, parse_panel
-        words = words_from_text(LABEL_SINGLE)
+        words = words_from_text(LABEL_SINGLE.replace("480mg                21%", "480mg"))  # M23: no corroborating %DV
         for w in words:
             if w.text == "480mg":
                 w.conf = 30.0

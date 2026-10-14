@@ -6,7 +6,7 @@ import difflib
 import re
 from dataclasses import dataclass, field
 
-from .dv import dv_key, dv_mismatch
+from .dv import dv_consistent, dv_key, dv_matches, dv_mismatch, source_base
 from .models import BBox, Column, IgnoredText, Line, Panel, Row, SegmentHeader, ServingSize, ServingsPerContainer, Word
 from .names import lookup, nutrient_key, squash
 
@@ -74,6 +74,8 @@ def parse_number(body: str) -> tuple[float | None, list[str]]:
         return float(fixed.replace(",", "")), flags
     if re.fullmatch(r"[1-9]\d{0,2}(\.\d{3})+", fixed) or "," in fixed:
         return None, flags + ["separator_ambiguous"]
+    if re.fullmatch(r"0\d+", fixed):  # M23: "042" / "018" is a dropped decimal point ("0.42"), never 42
+        return None, flags + ["decimal_point_missing"]
     if re.fullmatch(r"\d+(\.\d+)?", fixed):
         return float(fixed), flags
     return None, flags + ["number_unparseable"]
@@ -88,13 +90,23 @@ def _norm_unit(u: str | None) -> str | None:
     return None if u is None else UNIT_MAP.get(u.lower().rstrip("."))
 
 
+# M23: OCR spellings of a unit that are unambiguous by shape ("mcg" read as "mog"/"meg"/"mcq", "mg" as "mq"). A row whose unit
+# needed this fix is trusted ONLY when its printed %DV independently confirms amount AND unit (``dv_corroborated``).
+OCR_UNIT_FIX = {"mog": "mcg", "meg": "mcg", "mcq": "mcg", "meq": "mcg", "moq": "mcg", "mcg9": "mcg", "rncg": "mcg", "mq": "mg", "rng": "mg"}
+
+
+def _fix_unit(u: str | None) -> str | None:
+    return None if u is None else OCR_UNIT_FIX.get(u.lower().rstrip("."))
+
+
 def _is_candidate(tok: str, nxt: str | None) -> bool:
     m = AMT_RE.match(tok)
     if m:
         body, unit = m.group(2), m.group(3)
         if any(c.isdigit() for c in body):
             return True
-        return _norm_unit(unit) is not None or (unit is None and nxt is not None and (_norm_unit(_clean(nxt)) is not None or _clean(nxt) == "%"))
+        return (_norm_unit(unit) or _fix_unit(unit)) is not None or (
+            unit is None and nxt is not None and ((_norm_unit(_clean(nxt)) or _fix_unit(_clean(nxt))) is not None or _clean(nxt) == "%"))
     pm = PCT_RE.match(tok)
     return pm is not None
 
@@ -125,13 +137,14 @@ class _Parsed:
 
 def parse_row_tokens(tokens: list[Word]) -> _Parsed | None:
     """Split tokens into <name> <amount groups>. Returns None when there is no usable name."""
-    toks = [(_clean(w.text), w.conf) for w in tokens if _clean(w.text)]
+    toks = _split_glued([(_clean(w.text), w.conf) for w in tokens if _clean(w.text)])
     if toks and toks[0][0].lower() == "includes" and any(t.lower() == "added" for t, _ in toks):
         ai = next(i for i, (t, _) in enumerate(toks) if t.lower() == "added")
         j = ai
         while j < len(toks) and re.fullmatch(r"[A-Za-z]+\.?", toks[j][0]):
             j += 1
         toks = toks[ai:j] + toks[1:ai] + toks[j:]
+    toks, name_fixed = _fix_vitamin_designator(toks)
     n = len(toks)
     left = _left_percent_row(toks)
     if left is not None:
@@ -195,13 +208,16 @@ def parse_row_tokens(tokens: list[Word]) -> _Parsed | None:
                     attach_pct(body, min(conf, rest[i + 1][1]))
                     i += 2
                     continue
-                if _norm_unit(nxt) is not None:
+                if (_norm_unit(nxt) or _fix_unit(nxt)) is not None:
                     unit_tok, consumed = nxt, 2
                     g.conf = min(conf, rest[i + 1][1])
             val, fl = parse_number(body)
             g.value, g.amount_text = val, body
             g.flags.update(fl)
             g.unit_text, g.unit = unit_tok, _norm_unit(unit_tok)
+            if g.unit is None and _fix_unit(unit_tok) is not None:
+                g.unit = _fix_unit(unit_tok)
+                g.flags.add("ocr_unit_fix")
             if conf < LOW_CONF:
                 g.flags.add("low_confidence_ocr")
             groups.append(g)
@@ -212,7 +228,42 @@ def parse_row_tokens(tokens: list[Word]) -> _Parsed | None:
         else:
             flags.add("trailing_text" if groups else "unrecognized_token")
         i += 1
+    if name_fixed:
+        flags.add("ocr_name_fix")
+    # M23: "1 8 mg" is one number split by OCR (1.8) or two columns; a bare unitless number right before another amount is
+    # never resolved by guessing (Calories legitimately print unitless numbers)
+    if not squash(name).startswith("calories") and any(
+            a.has_amount and a.unit_text is None and a.pct is None and b.has_amount for a, b in zip(groups, groups[1:])):
+        flags.add("split_number_ambiguous")
     return _Parsed(name=name, groups=groups, flags=flags)
+
+
+# M23: OCR glues a name word to its amount ("Fiber7g"); split only <3+ letters><number><mass unit> (never "B12", "Omega3")
+_GLUED_RE = re.compile(r"^([A-Za-z]{3,})(\d[\d.,]*(?:g|mg|mcg))$")
+
+
+def _split_glued(toks: list[tuple[str, float]]) -> list[tuple[str, float]]:
+    out: list[tuple[str, float]] = []
+    for t, c in toks:
+        m = _GLUED_RE.match(t)
+        out.extend([(m.group(1), c), (m.group(2), c)] if m else [(t, c)])
+    return out
+
+
+# M23: the token right after "Vitamin" when OCR read the letter as a digit ("Vitamin 86" = B6, "Vitamin 812" = B12, "Vitamin 03"
+# = D3, "©" = C). Exact tokens only; B6 and B12 stay distinct; anything else (e.g. "Vitamin 8") is left as read. A fixed name
+# is trusted only with a confident, regime-consistent printed %DV (else `ocr_name_fix_unconfirmed`); "€" is not mapped.
+VITAMIN_DESIGNATOR_FIX = {"©": "C", "03": "D3", "02": "D2", "0": "D", "81": "B1", "82": "B2", "83": "B3", "85": "B5", "86": "B6", "87": "B7",
+                          "89": "B9", "812": "B12"}
+
+
+def _fix_vitamin_designator(toks: list[tuple[str, float]]) -> tuple[list[tuple[str, float]], bool]:
+    out, fixed = list(toks), False
+    for i in range(len(out) - 1):
+        if out[i][0].lower() == "vitamin" and out[i + 1][0] in VITAMIN_DESIGNATOR_FIX and i + 2 < len(out):
+            out[i + 1] = (VITAMIN_DESIGNATOR_FIX[out[i + 1][0]], out[i + 1][1])
+            fixed = True
+    return out, fixed
 
 
 def _left_percent_row(toks: list[tuple[str, float]]) -> _Parsed | None:
@@ -273,7 +324,7 @@ def restart_indices(ws: list[Word]) -> list[int]:
             if seen_name:
                 seen_value = True
             continue
-        if not _alpha_start(t) or _norm_unit(low) is not None or low in ("dfe", "rae", "less", "than", "dv", "daily", "value"):
+        if not _alpha_start(t) or _norm_unit(low) is not None or _fix_unit(low) is not None or low in ("dfe", "rae", "less", "than", "dv", "daily", "value"):
             continue
         if seen_name and seen_value:
             if includes and low == "added":
@@ -327,10 +378,14 @@ def find_boundaries(line_words: list[list[Word]]) -> list[int]:
 
 
 def _overlapping(ws: list[Word]) -> bool:
-    """Two words sharing most of their x extent on one line => two printed lines were merged by line clustering."""
+    """Two words sharing most of their x extent on one line => two printed lines were merged by line clustering.
+    M23 exception: two digit-free (name) words at the same height (centres <= 0.25 of the smaller height apart) are a Tesseract
+    box-width artefact of small, blurred text ("Pantothenic" / "Acid"), not a merged line; a value word is never exempt."""
     for a, b in zip(ws, ws[1:]):
         ov = min(a.left + a.width, b.left + b.width) - max(a.left, b.left)
-        if ov > 0.5 * min(a.width, b.width):
+        dy = abs((a.top + a.height / 2) - (b.top + b.height / 2))
+        same_line_names = dy <= 0.25 * min(a.height, b.height) and not any(c.isdigit() for c in a.text + b.text)
+        if ov > 0.5 * min(a.width, b.width) and not same_line_names:
             return True
     return False
 
@@ -594,7 +649,7 @@ def _tol(line_words: list[list[Word]]) -> float:
     return max(4.0, 0.8 * _median([float(w.height) for ws in line_words for w in ws]))
 
 
-SEGMENT_FLAGS = {"segment_straddle", "overlapping_words", "segment_ambiguous", "dv_position_ambiguous"}
+SEGMENT_FLAGS = {"segment_straddle", "overlapping_words", "segment_ambiguous", "dv_position_ambiguous", "split_number_ambiguous"}
 _TO_G = {"g": 1.0, "mg": 1e-3, "mcg": 1e-6}
 MAX_G_PER_SERVING = 1000.0  # heuristic bound when the serving mass is not printed
 MAX_KCAL_PER_SERVING = 5000.0
@@ -668,13 +723,15 @@ def _resolve_header(sv_hits: list[tuple[float | None, bool, list[str], str]], sz
     return servings, size
 
 
-def parse_panel(words: list[Word], lines: list[Line]) -> tuple[Panel, Signals]:
+def parse_panel(words: list[Word], lines: list[Line], *, side_by_side: bool = True) -> tuple[Panel, Signals]:
+    """``side_by_side=False`` (M23): the words are already ONE column (a two-column panel OCRed per column and stacked, see
+    layout.py), so no side-by-side segment boundaries are searched."""
     sig = Signals()
     servings_hits: dict[int, list[tuple[float | None, bool, list[str], str]]] = {}
     size_hits: dict[int, list[ServingSize]] = {}
     header_by_seg: dict[int, list[list[Column]]] = {}
     line_words: list[list[Word]] = [[words[i] for i in ln.word_indices] for ln in lines]
-    boundaries = find_boundaries(line_words)
+    boundaries = find_boundaries(line_words) if side_by_side else []
     tol = _tol(line_words)
 
     # ---- segment every line at the panel boundaries, then recognise header kinds per segment
@@ -784,6 +841,20 @@ def parse_panel(words: list[Word], lines: list[Line]) -> tuple[Panel, Signals]:
     if ignored:
         flags.add("dv_footnote_ignored")
 
+    # ---- M23: the panel's DV regime (current 2016 rule vs pre-2016), voted only by CONFIDENT amount + %DV pairs that match exactly
+    # one regime; conflicting votes or no vote leave it undetermined (then only single-DV nutrients can be corroborated)
+    votes: set[str] = set()
+    for _u, _ws, p, _w in parsed_rows:
+        if "ocr_name_fix" in p.flags:  # an OCR-fixed name never votes (its identity is what is being checked)
+            continue
+        for g in p.groups:
+            if (g.has_amount and g.value is not None and g.amount_text is not None and g.pct is not None and not g.comparator
+                    and "ocr_unit_fix" not in g.flags and g.conf >= NUMBER_CONF_MIN and g.pct_conf >= NUMBER_CONF_MIN):
+                m = dv_matches(p.name, g.amount_text, g.value, _norm_unit(g.unit_text) or "", g.pct)
+                if len(m) == 1:
+                    votes |= m
+    regime = next(iter(votes)) if len(votes) == 1 else None
+
     # ---- emit rows
     rows: list[Row] = []
     evidence: set[str] = set()
@@ -795,6 +866,12 @@ def parse_panel(words: list[Word], lines: list[Line]) -> tuple[Panel, Signals]:
         suggested, known = lookup(p.name + (f" {p.groups[0].qualifier}" if p.groups and p.groups[0].qualifier else ""))
         name = p.name + (f" {p.groups[0].qualifier}" if p.groups and p.groups[0].qualifier else "")
         base_flags = set(p.flags) | u.flags | ({"wrapped_row"} if wrapped else set())
+        if not known:  # M23: a Supplement Facts source form "Zinc (as zinc oxide)" names the nutrient before the parenthesis
+            src = source_base(p.name)
+            if src != p.name.strip():
+                suggested, known = lookup(src + (f" {p.groups[0].qualifier}" if p.groups and p.groups[0].qualifier else ""))
+                if known:
+                    base_flags.add("name_source_form")
         if not known:
             base_flags.add("unrecognized_nutrient_name")
         # classifier evidence only (no mapping): a recognised name, ignoring a Supplement Facts source form "(as ...)"
@@ -867,7 +944,23 @@ def parse_panel(words: list[Word], lines: list[Line]) -> tuple[Panel, Signals]:
                         f.add("implausible")
                     if not g.comparator and g.pct is not None and dv_mismatch(name, g.value, unit, g.pct):
                         f.add("dv_amount_mismatch")
-                    if f & {"low_confidence_number", "implausible", "dv_amount_mismatch"}:
+                    # M23: a low-confidence amount, a unit fix or a name fix is trusted only when the row's own CONFIDENT printed %DV
+                    # independently confirms it in the panel's DV regime (dv.dv_consistent); otherwise it stays unparsed.
+                    needs = f & {"low_confidence_number", "ocr_unit_fix", "ocr_name_fix"}
+                    if needs and not f & {"implausible", "dv_amount_mismatch"}:
+                        ok = (not g.comparator and g.pct is not None and g.amount_text is not None and g.pct_conf >= NUMBER_CONF_MIN
+                              and "dv_low_confidence" not in f and dv_consistent(name, g.amount_text, g.value, unit, g.pct, regime))
+                        if ok:
+                            f.add("dv_corroborated")
+                            if "low_confidence_number" in f:
+                                f.discard("low_confidence_number")
+                                f.add("low_confidence_number_dv_corroborated")
+                        else:
+                            if "ocr_unit_fix" in f:
+                                f.add("ocr_unit_fix_unconfirmed")
+                            if "ocr_name_fix" in f:
+                                f.add("ocr_name_fix_unconfirmed")
+                    if f & {"low_confidence_number", "implausible", "dv_amount_mismatch", "ocr_unit_fix_unconfirmed", "ocr_name_fix_unconfirmed"}:
                         status, amount = "unparsed", None
                     elif g.comparator:
                         status, amount = "less_than", None

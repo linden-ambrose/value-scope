@@ -58,9 +58,32 @@ MIN_PCT_FOR_CHECK = 2.0  # rounding dominates below this
 FUZZY_CUTOFF = 0.85
 
 
+# M23: a Supplement Facts SOURCE form names the ingredient source, not a different nutrient: "(as ...)", "(from ...)", also as OCR
+# reads the parenthesis ("las", "fas", "{as", "[as", "(a s", "(2s"). Kind qualifiers ("(added)", "(soluble)", "(net)", ...) are
+# NOT source forms and are never stripped: "Sugars (added)" is not "Sugars".
+_SOURCE_RE = re.compile(r"\s*[({\[]\s*(?:as|from|a\s+s|2s|ss)\b|\s(?:[lf|]as|les)\s+(?=[A-Za-z])", re.I)
+KIND_WORDS = {"added", "soluble", "insoluble", "net", "alcohol", "alcohols", "saturated", "trans", "total", "mono", "poly",
+              "monounsaturated", "polyunsaturated", "unsaturated", "free", "natural", "naturally"}
+_PAREN_RE = re.compile(r"[({\[]([^)}\]]*)[)}\]]?")
+
+
+def source_base(name: str) -> str:
+    """Name before a source form: "Zinc (as zinc oxide)" / "Zinc las Zinc Oxide)" -> "Zinc"; anything else unchanged."""
+    return _SOURCE_RE.split(name, maxsplit=1)[0].strip()
+
+
+def _dv_base(name: str) -> str:
+    """Name for the %DV table: source form cut off; other parentheses dropped (units such as "(mcg DFE)") unless they hold a kind
+    qualifier, whose words are kept so "Fiber (soluble)" never keys as total fiber."""
+    def repl(m: re.Match) -> str:
+        inner = m.group(1)
+        return f" {inner} " if set(re.findall(r"[a-z]+", inner.lower())) & KIND_WORDS else " "
+    return _PAREN_RE.sub(repl, source_base(name))
+
+
 def dv_key(name: str) -> str | None:
     """Exact key, else a unique best fuzzy match (OCR typos such as 'Viamin E'); None when unknown or ambiguous."""
-    base = re.split(r"[({\[]", name, maxsplit=1)[0]
+    base = _dv_base(name)
     key = squash(base)
     key = re.sub(r"\b(rae|dfe|includes)\b", " ", key)
     key = re.sub(r"\bb (\d+)\b", r"b\1", key)
@@ -70,7 +93,8 @@ def dv_key(name: str) -> str | None:
         return key
     # fuzzy only for letter typos: tokens containing digits must match exactly ("vitamin b1" never becomes "vitamin b12")
     digits = [t for t in key.split() if any(c.isdigit() for c in t)]
-    pool = [k for k in DV if [t for t in k.split() if any(c.isdigit() for c in t)] == digits]
+    kinds = set(key.split()) & KIND_WORDS  # "carbohydrate net" never fuzzily becomes "carbohydrate"
+    pool = [k for k in DV if [t for t in k.split() if any(c.isdigit() for c in t)] == digits and kinds <= set(k.split())]
     scored = sorted(((difflib.SequenceMatcher(None, key, k).ratio(), k) for k in pool), reverse=True)
     if not scored or scored[0][0] < FUZZY_CUTOFF:
         return None
@@ -90,3 +114,59 @@ def dv_mismatch(name: str, amount: float, unit: str, pct: float) -> bool:
         if 1.0 / MISMATCH_FACTOR <= ratio <= MISMATCH_FACTOR:
             return False
     return True
+
+
+DV_SLACK = 0.5  # percentage points: integer rounding of the printed %DV
+INT_REL_CAP = 0.05  # an integer amount below 100 is trusted to +-5 % at most (not +-0.5: "1 mg" is not "0.5..1.5 mg")
+REGIMES = ("current", "pre2016")  # DV[key][0] is the current (2016 rule) DV; the remaining entries are pre-2016 values
+
+
+def _regime_dvs(key: str) -> dict[str, list[tuple[float, str]]]:
+    vals = DV[key]
+    return {"current": vals[:1], "pre2016": vals[1:] or vals[:1]}
+
+
+def single_dv(key: str) -> bool:
+    """All regimes agree on this nutrient's DV (iron 18 mg, folate 400 mcg ...)."""
+    return len({v * TO_MG[u] for v, u in DV[key]}) == 1
+
+
+def dv_matches(name: str, amount_text: str, amount: float | None, unit: str, pct: float) -> set[str]:
+    """Regimes whose DV makes the printed %DV equal amount / DV, allowing only the rounding of the printed amount (half a unit
+    of its last digit; for integers below 100 at most INT_REL_CAP of the amount) and DV_SLACK points of the printed %DV."""
+    key = dv_key(name)
+    if key is None or amount is None or amount <= 0 or unit not in TO_MG or pct < MIN_PCT_FOR_CHECK:
+        return set()
+    if key.startswith("vitamin "):  # the letter designator must be read exactly ("Vitamin Be" is not Vitamin E)
+        toks = squash(source_base(name)).split()
+        if key.split()[1] not in toks and not (key == "vitamin d" and "d3" in toks):
+            return set()
+    body = amount_text.replace(",", "")
+    decimals = len(body.split(".", 1)[1]) if "." in body else 0
+    half = 0.5 * 10 ** (-decimals)
+    if decimals == 0 and amount < 100:
+        half = min(half, INT_REL_CAP * amount)
+    out: set[str] = set()
+    for regime, vals in _regime_dvs(key).items():
+        for val, u in vals:
+            ref = val * TO_MG[u]
+            lo, hi = (amount - half) * TO_MG[unit] / ref * 100.0, (amount + half) * TO_MG[unit] / ref * 100.0
+            if lo - DV_SLACK <= pct <= hi + DV_SLACK:
+                out.add(regime)
+    return out
+
+
+def dv_consistent(name: str, amount_text: str, amount: float | None, unit: str, pct: float, regime: str | None = None) -> bool:
+    """M23 corroboration: two independent printed numbers (amount, %DV) agree this tightly. With a known panel ``regime`` only
+    that regime's DV counts, and a match in BOTH regimes of a nutrient whose DVs differ is ambiguous (rejected). With no known
+    regime, only nutrients whose DV is the same in every regime can be corroborated."""
+    m = dv_matches(name, amount_text, amount, unit, pct)
+    if not m:
+        return False
+    key = dv_key(name)
+    assert key is not None
+    if single_dv(key):
+        return True
+    if len(m) > 1:
+        return False
+    return regime is not None and regime in m
