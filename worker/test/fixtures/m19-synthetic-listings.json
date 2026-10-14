@@ -1,0 +1,112 @@
+{
+ "_label": "SYNTHETIC listings and prices for M19 tests; not marketplace evidence",
+ "_note": "Bright Data-shaped search items. GTINs are the authentic M18 USDA GTINs (the nutrition side is authentic); asin, title, price, currency are invented. 'old' is delivered by an earlier snapshot, 'current' by the later one.",
+ "snapshots": {
+  "old": [
+   {
+    "asin": "B0M19SYN11",
+    "name": "Synthetic Mineral Water 1 L",
+    "brand": "SynthCo",
+    "final_price": 2.0,
+    "currency": "USD",
+    "gtin": "0068274347368"
+   }
+  ],
+  "current": [
+   {
+    "asin": "B0M19SYN01",
+    "name": "Synthetic Basil Mineral Water 500 ml",
+    "brand": "SynthCo",
+    "final_price": 2.5,
+    "currency": "USD",
+    "gtin": "850013362035"
+   },
+   {
+    "asin": "B0M19SYN02",
+    "name": "Synthetic Mood Drink Pack of 12, 12 fl oz",
+    "brand": "SynthCo",
+    "final_price": 24.0,
+    "currency": "USD",
+    "gtin": "850019179767"
+   },
+   {
+    "asin": "B0M19SYN03",
+    "name": "Synthetic Mineral Water 6 x 360 ml",
+    "brand": "SynthCo",
+    "final_price": 9.0,
+    "currency": "USD",
+    "gtin": "0068274347368"
+   },
+   {
+    "asin": "B0M19SYN04",
+    "name": "Synthetic Pumpkin Seeds 16 oz",
+    "brand": "SynthCo",
+    "final_price": 8.0,
+    "currency": "USD",
+    "gtin": "799137203728"
+   },
+   {
+    "asin": "B0M19SYN05",
+    "name": "Synthetic Vitamin Gummies 60 count",
+    "brand": "SynthCo",
+    "final_price": 12.0,
+    "currency": "USD",
+    "gtin": "651433691565"
+   },
+   {
+    "asin": "B0M19SYN06",
+    "name": "Synthetic Basil Mineral Water 500 ml",
+    "brand": "SynthCo",
+    "final_price": 2.0,
+    "currency": "USD"
+   },
+   {
+    "asin": "B0M19SYN07",
+    "name": "Synthetic Basil Mineral Water 1 L",
+    "brand": "SynthCo",
+    "final_price": 3.5,
+    "currency": "USD",
+    "gtin": "850013362036"
+   },
+   {
+    "asin": "B0M19SYN08",
+    "name": "Synthetic Basil Mineral Water 4 x 500 ml",
+    "brand": "SynthCo",
+    "final_price": 9.0,
+    "currency": "USD",
+    "gtin": "850013362035"
+   },
+   {
+    "asin": "B0M19SYN09",
+    "name": "Synthetic Assorted Snack Variety Pack",
+    "brand": "SynthCo",
+    "final_price": 15.0,
+    "currency": "USD",
+    "gtin": "092825756699"
+   },
+   {
+    "asin": "B0M19SYN10",
+    "name": "Synthetic Mood Drink 500 ml",
+    "brand": "SynthCo",
+    "final_price": 3.0,
+    "currency": "EUR",
+    "gtin": "850019179767"
+   },
+   {
+    "asin": "B0M19SYN12",
+    "name": "Synthetic Pumpkin Seeds 2 lb",
+    "brand": "SynthCo",
+    "currency": "USD",
+    "gtin": "799137203728"
+   },
+   {
+    "asin": "B0M19SYN13",
+    "name": "Synthetic Mood Drink 360 ml",
+    "brand": "SynthCo",
+    "final_price": 3.0,
+    "currency": "USD",
+    "gtin": "850019179767"
+   }
+  ]
+ }
+}

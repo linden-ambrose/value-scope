@@ -5,6 +5,7 @@ import { normalizePrice, normalizeRecord, parseNutrientValue, sanitizeJson, LIMI
 import type { NormalizeContext } from "../../../../src/providers/search";
 import { parseEmbeddedNutrition } from "../../../../src/providers/search";
 import type { ProductId } from "@valuescope/contracts";
+import { netOf, packCountOf } from "../../../../src/domain/ranking";
 
 const T = 1_700_000_000_000 as EpochMs;
 const ctx = (pages: number, ordinal = 0): NormalizeContext => ({
@@ -137,6 +138,41 @@ describe("price edge cases", () => {
     expect(eu.state === "verified" && eu.value.amountMinor).toBe(129999);
     for (const raw of ["99999999999999999999", 1e21, "9".repeat(400), "1e5"]) {
       expect(normalizePrice(raw, "USD", T).state, String(raw).slice(0, 12)).toBe("missing");
+    }
+  });
+});
+
+describe("titles never supply package quantities (M19 decision)", () => {
+  // Title-derived package sizes failed open in three QA rounds (per-piece sizes, nutrient doses, fractions, multipacks),
+  // so the normaliser derives NO packaging from titles: every listing gets MISSING_PACKAGING until a structured package
+  // field is evidenced. Package-dependent metrics are then unrankable (never a synthesized quantity).
+  const pk = (title: string) => {
+    const o = normalizeRecord({ asin: "B0AAAAAAA1", title }, ctx(1));
+    if (o.kind !== "record") throw new Error("not a record");
+    const p = o.record.packaging;
+    const count = packCountOf(p);
+    return { o, p, net: netOf(p, count) };
+  };
+  const TITLES = [
+    // QA rounds 1-3 failure examples
+    "Protein Bars, 12 Count, 1.76 oz", "Quest Protein Bar, 21g Protein, 12 Count", "Pack of 12, 20g Protein", "Chips 1 oz bags x40",
+    "Vegan Protein Powder - 21g Plant Based Protein", "Protein Bar, 20gm Protein, Pack of 12", "Creatine Monohydrate 5000mg",
+    "Granola Bars, 1.49 oz, 12 Bars", "Chocolate, 0.5 oz, 24 Pieces", "Snack Variety Pack, 1 oz",
+    "Beef Jerky 1/2 lb", "Organic Whole Milk, 1/2 Gallon", "Melatonin 10mg", "Whey Isolate 25g", "Spring Water 16.9 fl oz, Bottle of 24",
+    "Sparkling Water 12 fl oz (24)", "Peanut Butter Powder 2 tbsp", "Lemonade Drink Mix, Makes 8 Quarts",
+    // formerly accepted simple sizes: also no packaging now
+    "Whey Protein Powder, 2 lb", "Mineral Water 500 ml", "Pumpkin Seeds 16 oz",
+  ];
+  it.each(TITLES)("no packaging cue and no net quantity: %s", (t) => {
+    const { p, net } = pk(t);
+    expect(p.cues).toEqual([]);
+    for (const f of [p.packCount, p.unitNetQuantity, p.totalNetQuantity, p.servingsPerPackage, p.pieceCount]) expect(f.state).toBe("missing");
+    expect(net.ok).toBe(false);
+  });
+  it("title nutrient claims never populate nutrition measurements", () => {
+    for (const t of ["Quest Protein Bar, 21g Protein, 12 Count", "Electrolyte Drink, 300mg Potassium, 16.9 fl oz", "Melatonin 10mg"]) {
+      const { o } = pk(t);
+      expect(o.kind === "record" && o.record.embeddedNutrition, t).toBeNull();
     }
   });
 });

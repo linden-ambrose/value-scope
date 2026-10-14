@@ -1,0 +1,3357 @@
+{
+ "_label": "SYNTHETIC prices and listings, AUTHENTIC USDA nutrition (M18 captures); pipeline proof, not marketplace evidence",
+ "numerator=magnesium&denominator=price|higher_is_better": {
+  "metric": {
+   "numerator": "magnesium",
+   "denominator": "price",
+   "direction": "higher_is_better",
+   "unit": "mg per USD",
+   "label": "Magnesium per dollar"
+  },
+  "counts": {
+   "ranked": 0,
+   "unrankable": 13,
+   "total": 13
+  },
+  "ranked": [],
+  "unrankable": [
+   {
+    "asin": "B0M19SYN01",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN02",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN03",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN04",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN05",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN06",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN07",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN08",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN09",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN10",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "incomparable_currency"
+    ]
+   },
+   {
+    "asin": "B0M19SYN11",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN12",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN13",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   }
+  ]
+ },
+ "numerator=magnesium&denominator=price|lower_is_better": {
+  "metric": {
+   "numerator": "magnesium",
+   "denominator": "price",
+   "direction": "lower_is_better",
+   "unit": "mg per USD",
+   "label": "Magnesium per dollar"
+  },
+  "counts": {
+   "ranked": 0,
+   "unrankable": 13,
+   "total": 13
+  },
+  "ranked": [],
+  "unrankable": [
+   {
+    "asin": "B0M19SYN01",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN02",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN03",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN04",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN05",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN06",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN07",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN08",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN09",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN10",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "incomparable_currency"
+    ]
+   },
+   {
+    "asin": "B0M19SYN11",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN12",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN13",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   }
+  ]
+ },
+ "numerator=potassium&denominator=price|higher_is_better": {
+  "metric": {
+   "numerator": "potassium",
+   "denominator": "price",
+   "direction": "higher_is_better",
+   "unit": "mg per USD",
+   "label": "Potassium per Price"
+  },
+  "counts": {
+   "ranked": 0,
+   "unrankable": 13,
+   "total": 13
+  },
+  "ranked": [],
+  "unrankable": [
+   {
+    "asin": "B0M19SYN01",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN02",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN03",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN04",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN05",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN06",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN07",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN08",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN09",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN10",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "incomparable_currency"
+    ]
+   },
+   {
+    "asin": "B0M19SYN11",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN12",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN13",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   }
+  ]
+ },
+ "numerator=potassium&denominator=price|lower_is_better": {
+  "metric": {
+   "numerator": "potassium",
+   "denominator": "price",
+   "direction": "lower_is_better",
+   "unit": "mg per USD",
+   "label": "Potassium per Price"
+  },
+  "counts": {
+   "ranked": 0,
+   "unrankable": 13,
+   "total": 13
+  },
+  "ranked": [],
+  "unrankable": [
+   {
+    "asin": "B0M19SYN01",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN02",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN03",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN04",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN05",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN06",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN07",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN08",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN09",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN10",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "incomparable_currency"
+    ]
+   },
+   {
+    "asin": "B0M19SYN11",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN12",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN13",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per USD",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "potassium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   }
+  ]
+ },
+ "numerator=magnesium&denominator=sodium|higher_is_better": {
+  "metric": {
+   "numerator": "magnesium",
+   "denominator": "sodium",
+   "direction": "higher_is_better",
+   "unit": "mg per mg",
+   "label": "Magnesium per sodium"
+  },
+  "counts": {
+   "ranked": 5,
+   "unrankable": 8,
+   "total": 13
+  },
+  "ranked": [
+   {
+    "asin": "B0M19SYN01",
+    "status": "ranked",
+    "rank": 1,
+    "value": 3.3333333333333335,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 10,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 3,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "asin": "B0M19SYN08",
+    "status": "ranked",
+    "rank": 2,
+    "value": 3.3333333333333335,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 10,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 3,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "asin": "B0M19SYN02",
+    "status": "ranked",
+    "rank": 3,
+    "value": 1.6666666666666667,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "asin": "B0M19SYN10",
+    "status": "ranked",
+    "rank": 4,
+    "value": 1.6666666666666667,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "asin": "B0M19SYN13",
+    "status": "ranked",
+    "rank": 5,
+    "value": 1.6666666666666667,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "asin": "B0M19SYN03",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 23,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     "zero_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN04",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN05",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN06",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN07",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN09",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN11",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 23,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     "zero_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN12",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   }
+  ]
+ },
+ "numerator=magnesium&denominator=sodium|lower_is_better": {
+  "metric": {
+   "numerator": "magnesium",
+   "denominator": "sodium",
+   "direction": "lower_is_better",
+   "unit": "mg per mg",
+   "label": "Magnesium per sodium"
+  },
+  "counts": {
+   "ranked": 5,
+   "unrankable": 8,
+   "total": 13
+  },
+  "ranked": [
+   {
+    "asin": "B0M19SYN02",
+    "status": "ranked",
+    "rank": 1,
+    "value": 1.6666666666666667,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "asin": "B0M19SYN10",
+    "status": "ranked",
+    "rank": 2,
+    "value": 1.6666666666666667,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "asin": "B0M19SYN13",
+    "status": "ranked",
+    "rank": 3,
+    "value": 1.6666666666666667,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 15,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 9,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "asin": "B0M19SYN01",
+    "status": "ranked",
+    "rank": 4,
+    "value": 3.3333333333333335,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 10,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 3,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   },
+   {
+    "asin": "B0M19SYN08",
+    "status": "ranked",
+    "rank": 5,
+    "value": 3.3333333333333335,
+    "unit": "mg per mg",
+    "verification": "verified",
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 10,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 3,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": []
+   }
+  ],
+  "unrankable": [
+   {
+    "asin": "B0M19SYN03",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 23,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     "zero_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN04",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN05",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN06",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN07",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN09",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN11",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": 23,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": 0,
+      "unit": "mg",
+      "basis": "per_100ml",
+      "verification": "verified",
+      "source": "usda_fdc"
+     }
+    ],
+    "reasons": [
+     "zero_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN12",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "mg per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "sodium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_numerator"
+    ]
+   }
+  ]
+ },
+ "numerator=price&denominator=magnesium|higher_is_better": {
+  "metric": {
+   "numerator": "price",
+   "denominator": "magnesium",
+   "direction": "higher_is_better",
+   "unit": "USD per mg",
+   "label": "Price per Magnesium"
+  },
+  "counts": {
+   "ranked": 0,
+   "unrankable": 13,
+   "total": 13
+  },
+  "ranked": [],
+  "unrankable": [
+   {
+    "asin": "B0M19SYN01",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN02",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN03",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN04",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN05",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN06",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN07",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN08",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN09",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN10",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "incomparable_currency"
+    ]
+   },
+   {
+    "asin": "B0M19SYN11",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN12",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "missing_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN13",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   }
+  ]
+ },
+ "numerator=price&denominator=magnesium|lower_is_better": {
+  "metric": {
+   "numerator": "price",
+   "denominator": "magnesium",
+   "direction": "lower_is_better",
+   "unit": "USD per mg",
+   "label": "Price per Magnesium"
+  },
+  "counts": {
+   "ranked": 0,
+   "unrankable": 13,
+   "total": 13
+  },
+  "ranked": [],
+  "unrankable": [
+   {
+    "asin": "B0M19SYN01",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN02",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN03",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN04",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN05",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN06",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN07",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "no_nutrition_match"
+    ]
+   },
+   {
+    "asin": "B0M19SYN08",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN09",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "missing_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN10",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "incomparable_currency"
+    ]
+   },
+   {
+    "asin": "B0M19SYN11",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "package_quantity_unverified"
+    ]
+   },
+   {
+    "asin": "B0M19SYN12",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "price_unavailable",
+     "missing_denominator"
+    ]
+   },
+   {
+    "asin": "B0M19SYN13",
+    "status": "unrankable",
+    "rank": null,
+    "value": null,
+    "unit": "USD per mg",
+    "verification": null,
+    "operands": [
+     {
+      "role": "numerator",
+      "key": "price",
+      "amount": null,
+      "unit": "USD",
+      "basis": null,
+      "verification": null,
+      "source": null
+     },
+     {
+      "role": "denominator",
+      "key": "magnesium",
+      "amount": null,
+      "unit": "mg",
+      "basis": null,
+      "verification": null,
+      "source": null
+     }
+    ],
+    "reasons": [
+     "package_quantity_unverified"
+    ]
+   }
+  ]
+ }
+}
