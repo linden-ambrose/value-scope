@@ -196,6 +196,12 @@ class CandidateInfo(_M):
     chosen: bool
     reason: str
     classification: Literal["likely_label", "uncertain", "other"] | None = None
+    # M22: chosen OCR variant of this crop, the number of OCR calls spent on it, its bounded variant quality and crop evidence
+    variant: str | None = None
+    psm: int | None = None
+    ocr_calls: int = 0
+    quality: float | None = None
+    evidence: dict[str, int | float | bool | str | None] | None = None
 
 
 class CropInfo(_M):
@@ -207,6 +213,11 @@ class CropInfo(_M):
     rotation_deg: float
     warp: Literal["none", "perspective"]
     scale: float
+    # M22: OCR variant provenance (transform of the preprocessed crop, Tesseract psm, ordered transforms applied, variants tried)
+    variant: str | None = None
+    psm: int | None = None
+    transforms: list[str] | None = None
+    variants_tried: int | None = None
 
 
 class ExtraPanel(_M):
@@ -236,6 +247,7 @@ class ImageResult(_M):
     candidates: list[CandidateInfo] | None = None  # M21: only present when a localizer ran
     crop: CropInfo | None = None  # M21: set when the chosen panel is a crop (not the whole image)
     extra_panels: list[ExtraPanel] | None = None  # M21
+    ocr_calls: int | None = None  # M22: Tesseract/fixture OCR calls spent on this image (whole image + crop variants)
 
 
 class ConflictValue(_M):

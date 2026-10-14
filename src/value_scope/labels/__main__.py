@@ -8,7 +8,8 @@ from pathlib import Path
 from .inputs import DEFAULT_MAX_BYTES, DEFAULT_MAX_IMAGES, DEFAULT_MAX_PIXELS, InputError
 from .ocr import DEFAULT_PSM
 from .localize import DEFAULT_MAX_CANDIDATES
-from .pipeline import DEFAULT_MAX_IMAGE_S, DEFAULT_MAX_TOTAL_S, DEFAULT_TIMEOUT_S, run, to_json
+from .ocr import DEFAULT_MAX_VARIANTS
+from .pipeline import DEFAULT_MAX_IMAGE_S, DEFAULT_MAX_OCR_CALLS, DEFAULT_MAX_TOTAL_S, DEFAULT_TIMEOUT_S, run, to_json
 
 DEFAULT_MAX_OUTPUT_BYTES = 100_000_000
 
@@ -36,6 +37,10 @@ def build_parser() -> argparse.ArgumentParser:
                    help="panel localisation: opencv = detect+crop candidate panels (in addition to the whole image); auto = opencv for tesseract, none for fixture")
     p.add_argument("--max-candidates", type=int, default=DEFAULT_MAX_CANDIDATES, help="cap on crop candidates per image (default %(default)s)")
     p.add_argument("--max-image-s", type=float, default=DEFAULT_MAX_IMAGE_S, help="wall-clock budget for the crop passes of one image (default %(default)s)")
+    p.add_argument("--max-ocr-calls-per-image", type=int, default=DEFAULT_MAX_OCR_CALLS,
+                   help="cap on OCR calls per image, whole-image pass included (localize opencv) (default %(default)s)")
+    p.add_argument("--max-variants", type=int, default=DEFAULT_MAX_VARIANTS,
+                   help="cap on OCR variants per candidate crop (psm/contrast/scale/threshold) (default %(default)s)")
     p.add_argument("--generated-at", help="optional timestamp string copied into the output (omitted otherwise)")
     return p
 
@@ -43,8 +48,8 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     a = parser.parse_args(argv)
-    if a.max_images < 1 or a.max_pixels < 1 or a.max_bytes < 1 or a.max_output_bytes < 1 or a.timeout_s <= 0 or a.max_total_s <= 0 or not 0 <= a.psm <= 13 or a.max_candidates < 0 or a.max_image_s <= 0:
-        parser.error("--max-images/--max-pixels/--max-bytes/--max-output-bytes must be >= 1, --timeout-s/--max-total-s > 0, --psm within 0..13")
+    if a.max_images < 1 or a.max_pixels < 1 or a.max_bytes < 1 or a.max_output_bytes < 1 or a.timeout_s <= 0 or a.max_total_s <= 0 or not 0 <= a.psm <= 13 or a.max_candidates < 0 or a.max_image_s <= 0 or a.max_ocr_calls_per_image < 1 or a.max_variants < 1:
+        parser.error("--max-images/--max-pixels/--max-bytes/--max-output-bytes must be >= 1, --timeout-s/--max-total-s > 0, --psm within 0..13, --max-ocr-calls-per-image/--max-variants >= 1")
     if a.engine == "fixture" and not a.fixture_dir:
         parser.error("--engine fixture requires --fixture-dir")
     if a.fixture_dir and not Path(a.fixture_dir).is_dir():
@@ -56,6 +61,7 @@ def main(argv: list[str] | None = None) -> int:
             Path(a.input), engine=a.engine, fixture_dir=Path(a.fixture_dir) if a.fixture_dir else None, max_images=a.max_images,
             max_pixels=a.max_pixels, max_bytes=a.max_bytes, timeout_s=a.timeout_s, psm=a.psm, generated_at=a.generated_at,
             max_total_s=a.max_total_s, localize=a.localize, max_candidates=a.max_candidates, max_image_s=a.max_image_s,
+            max_ocr_calls_per_image=a.max_ocr_calls_per_image, max_variants=a.max_variants,
         )
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)

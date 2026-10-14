@@ -8,6 +8,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+import cv2
+import numpy as np
 from PIL import Image
 from pydantic import BaseModel, ConfigDict, ValidationError
 
@@ -91,3 +93,39 @@ def load_fixture(fixture_dir: Path, sha256: str, filename: str) -> tuple[list[Wo
                 raise OcrError("fixture_invalid", f"fixture {p.name} is not a valid word list: {exc.__class__.__name__}") from exc
             return fx.words, p.relative_to(fixture_dir).as_posix()
     raise OcrError("fixture_not_found", f"no fixture for sha256 {sha256[:12]}... or filename {base}")
+
+
+# ---------------------------------------------------------------- M22: bounded OCR variants for candidate crops
+# A crop is OCRed with at most ``max_variants`` deterministic variants, in this order (the first one is exactly the M21 crop pass):
+#   0 base psm=<--psm>   1 base psm=4 (single column of variable-size text: large headings)   2 base psm=11 (sparse text)
+#   3 small text (median word height < SMALL_TEXT_PX processed px): 2x upscale, psm=<--psm>; otherwise Otsu threshold, psm=<--psm>
+# "base" is the M20 preprocess output (EXIF, grayscale, autocontrast, bounded upscale). Variants never change parser rules.
+DEFAULT_MAX_VARIANTS = 4
+SMALL_TEXT_PX = 20
+MAX_VARIANT_PIXELS = 12_000_000
+
+
+def variant_plan(psm: int, small_text: bool) -> list[tuple[str, int]]:
+    last = ("upscale_2x", psm) if small_text else ("otsu", psm)
+    plan: list[tuple[str, int]] = [("base", psm)]
+    for v in (("base", 4), ("base", 11), last):
+        if v not in plan:
+            plan.append(v)
+    return plan
+
+
+def variant_feasible(im: Image.Image, transform: str) -> bool:
+    """False when the variant cannot be rendered within the pixel cap (the pipeline then skips it without an OCR call)."""
+    return not (transform == "upscale_2x" and im.size[0] * im.size[1] * 4 > MAX_VARIANT_PIXELS)
+
+
+def render_variant(im: Image.Image, transform: str) -> tuple[Image.Image, float]:
+    """(image, extra scale factor relative to the preprocessed crop)."""
+    if transform == "upscale_2x":
+        if im.size[0] * im.size[1] * 4 > MAX_VARIANT_PIXELS:
+            return im, 1.0
+        return im.resize((im.size[0] * 2, im.size[1] * 2), Image.Resampling.LANCZOS), 2.0
+    if transform == "otsu":
+        _, th = cv2.threshold(np.asarray(im.convert("L")), 0, 255, cv2.THRESH_BINARY | cv2.THRESH_OTSU)
+        return Image.fromarray(th), 1.0
+    return im, 1.0
