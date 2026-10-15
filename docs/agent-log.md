@@ -423,3 +423,16 @@ M13 QA: Opus FAIL (D1 parenthetical guessing, D2 per_unit pack count) -> fixed (
 | Independent QA | qa | opus | GLiDE live a7eea7ae276f (critical via data_corruption) |
 - Overseer benchmark: dev p0 27/78 -> t2 33/78 (D2 5->11, D3 5->3), 0 wrong, 0/12 FP, servings 5/6, mean 3.0 -> 5.7 s, 4 Paddle reads, ~1.17 GB peak; prior-eval 10/13 unchanged (no trigger fired). GO on all frozen criteria. Labels 522 passed, vitest 18, typecheck clean; developer full pytest 2139 passed/2 xfailed.
 - QA PASS (qualified), review record fresh for code+tests; doc p95/trigger wording/unavailable-signal corrected by the Overseer after review (docs only); residual lows documented.
+
+### M27 (label-first product pipeline + eligibility gate; local) — STOPPED at QA FAIL
+- Start: M26 committed `8805c28`, clean. Image set changed (Nature Made at 1500 px; Muscle Milk replaced by 4 new images whose only panel is a different variant). Product manifest/truth and eligibility rules fixed before evaluation (docs/m27-plan.md).
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Product CLI, ranking/crop, PaddleOCR primary extraction, eligibility gate, TS gate module (unwired), tests | nutrition-developer (resumed M26 agent) | opus | GLiDE live 78ff6daed48d |
+| Independent QA | qa | opus | GLiDE live d28161889713 (critical via data_corruption) |
+- Overseer re-run: 9/9 states, 0 false eligibility, 29/54 rows, 0 wrong, 198 s, 1.36 GB. Developer: labels 548, full pytest 2165 passed/2 xfailed, vitest 26, typecheck clean.
+- QA FAIL: crop extension can import a neighbouring panel's serving size into a label_usable product (synthetic repro); medium flavor-check gaps; low TS seam gaps. No further cycle without user authorisation. Results + enforcement boundary added to docs/m27-plan.md by the Overseer (docs only).
+- M27 correction cycle (user clarification: one panel per image; nutrition-developer/opus resumed, interrupted once by an API session limit): crop extension upward-only + strip refusals + multiple_panels_unsupported; variant check rework; TS gate hardening; image ownership flag; single-read trust measured and rejected (29 -> 29). Overseer re-run: 9/9 states, 29/54, 0 wrong; labels 575, vitest 33, typecheck clean; developer full pytest 2192 passed/2 xfailed.
+- QA re-review (Opus, d28161889713): FAIL — D1 the flavor-phrase stripping on title lines creates false label_usable (synthetic repro). Stopped per user instruction (one cycle). Details in docs/m27-plan.md.
+- M27 policy change (user): flavor / net-weight differences are non-blocking diagnostics, never eligibility reasons. Small policy edit made directly by the Overseer (product.py eligibility block + docstrings, test_labels_m27.py wrong-variant test rewritten as positive tests, one TS test example). Labels 581 passed; vitest m27+m20 33 passed; tsc clean. Re-run: 8 usable / 1 no_label, previous 29/54 unchanged, Muscle Milk 20/31 correct, 0 wrong. Sent to independent QA.
+- M27 policy-change QA (Opus, e0a010ff2ea5): PASS; M27 closed. Cosmetic residual: stale variant_mismatch example in label-eligibility.ts:23 doc comment.

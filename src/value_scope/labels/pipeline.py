@@ -405,7 +405,7 @@ def _finish_crop(ent: dict) -> None:
 
 def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: float, psm: int, localizer_name: str = "none",
              max_candidates: int = DEFAULT_MAX_CANDIDATES, max_image_s: float = DEFAULT_MAX_IMAGE_S,
-             max_ocr_calls: int = DEFAULT_MAX_OCR_CALLS, max_variants: int = DEFAULT_MAX_VARIANTS, hybrid=None):
+             max_ocr_calls: int = DEFAULT_MAX_OCR_CALLS, max_variants: int = DEFAULT_MAX_VARIANTS, hybrid=None, capture: dict | None = None):
     assert e.data is not None and e.sha256 is not None
     try:
         im, pre = preprocess(e.data)
@@ -548,6 +548,8 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
         _apply_crop_disputes(best["panel"], best["box"], crops)
         for x in extra:
             _apply_crop_disputes(x["panel"], x["box"], crops)
+    if capture is not None:  # M27 label-first product mode: internal state for crop reuse (never serialized; output unchanged)
+        capture.update(entries=entries, best=best, extra=extra, im=im, pre=pre, original=original)
     hyb, trace = None, None
     if hybrid is not None:  # M26 (experimental, benchmark only): Tesseract-first hybrid on the finished Tesseract result
         from .hybrid import apply as hybrid_apply
