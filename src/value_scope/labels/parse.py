@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 
 from .dv import dv_consistent, dv_key, dv_matches, dv_mismatch, source_base
 from .models import BBox, Column, IgnoredText, Line, Panel, Row, SegmentHeader, ServingSize, ServingsPerContainer, Word
-from .names import lookup, nutrient_key, squash
+from .names import fuzzy_name, lookup, nutrient_key, squash
 
 LOW_CONF = 50.0  # uncalibrated: below this a token is flagged ``low_confidence_ocr``
 # HEURISTIC, UNCALIBRATED (a handful of practice photos only): a number/unit/percent token below this OCR confidence is not
@@ -28,6 +28,10 @@ PCT_RE = re.compile(rf"^({_BODY})%$")
 SERVINGS_WORDS = r"(?:container|package|pkg|bottle|can|box|bag|pouch|jar|tub)"
 # approximate markers; "~" has no word boundary, "approx." ends in a dot
 ABOUT = r"(?:\b(?:approximately|approx\.?|about|around)(?=\s|\d|$)|~)"
+
+
+# M24: a wrapped name ("Total" / "Carbohydrate 4g") may sit up to this many line heights below its first line (was < 1.0)
+WRAP_GAP_FACTOR = 1.25
 
 
 # ---------------------------------------------------------------- line clustering
@@ -156,6 +160,10 @@ def parse_row_tokens(tokens: list[Word]) -> _Parsed | None:
             name_end = i
             break
     name = " ".join(t for t, _ in toks[:name_end]).strip(" :")
+    bracket_fixed = False
+    if re.search(r"[{\[][^)}\]]*[)}\]]|\([^)}\]]*[}\]]", name):  # M24: OCR bracket glyphs of a "(...)" pair
+        fixed_name = re.sub(r"[{\[]", "(", re.sub(r"[}\]]", ")", name))
+        bracket_fixed, name = fixed_name != name, fixed_name
     if not any(c.isalpha() for c in name):
         return None
     rest = toks[name_end:]
@@ -230,6 +238,8 @@ def parse_row_tokens(tokens: list[Word]) -> _Parsed | None:
         i += 1
     if name_fixed:
         flags.add("ocr_name_fix")
+    if bracket_fixed:
+        flags.add("ocr_bracket_normalised")
     # M23: "1 8 mg" is one number split by OCR (1.8) or two columns; a bare unitless number right before another amount is
     # never resolved by guessing (Calories legitimately print unitless numbers)
     if not squash(name).startswith("calories") and any(
@@ -790,7 +800,7 @@ def parse_panel(words: list[Word], lines: list[Line], *, side_by_side: bool = Tr
         if nk is not None and kinds[nk] == "other" and len(ws) <= 4 and (p is None or not p.groups):
             nu = units[nk]
             gap = _union(nu.words).top - (_union(ws).top + _union(ws).height)
-            if gap < _union(ws).height:
+            if gap <= WRAP_GAP_FACTOR * _union(ws).height:
                 nxt_alone = parse_row_tokens(nu.words)
                 joined = parse_row_tokens(ws + nu.words)
                 a_known = p is not None and lookup(p.name)[1]
@@ -847,6 +857,8 @@ def parse_panel(words: list[Word], lines: list[Line], *, side_by_side: bool = Tr
     for _u, _ws, p, _w in parsed_rows:
         if "ocr_name_fix" in p.flags:  # an OCR-fixed name never votes (its identity is what is being checked)
             continue
+        if not (lookup(p.name)[1] or lookup(source_base(p.name))[1]):  # M24: only exactly read nutrient names vote
+            continue
         for g in p.groups:
             if (g.has_amount and g.value is not None and g.amount_text is not None and g.pct is not None and not g.comparator
                     and "ocr_unit_fix" not in g.flags and g.conf >= NUMBER_CONF_MIN and g.pct_conf >= NUMBER_CONF_MIN):
@@ -872,11 +884,18 @@ def parse_panel(words: list[Word], lines: list[Line], *, side_by_side: bool = Tr
                 suggested, known = lookup(src + (f" {p.groups[0].qualifier}" if p.groups and p.groups[0].qualifier else ""))
                 if known:
                     base_flags.add("name_source_form")
+        if not known:  # M24: an OCR-mangled but unambiguous nutrient name (hint only; the row then needs a confirming %DV)
+            src = source_base(p.name)
+            fixed = fuzzy_name(src)
+            if fixed is not None:
+                name = fixed + name[len(src):] if name.startswith(src) else fixed
+                suggested, known = lookup(fixed)
+                base_flags |= {"ocr_name_fuzzy"} | ({"name_source_form"} if src != p.name.strip() else set())
         if not known:
             base_flags.add("unrecognized_nutrient_name")
         # classifier evidence only (no mapping): a recognised name, ignoring a Supplement Facts source form "(as ...)"
         base_name = re.split(r"[({\[]", p.name, maxsplit=1)[0]
-        if p.groups and (known or lookup(base_name)[1]):
+        if p.groups and "ocr_name_fuzzy" not in base_flags and (known or lookup(base_name)[1]):  # a repaired name is no evidence
             evidence.add(squash(base_name if not known else name))
         untrusted_segment = bool(base_flags & SEGMENT_FLAGS)
         groups = p.groups
@@ -946,7 +965,7 @@ def parse_panel(words: list[Word], lines: list[Line], *, side_by_side: bool = Tr
                         f.add("dv_amount_mismatch")
                     # M23: a low-confidence amount, a unit fix or a name fix is trusted only when the row's own CONFIDENT printed %DV
                     # independently confirms it in the panel's DV regime (dv.dv_consistent); otherwise it stays unparsed.
-                    needs = f & {"low_confidence_number", "ocr_unit_fix", "ocr_name_fix"}
+                    needs = f & {"low_confidence_number", "ocr_unit_fix", "ocr_name_fix", "ocr_name_fuzzy"}
                     if needs and not f & {"implausible", "dv_amount_mismatch"}:
                         ok = (not g.comparator and g.pct is not None and g.amount_text is not None and g.pct_conf >= NUMBER_CONF_MIN
                               and "dv_low_confidence" not in f and dv_consistent(name, g.amount_text, g.value, unit, g.pct, regime))
@@ -958,7 +977,7 @@ def parse_panel(words: list[Word], lines: list[Line], *, side_by_side: bool = Tr
                         else:
                             if "ocr_unit_fix" in f:
                                 f.add("ocr_unit_fix_unconfirmed")
-                            if "ocr_name_fix" in f:
+                            if f & {"ocr_name_fix", "ocr_name_fuzzy"}:
                                 f.add("ocr_name_fix_unconfirmed")
                     if f & {"low_confidence_number", "implausible", "dv_amount_mismatch", "ocr_unit_fix_unconfirmed", "ocr_name_fix_unconfirmed"}:
                         status, amount = "unparsed", None

@@ -116,6 +116,9 @@ def _crop_variant(cim, cpre: Preprocessing, transform: str, vpsm: int, index: in
 COLUMN_FIXED_SCALE = 4.0  # "columns_x4": small print in a column region, upscaled 4x (above the M20 3x preprocess cap)
 
 
+COLUMN_TRANSFORMS = ("columns", "columns_x4")
+
+
 def _region_words(crop_im, box: tuple[int, int, int, int], vpsm: int, *, timeout_s: float, scale: float | None = None, **kw) -> list[Word]:
     """OCR one region of the (unpreprocessed) crop; word boxes are returned in crop pixels. ``scale``: a fixed upscale
     (grayscale + autocontrast + LANCZOS, bounded by the variant pixel cap) instead of the M20 preprocess."""
@@ -271,21 +274,28 @@ def _read_value(r) -> tuple[str | None, float | None, str | None] | None:
 
 
 def _disputed(ent: dict) -> dict[str, set]:
-    """nutrient key (segment- and basis-agnostic) -> all readings, for keys that two variants of the crop read differently
-    (the set of values one variant reads for a key differs from another variant's set)."""
+    """nutrient key (segment- and basis-agnostic) -> all readings (comparator, value, unit; any confidence), for keys that two
+    variants of the crop read differently, or that one read gives two different values for the same basis. Must be computed
+    from the UN-gated reads, before any gating or row completion (M24 fix)."""
     per_run: list[dict[str, frozenset]] = []
+    out: dict[str, set] = {}
     for run_ in ent.get("runs", []):
         m: dict[str, set] = {}
+        by_basis: dict[tuple[str, str, int], set] = {}
         for r in run_["panel"].rows:
             rv = _read_value(r)
             if rv is not None:
-                m.setdefault(nutrient_key(r.name, r.suggested_nutrient_id), set()).add(rv)
+                k = nutrient_key(r.name, r.suggested_nutrient_id)
+                m.setdefault(k, set()).add(rv)
+                by_basis.setdefault((k, r.basis, r.segment_index), set()).add(rv)
+        for (k, _b, _g), vals in by_basis.items():
+            if len(vals) > 1:
+                out.setdefault(k, set()).update(vals)
         per_run.append({k: frozenset(v) for k, v in m.items()})
-    out: dict[str, set] = {}
     for k in {k for m in per_run for k in m}:
         sets = {m[k] for m in per_run if k in m}
         if len(sets) > 1:
-            out[k] = set().union(*sets)
+            out.setdefault(k, set()).update(set().union(*sets))
     return out
 
 
@@ -315,32 +325,74 @@ def _apply_crop_disputes(panel: Panel | None, box: tuple[int, int, int, int], cr
         _derive_gated(panel)
 
 
+def _merge_variant_rows(chosen: dict, runs: list[dict], raw: dict[int, dict], disputed: dict[str, set]) -> None:
+    """M24 row completion: a nutrient that the chosen read does not trust may be taken from ANOTHER likely-label read of the same
+    crop only when (a) no read of the crop, at any confidence, reads that nutrient with a different value or unit (``disputed``,
+    computed from the UN-gated reads before any gating or merge) and (b) the source read trusted the row on its own and it passes
+    the M22 crop gates against the UN-gated reads of all other variants. Agreement never lifts an untrusted row. Never from or
+    into side-by-side segmented reads. Provenance: flags ``merged_from_variant`` and ``merged_from_variant:<transform>:psm<n>``;
+    the row's ``line_index``/box are those of the source read (boxes are crop pixels in every read)."""
+    panel: Panel = chosen["panel"]
+    if panel.segment_boundaries:
+        return
+    have = {_row_key(r)[0] for r in panel.rows if r.status in _TRUSTED_ST}
+    replaced: set[int] = set()
+    for run_ in sorted(runs, key=lambda r: r["index"]):
+        if run_ is chosen or run_["panel"].segment_boundaries or run_["cls"].label != "likely_label":
+            continue
+        copy = dict(raw[id(run_)], panel=raw[id(run_)]["panel"].model_copy(deep=True))
+        _gate_crop_panel(copy, [raw[id(r)] for r in runs if r is not run_])
+        for r in copy["panel"].rows:
+            k = _row_key(r)[0]
+            if r.status not in _TRUSTED_ST or k in have or k in disputed:
+                continue
+            src = f"merged_from_variant:{run_['transform']}:psm{run_['psm']}"
+            row = r.model_copy(update={"index": 0, "flags": sorted(set(r.flags) | {"merged_from_variant", src})})
+            # an untrusted row of the chosen read for the same nutrient is superseded (kept nowhere twice)
+            old = next((i for i, x in enumerate(panel.rows) if _row_key(x)[0] == k and i not in replaced), None)
+            if old is not None:
+                panel.rows[old] = row
+                replaced.add(old)
+            else:
+                panel.rows.append(row)
+            have.add(k)
+            panel.flags = sorted(set(panel.flags) | {"rows_merged_from_variants"})
+    for i, r in enumerate(panel.rows):
+        r.index = i
+
+
 def _finish_crop(ent: dict) -> None:
-    """Pick the variant with the highest bounded quality (ties: the earlier variant), gate it, re-classify, derive if likely."""
+    """Pick the variant with the highest bounded quality (ties: the earlier variant), gate it, re-classify, complete, derive."""
     runs = ent["runs"]
+    # M24 fix: disputes and the comparison basis come from the UN-gated reads, captured before any gating or merge
+    disputed = _disputed(ent)
+    raw = {id(r): dict(r, panel=r["panel"].model_copy(deep=True)) for r in runs}
     # M23: a column read (two-column layout, pixel AND text evidence) is chosen only when its bounded quality is strictly above
     # the best whole-crop read (ties keep the whole-crop read); otherwise the M22 choice stands.
     key = lambda r: (r["quality"], -r["index"])  # noqa: E731
-    col_runs = [r for r in runs if r["transform"] in ("columns", "columns_x4") and r["cls"].label == "likely_label"]
-    crop_runs = [r for r in runs if r["transform"] not in ("columns", "columns_x4")]
+    col_runs = [r for r in runs if r["transform"] in COLUMN_TRANSFORMS and r["cls"].label == "likely_label"]
+    crop_runs = [r for r in runs if r["transform"] not in COLUMN_TRANSFORMS]
     best_col = max(col_runs, key=key) if col_runs else None
     best_crop = max(crop_runs, key=key) if crop_runs else None
     if best_col is not None and (best_crop is None or best_col["quality"] > best_crop["quality"]):
         chosen = best_col
     else:
         chosen = best_crop if best_crop is not None else max(runs, key=key)
-    _gate_crop_panel(chosen, [r for r in runs if r is not chosen])
+    _gate_crop_panel(chosen, [raw[id(r)] for r in runs if r is not chosen])
     cls, ev = classify_crop(chosen["sig"], chosen["panel"], chosen["texts"], chosen["ocr"].words, chosen["ocr"].mean_conf, chosen["rules"])
     panel = chosen["panel"] if cls.label == "likely_label" else None
-    if panel is not None:
-        _derive_gated(panel)
     c, cpre, prov = ent["cand"], ent["cpre"], ent["prov"]
+    if panel is not None:
+        _merge_variant_rows(chosen, runs, raw, disputed)
+        _derive_gated(panel)
+        # the crop's own disputes gate its own panel here already (and every overlapping panel later in _analyse)
+        _apply_crop_disputes(panel, c.box, [dict(box=c.box, disputed=disputed)])
     transforms = ["crop"] + (["perspective_warp"] if prov["warp"] == "perspective" else []) + (["deskew"] if prov["rotation_deg"] else [])
     transforms += cpre.steps + ([chosen["transform"]] if chosen["transform"] != "base" else [])
     if chosen.get("split") is not None:
         sp = chosen["split"]
         transforms += [f"column_split:{sp.kind}:x={sp.x}:y0={sp.y0}"]
-    ent.update(disputed=_disputed(ent), ocr=chosen["ocr"], cls=cls, panel=panel, reason=None, variant=chosen["transform"], quality=chosen["quality"], ev=ev,
+    ent.update(disputed=disputed, ocr=chosen["ocr"], cls=cls, panel=panel, reason=None, variant=chosen["transform"], quality=chosen["quality"], ev=ev,
                crop=CropInfo(box=BBox(left=c.x, top=c.y, width=c.w, height=c.h), method=c.method, score=c.score, rotation_deg=prov["rotation_deg"],
                              warp=prov["warp"], scale=round(cpre.scale * chosen["extra"], 4), variant=chosen["transform"], psm=chosen["psm"],
                              transforms=transforms, variants_tried=len(runs)))
@@ -425,7 +477,7 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
                 if not variant_feasible(ent["cim"], transform):
                     continue  # e.g. a 2x upscale above the pixel cap: skipped, no OCR call spent
                 try:
-                    if transform in ("columns", "columns_x4"):
+                    if transform in COLUMN_TRANSFORMS:
                         def spend(ent=ent) -> bool:
                             nonlocal calls
                             if calls >= max_ocr_calls or time.monotonic() - started > max_image_s:

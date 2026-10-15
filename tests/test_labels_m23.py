@@ -126,7 +126,7 @@ def test_glued_name_and_amount_is_split_but_designators_are_not():
 @pytest.mark.parametrize("name", ["Zinc (as zinc oxide)", "Zinc las Zinc Oxide)", "Zinc {as zinc oxide}", "Zinc [as Zinc Oxide)"])
 def test_source_forms_name_the_nutrient(name):
     assert source_base(name) == "Zinc"
-    r = rows_of(HEAD + f"{name} 11 mg 100%")[name]
+    r = rows_of(HEAD + f"{name} 11 mg 100%")["Zinc " + name.split(" ", 1)[1].replace("{", "(").replace("[", "(").replace("}", ")").replace("]", ")")]
     assert r.suggested_nutrient_id == "zinc" and "name_source_form" in r.flags and r.status == "present"
 
 

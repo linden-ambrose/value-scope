@@ -392,3 +392,14 @@ M13 QA: Opus FAIL (D1 parenthetical guessing, D2 per_unit pack count) -> fixed (
 - QA FAIL: H1 any-parenthetical stripping turns "(added)/(soluble)/(net)" kinds into total nutrients (regression); M1 "€"->E trusted; M2 low-confidence %DV corroborates; M3 multi-DV/wide-window coincidences; M4/M5 column split false triggers and two-product merge. Details in docs/m23-plan.md. No further cycle without user authorisation.
 - M23 correction cycle (user-authorised; nutrition-developer/opus resumed): H1 source-form only, M1 no "€"->E and name fixes need confident regime-consistent %DV, M2 confident %DV, M3 one DV regime per panel + tight tolerances, M4 unit tokens excluded + column read only if strictly better, M5 split refused for two products. Overseer re-run: labels 409 passed, vitest 18, typecheck clean; opencv dev 16/62 (14 + 2 hand-checked), diag 8/16, 0 wrong, 0 FP; none path dev 10 (+1). Developer: full pytest 2026 passed, 2 xfailed.
 - QA re-review (Opus, 0c2871f535c6): PASS (qualified), review record fresh for code+tests. Lows documented in docs/m23-plan.md (contrived qualifier swallow, single-vote regime, test gaps); plan doc stale lines and cause statement fixed by the Overseer after review (docs only). M23 closed.
+
+### M24 (better complete row extraction; local) — STOPPED at QA FAIL
+- Start: M23 committed `69d001c`, clean. NEW: 11 user images (3 products) frozen as a held-out set before development (Overseer ground truth: 3 panels, 13 rows, 8 non-labels); developer used only the 18 development images.
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Loss inventory, variant row completion, fuzzy name repair, bracket/wrap fixes, tests | nutrition-developer (resumed) | opus | GLiDE live 7647396f8caf |
+| Independent QA | qa | opus | GLiDE 0c2871f535c6 (cache), critical via data_corruption |
+- Overseer-verified: dev 22(+2) -> 27/78 trusted correct, 0 wrong, 0 FP, servings 5/6, 127 OCR calls; held-out measured once: 8 -> 10/13, 0 wrong, 0/8 FP, servings 3/3. Labels 443 passed, vitest 18, typecheck clean; developer full pytest 2060 passed/2 xfailed. Phase C evidence: recognition of ~7 px print is the bottleneck (another engine not installed/tested).
+- QA FAIL: H1 merge after in-place gating trusts a disputed value and erases the dispute (10x repro). Details in docs/m24-plan.md. No further cycle without user authorisation.
+- M24 correction cycle (user-authorised; nutrition-developer/opus resumed): disputes computed from un-gated reads before gating/completion, completion only for undisputed keys from likely_label reads, crop disputes gate own panel and propagate, provenance flag `merged_from_variant:<transform>:psm<n>`, Chloride/Fluoride/Boron known names. Overseer re-run: labels 455, vitest 18, typecheck clean; dev 27/78, held-out 10/13, 0 wrong, 0 FP.
+- QA re-review (Opus, 0c2871f535c6): PASS, review record fresh for code+tests. Lows documented in docs/m24-plan.md. M24 closed.
