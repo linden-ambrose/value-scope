@@ -21,6 +21,7 @@ from .models import (
 )
 from .multi import group_products
 from .names import nutrient_key
+from .paddle_ocr import availability as paddle_availability, close_session, get_session, provenance as paddle_provenance, run_paddle
 from .ocr import (
     DEFAULT_MAX_VARIANTS, DEFAULT_PSM, MAX_WORDS, SMALL_TEXT_PX, OcrError, load_fixture, render_variant, run_tesseract, tesseract_path,
     MAX_VARIANT_PIXELS, variant_feasible, variant_plan,
@@ -42,6 +43,8 @@ GATE_REASON_OFFER_ID = GATE_REASON + "; the offer_id in the manifest is an asser
 def _ocr_words(im, scale: float, *, engine: str, fixture_dir: Path | None, sha256: str, path: str, timeout_s: float, psm: int):
     if engine == "tesseract":
         return run_tesseract(im, psm=psm, timeout_s=timeout_s, scale=scale), None, psm
+    if engine == "paddle":  # M25: experimental; no psm (line-level boxes split into words by the adapter)
+        return run_paddle(im, timeout_s=timeout_s, scale=scale), None, None
     if fixture_dir is None:
         raise OcrError("fixture_dir_missing", "--fixture-dir is required for the fixture engine")
     words, source = load_fixture(fixture_dir, sha256, path)
@@ -53,7 +56,9 @@ def _parse_words(words: list[Word], *, engine: str, used_psm: int | None, source
     words = words[:MAX_WORDS]
     lines = cluster_lines(words)
     mean_conf = round(sum(w.conf for w in words) / len(words), 1) if words else None
-    ocr = OcrResult(engine=engine, psm=used_psm, word_count=len(words), truncated=truncated, mean_conf=mean_conf, source=source, words=words, lines=lines)  # type: ignore[arg-type]
+    prov = paddle_provenance(get_session().versions) if engine == "paddle" else None
+    ocr = OcrResult(engine=engine, psm=used_psm, word_count=len(words), truncated=truncated, mean_conf=mean_conf, source=source, words=words, lines=lines,  # type: ignore[arg-type]
+                    provenance=prov)
     panel, sig = parse_panel(words, lines, side_by_side=side_by_side)
     return ocr, panel, sig
 
@@ -460,7 +465,7 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
         hts = sorted(w.height * cpre.scale for w in run0["ocr"].words)
         ent["small_text"] = bool(hts) and hts[len(hts) // 2] < SMALL_TEXT_PX
     # phase 2: further variants, best candidates first, within the per-image OCR-call cap and time budget
-    if engine == "tesseract" and max_variants > 1:
+    if engine in ("tesseract", "paddle") and max_variants > 1:
         # a crop gets more variants when its first read shows label evidence, or ruled-table geometry with at least one number read
         eligible = [x for x in entries[1:] if x["runs"] and (x["runs"][0]["cls"].label != "other" or (
             x["runs"][0]["ev"]["rules"] >= CROP_THRESHOLDS["crop_min_rules"] and x["runs"][0]["ev"]["numeric_conf"] > 0))]
@@ -468,9 +473,13 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
         eligible.sort(key=lambda x: (-_RANK[x["runs"][0]["cls"].label], -x["runs"][0]["quality"], -x["score"], order[id(x)]))
         for ent in eligible:
             r0 = ent["runs"][0]
-            split = find_column_split(ent["crop_im"], r0["ocr"].words, r0["ocr"].lines) if r0["cls"].label != "other" else None
+            if engine == "paddle":  # M25: only the non-psm variants (base, 2x upscale, threshold); no column re-reads
+                split = None
+                plan = [("base", psm), ("upscale_2x", psm), ("otsu", psm)]
+            else:
+                split = find_column_split(ent["crop_im"], r0["ocr"].words, r0["ocr"].lines) if r0["cls"].label != "other" else None
+                plan = variant_plan(psm, ent["small_text"], columns=split is not None)
             ent["split"] = split
-            plan = variant_plan(psm, ent["small_text"], columns=split is not None)
             for k, (transform, vpsm) in enumerate(plan[1:max_variants], start=1):
                 if calls >= max_ocr_calls or time.monotonic() - started > max_image_s:
                     break
@@ -544,7 +553,14 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
     return dict(pre=pre, ocr=best["ocr"], cls=best["cls"], panel=best["panel"], candidates=infos, crop=best["crop"], extra=extras, ocr_calls=calls)
 
 
-def run(
+def run(source: Path, *, engine: str, **kw) -> Report:
+    try:
+        return _run(source, engine=engine, **kw)
+    finally:
+        close_session()  # M25: the paddle worker subprocess lives for one run only (no-op for other engines)
+
+
+def _run(
     source: Path, *, engine: str, fixture_dir: Path | None = None, max_images: int = DEFAULT_MAX_IMAGES,
     max_pixels: int = DEFAULT_MAX_PIXELS, max_bytes: int = DEFAULT_MAX_BYTES, timeout_s: float = DEFAULT_TIMEOUT_S,
     psm: int = DEFAULT_PSM, generated_at: str | None = None, max_total_s: float = DEFAULT_MAX_TOTAL_S,
@@ -553,7 +569,11 @@ def run(
 ) -> Report:
     started = time.monotonic()
     if localize == "auto":
-        localize = "opencv" if engine == "tesseract" else "none"
+        localize = "opencv" if engine in ("tesseract", "paddle") else "none"
+    if engine == "paddle":
+        why = paddle_availability()
+        if why is not None:
+            raise InputError(f"paddle engine unavailable: {why}")
     if engine == "tesseract" and tesseract_path() is None:
         raise InputError("tesseract binary not found on PATH (install tesseract-ocr or use --engine fixture)")
     entries = list_entries(source)
@@ -628,6 +648,14 @@ def run(
 
 def to_json(report: Report) -> str:
     doc = report.model_dump(mode="json")
+    def _drop_prov(o) -> None:  # M25: provenance exists only for engines that report it (Tesseract output stays byte-identical)
+        if isinstance(o, dict) and "provenance" in o and o["provenance"] is None:
+            o.pop("provenance")
+
+    for im in doc["images"]:
+        _drop_prov(im.get("ocr"))
+        for ex in im.get("extra_panels") or []:
+            _drop_prov(ex.get("ocr"))
     for im in doc["images"]:  # M21 fields exist only when a localizer ran, so localize=none output is byte-identical to M20
         for k in ("candidates", "crop", "extra_panels", "ocr_calls"):
             if im.get(k) is None:

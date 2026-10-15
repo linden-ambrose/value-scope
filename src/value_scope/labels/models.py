@@ -53,7 +53,7 @@ class Preprocessing(_M):
 
 
 class OcrResult(_M):
-    engine: Literal["tesseract", "fixture"]
+    engine: Literal["tesseract", "fixture", "paddle"]
     psm: int | None
     word_count: int
     truncated: bool
@@ -61,6 +61,7 @@ class OcrResult(_M):
     source: str | None = Field(default=None, description="Fixture engine: which fixture file key matched (sha256 or filename).")
     words: list[Word]
     lines: list[Line]
+    provenance: dict[str, str] | None = Field(default=None, description="M25 (paddle only): engine/model/version and word-box geometry (split_from_line = approximate).")
 
 
 class Features(_M):
@@ -277,7 +278,7 @@ class GlobalError(_M):
 
 class Report(_M):
     schema_version: str
-    engine: Literal["tesseract", "fixture"]
+    engine: Literal["tesseract", "fixture", "paddle"]
     parameters: dict[str, int | float | str | None]
     images: list[ImageResult]
     products: list[ProductGroup]

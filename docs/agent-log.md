@@ -403,3 +403,13 @@ M13 QA: Opus FAIL (D1 parenthetical guessing, D2 per_unit pack count) -> fixed (
 - QA FAIL: H1 merge after in-place gating trusts a disputed value and erases the dispute (10x repro). Details in docs/m24-plan.md. No further cycle without user authorisation.
 - M24 correction cycle (user-authorised; nutrition-developer/opus resumed): disputes computed from un-gated reads before gating/completion, completion only for undisputed keys from likely_label reads, crop disputes gate own panel and propagate, provenance flag `merged_from_variant:<transform>:psm<n>`, Chloride/Fluoride/Boron known names. Overseer re-run: labels 455, vitest 18, typecheck clean; dev 27/78, held-out 10/13, 0 wrong, 0 FP.
 - QA re-review (Opus, 0c2871f535c6): PASS, review record fresh for code+tests. Lows documented in docs/m24-plan.md. M24 closed.
+
+### M25 (lightweight OCR engine benchmark; local) — closed, NO-GO
+- Start: M24 committed `686c217`, clean; no new images (29 = 18 development + 11 prior-evaluation; no untouched holdout). Thresholds fixed in docs/m25-plan.md before evaluation.
+- User-approved dependencies: isolated venv .cache/m25-paddle-venv (system Python 3.12.3; paddlepaddle 3.3.1 CPU, paddleocr 3.7.0, paddlex 3.7.2; 1.2 GB) and one-time PP-OCRv5 mobile det/rec download (22 MB, .cache/m25-paddle-models); offline inference verified in a network namespace. Main project pyproject/uv.lock unchanged.
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| PaddleOCR subprocess adapter, engine plumbing, benchmark harness, tests | nutrition-developer | sonnet | GLiDE live d65f4db151f1 |
+| Independent QA | qa | opus | GLiDE live 0b81fde5a53f (critical via data_corruption) |
+- Overseer clean benchmark: dev18 Tesseract 27/78 vs PaddleOCR 46/78 (D2 5->23/31, D3 5->2/22), 0 wrong, 0/12 FP, servings 5/6 vs 4/6, 53.1 s vs 639.6 s; prior-eval11 10/13 vs 12/13, 0 wrong, 0/8 FP, servings 3/3, 36.8 s vs 360.7 s; peak RSS ~0.13 vs ~3.5-3.6 GiB. NO-GO (criteria 3 and 4 fail); adapter internal to benchmark only, no CLI flag.
+- QA PASS (labels 479 passed incl. real-model smoke), review record fresh for code+tests; residual lows documented. Doc runtime/memory figures corrected by the Overseer after review (docs only).
