@@ -177,8 +177,9 @@ def validate_lines(lines: Any) -> list[dict[str, Any]]:
 
 # ---------------------------------------------------------------- 2. Paddle reads of one crop
 
-def _paddle_read(lines: list[dict[str, Any]], scale: float, transform: str, index: int, rules: float, versions: dict[str, str]) -> dict:
-    words: list[Word] = lines_to_words(lines, scale)
+def _paddle_read(lines: list[dict[str, Any]], scale: float, transform: str, index: int, rules: float, versions: dict[str, str],
+                *, split_glued: bool = False) -> dict:
+    words: list[Word] = lines_to_words(lines, scale, split_glued=split_glued)
     truncated = len(words) > MAX_WORDS
     words = words[:MAX_WORDS]
     ln = cluster_lines(words)

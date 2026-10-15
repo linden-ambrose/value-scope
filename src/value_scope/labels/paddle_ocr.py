@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -53,7 +54,17 @@ def availability() -> str | None:
     return None
 
 
-def lines_to_words(lines: list[dict[str, Any]], scale: float) -> list[Word]:
+_VIT_GLUED = re.compile(r"(?<![^\s])(Vitamin|VITAMIN)(?=[A-K](?:(?<=[BDK])\d+)?(?:\(|(?![^\s])))")
+_PAREN_AMOUNT = re.compile(r"\)(?=\d+(?:[.,]\d+)?\s?(?:mg|mcg|µg|ug|g|IU|kcal)\b)")
+
+
+def split_glued_tokens(text: str) -> str:
+    """Product-path-only split of two PaddleOCR glue patterns: `VitaminE` -> `Vitamin E` (vitamin letter A-K, digits only after
+    B/D/K, then end/`(`) and `)50mcg` -> `) 50mcg` (explicit unit required). Nothing else is ever split."""
+    return _PAREN_AMOUNT.sub(") ", _VIT_GLUED.sub(r"\1 ", text))
+
+
+def lines_to_words(lines: list[dict[str, Any]], scale: float, split_glued: bool = False) -> list[Word]:
     """Split each line into whitespace words; word boxes share the line box proportionally to character counts. Lines are
     ordered by (top, left); conf = line score * 100. Empty/blank lines are dropped."""
     s = scale or 1.0
@@ -61,7 +72,7 @@ def lines_to_words(lines: list[dict[str, Any]], scale: float) -> list[Word]:
     words: list[Word] = []
     for ln in ordered:
         x0, y0, x1, y1 = (float(v) for v in ln["box"])
-        parts = str(ln["text"]).split()
+        parts = (split_glued_tokens(str(ln["text"])) if split_glued else str(ln["text"])).split()
         total = sum(len(p) for p in parts) + (len(parts) - 1)  # spaces count as one character each
         if total <= 0 or x1 <= x0 and y1 <= y0:
             continue

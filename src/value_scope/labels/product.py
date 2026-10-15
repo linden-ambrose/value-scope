@@ -55,7 +55,7 @@ SCHEMA = "m27.label_product.v1"
 MAX_PRODUCTS = 100
 MAX_IMAGES_PER_PRODUCT = 12
 MAX_EXTRACT_CANDIDATES = 2  # label images read by PaddleOCR per product (best first; the next only when the first is unusable)
-DEFAULT_PADDLE_READS = 1
+DEFAULT_PADDLE_READS = 2
 DEFAULT_PADDLE_TIMEOUT_S = 60.0
 DEFAULT_MAX_PRODUCT_PADDLE_S = 150.0
 VARIANT_KEYS = {"flavor", "net_weight", "servings_per_container", "count"}
@@ -281,7 +281,7 @@ def paddle_reads(crop: dict, *, n_reads: int, timeout_s: float, budget_s: float,
         except (ValueError, KeyError, TypeError):
             return [], "paddle_invalid_output", calls, versions
         lines = _shift_words(lines, crop["shift"][0], crop["shift"][1], scale * extra)
-        reads.append(_paddle_read(lines, scale * extra, transform, j, rules, versions))
+        reads.append(_paddle_read(lines, scale * extra, transform, j, rules, versions, split_glued=True))
     return reads, None, calls, versions
 
 

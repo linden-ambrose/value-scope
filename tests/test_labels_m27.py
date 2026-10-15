@@ -115,7 +115,7 @@ def test_usable_sparse_supplement_panel(tmp_path):
     calls: list = []
     doc = run(tmp_path, [{"product_id": "a", "variant": {"count": "60 capsules"}, "images": ["lab.png"]}], reader=tess_reader(calls))
     p = by_id(doc, "a")
-    assert p["state"] == "label_usable" and p["reasons"] == [] and len(calls) == 1
+    assert p["state"] == "label_usable" and p["reasons"] == [] and len(calls) == M.DEFAULT_PADDLE_READS == 2
     trusted = {r["name"]: r for r in p["rows"] if r["trusted"]}
     assert trusted["Zinc"]["amount"] == 11 and trusted["Zinc"]["unit"] == "mg" and trusted["Zinc"]["mapped"]
     assert all(r["verified"] is False and r["source"] == "label_extraction" and r["provenance"]["engine"] == "paddle" for r in p["rows"])
@@ -124,7 +124,7 @@ def test_usable_sparse_supplement_panel(tmp_path):
     assert p["chosen"]["image_index"] == 0 and p["chosen"]["image_name"] == "lab.png" and p["chosen"]["association"] == "manifest_only"
     unknown = [r for r in p["rows"] if r["name"].startswith("Glorbium")]
     assert unknown and not unknown[0]["mapped"]  # unknown nutrients retained, unmapped
-    assert p["resources"]["paddle_calls"] == 1 and p["resources"]["tesseract_calls"] >= 1
+    assert p["resources"]["paddle_calls"] == 2 and p["resources"]["tesseract_calls"] >= 1
 
 
 @needs_tess
