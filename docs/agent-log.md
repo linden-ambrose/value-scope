@@ -413,3 +413,13 @@ M13 QA: Opus FAIL (D1 parenthetical guessing, D2 per_unit pack count) -> fixed (
 | Independent QA | qa | opus | GLiDE live 0b81fde5a53f (critical via data_corruption) |
 - Overseer clean benchmark: dev18 Tesseract 27/78 vs PaddleOCR 46/78 (D2 5->23/31, D3 5->2/22), 0 wrong, 0/12 FP, servings 5/6 vs 4/6, 53.1 s vs 639.6 s; prior-eval11 10/13 vs 12/13, 0 wrong, 0/8 FP, servings 3/3, 36.8 s vs 360.7 s; peak RSS ~0.13 vs ~3.5-3.6 GiB. NO-GO (criteria 3 and 4 fail); adapter internal to benchmark only, no CLI flag.
 - QA PASS (labels 479 passed incl. real-model smoke), review record fresh for code+tests; residual lows documented. Doc runtime/memory figures corrected by the Overseer after review (docs only).
+
+### M26 (selective PaddleOCR fallback, Tesseract-first hybrid; local) — closed, GO as opt-in
+- Start: M25 committed `e853343`, clean; no new images (all 29 development/diagnostic); reused M25 PaddleOCR venv/models (no download). Frozen criteria (a)-(e) in docs/m26-plan.md before evaluation.
+| Task | Agent | Model | Reason |
+|---|---|---|---|
+| Trigger policies, fail-closed combination, caps, benchmark policies, tests | nutrition-developer | opus | GLiDE live d65f4db151f1 (interrupted once by an API session limit; resumed) |
+| Opt-in `--hybrid {off,t2}` CLI flag + unavailable warning + replaced obsolete "not exposed" test | Overseer (direct) | n/a | narrow, after GO |
+| Independent QA | qa | opus | GLiDE live a7eea7ae276f (critical via data_corruption) |
+- Overseer benchmark: dev p0 27/78 -> t2 33/78 (D2 5->11, D3 5->3), 0 wrong, 0/12 FP, servings 5/6, mean 3.0 -> 5.7 s, 4 Paddle reads, ~1.17 GB peak; prior-eval 10/13 unchanged (no trigger fired). GO on all frozen criteria. Labels 522 passed, vitest 18, typecheck clean; developer full pytest 2139 passed/2 xfailed.
+- QA PASS (qualified), review record fresh for code+tests; doc p95/trigger wording/unavailable-signal corrected by the Overseer after review (docs only); residual lows documented.

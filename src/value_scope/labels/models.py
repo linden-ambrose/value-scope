@@ -1,7 +1,7 @@
 """Output contract (pydantic). Every extracted value is raw label data from source ``label_extraction`` and never verified."""
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -249,6 +249,7 @@ class ImageResult(_M):
     crop: CropInfo | None = None  # M21: set when the chosen panel is a crop (not the whole image)
     extra_panels: list[ExtraPanel] | None = None  # M21
     ocr_calls: int | None = None  # M22: Tesseract/fixture OCR calls spent on this image (whole image + crop variants)
+    hybrid: dict[str, Any] | None = None  # M26 (experimental): Tesseract-first hybrid trigger, Paddle reads, fallback and row provenance
 
 
 class ConflictValue(_M):

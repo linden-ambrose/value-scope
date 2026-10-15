@@ -304,10 +304,10 @@ def _disputed(ent: dict) -> dict[str, set]:
     return out
 
 
-def _apply_crop_disputes(panel: Panel | None, box: tuple[int, int, int, int], crops: list[dict]) -> None:
+def _apply_crop_disputes(panel: Panel | None, box: tuple[int, int, int, int], crops: list[dict], flag: str = "ocr_variant_disagreement_crop") -> None:
     """Rows of ``panel`` (whole image or a crop) whose nutrient is disputed by the variants of any crop OVERLAPPING ``box``
     (``_overlaps``: intersection/min-area > 0.3 or IoU > 0.1) and whose value differs from any of those readings -> unparsed
-    (``ocr_variant_disagreement_crop``); container amounts are re-derived."""
+    (``flag``, default ``ocr_variant_disagreement_crop``; M26 hybrid: ``hybrid_engine_disagreement``); container amounts are re-derived."""
     if panel is None:
         return
     disputes: dict[str, set] = {}
@@ -323,8 +323,8 @@ def _apply_crop_disputes(panel: Panel | None, box: tuple[int, int, int, int], cr
         mine = _read_value(r) or (r.comparator, r.amount, r.unit)
         if any(d != mine for d in disputes[key]):
             r.status, r.amount = "unparsed", None
-            r.flags = sorted(set(r.flags) | {"ocr_variant_disagreement_crop"})
-            panel.flags = sorted(set(panel.flags) | {"ocr_variant_disagreement_crop"})
+            r.flags = sorted(set(r.flags) | {flag})
+            panel.flags = sorted(set(panel.flags) | {flag})
             changed = True
     if changed:
         _derive_gated(panel)
@@ -397,7 +397,7 @@ def _finish_crop(ent: dict) -> None:
     if chosen.get("split") is not None:
         sp = chosen["split"]
         transforms += [f"column_split:{sp.kind}:x={sp.x}:y0={sp.y0}"]
-    ent.update(disputed=disputed, ocr=chosen["ocr"], cls=cls, panel=panel, reason=None, variant=chosen["transform"], quality=chosen["quality"], ev=ev,
+    ent.update(raw_runs=list(raw.values()), disputed=disputed, ocr=chosen["ocr"], cls=cls, panel=panel, reason=None, variant=chosen["transform"], quality=chosen["quality"], ev=ev,
                crop=CropInfo(box=BBox(left=c.x, top=c.y, width=c.w, height=c.h), method=c.method, score=c.score, rotation_deg=prov["rotation_deg"],
                              warp=prov["warp"], scale=round(cpre.scale * chosen["extra"], 4), variant=chosen["transform"], psm=chosen["psm"],
                              transforms=transforms, variants_tried=len(runs)))
@@ -405,7 +405,7 @@ def _finish_crop(ent: dict) -> None:
 
 def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: float, psm: int, localizer_name: str = "none",
              max_candidates: int = DEFAULT_MAX_CANDIDATES, max_image_s: float = DEFAULT_MAX_IMAGE_S,
-             max_ocr_calls: int = DEFAULT_MAX_OCR_CALLS, max_variants: int = DEFAULT_MAX_VARIANTS):
+             max_ocr_calls: int = DEFAULT_MAX_OCR_CALLS, max_variants: int = DEFAULT_MAX_VARIANTS, hybrid=None):
     assert e.data is not None and e.sha256 is not None
     try:
         im, pre = preprocess(e.data)
@@ -548,9 +548,14 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
         _apply_crop_disputes(best["panel"], best["box"], crops)
         for x in extra:
             _apply_crop_disputes(x["panel"], x["box"], crops)
+    hyb, trace = None, None
+    if hybrid is not None:  # M26 (experimental, benchmark only): Tesseract-first hybrid on the finished Tesseract result
+        from .hybrid import apply as hybrid_apply
+        hyb, trace = hybrid_apply(hybrid, entries=entries, best=best, extra=extra, whole_im=im, whole_scale=pre.scale, tesseract_calls=calls)
     extras = [ExtraPanel(crop=x["crop"], ocr=x["ocr"], classification=x["cls"], panel=x["panel"], verification=Verification(reason=GATE_REASON))
               for x in extra]
-    return dict(pre=pre, ocr=best["ocr"], cls=best["cls"], panel=best["panel"], candidates=infos, crop=best["crop"], extra=extras, ocr_calls=calls)
+    return dict(pre=pre, ocr=best["ocr"], cls=best["cls"], panel=best["panel"], candidates=infos, crop=best["crop"], extra=extras, ocr_calls=calls,
+                hybrid=hyb, hybrid_trace=trace)
 
 
 def run(source: Path, *, engine: str, **kw) -> Report:
@@ -565,11 +570,17 @@ def _run(
     max_pixels: int = DEFAULT_MAX_PIXELS, max_bytes: int = DEFAULT_MAX_BYTES, timeout_s: float = DEFAULT_TIMEOUT_S,
     psm: int = DEFAULT_PSM, generated_at: str | None = None, max_total_s: float = DEFAULT_MAX_TOTAL_S,
     localize: str = "auto", max_candidates: int = DEFAULT_MAX_CANDIDATES, max_image_s: float = DEFAULT_MAX_IMAGE_S,
-    max_ocr_calls_per_image: int = DEFAULT_MAX_OCR_CALLS, max_variants: int = DEFAULT_MAX_VARIANTS,
+    max_ocr_calls_per_image: int = DEFAULT_MAX_OCR_CALLS, max_variants: int = DEFAULT_MAX_VARIANTS, hybrid=None,
 ) -> Report:
     started = time.monotonic()
     if localize == "auto":
         localize = "opencv" if engine in ("tesseract", "paddle") else "none"
+    hrun = None
+    if hybrid is not None:  # M26: a HybridConfig; Tesseract engine with a localizer only
+        from .hybrid import HybridRun
+        if engine != "tesseract" or localize == "none":
+            raise InputError("the hybrid policy needs --engine tesseract with a localizer")
+        hrun = HybridRun.start(hybrid)
     if engine == "paddle":
         why = paddle_availability()
         if why is not None:
@@ -608,7 +619,7 @@ def _run(
             try:
                 cache[e.sha256] = _analyse(e, engine=engine, fixture_dir=fixture_dir, timeout_s=min(timeout_s, max(remaining, 0.001)), psm=psm,
                     localizer_name=localize, max_candidates=max_candidates, max_image_s=min(max_image_s, max(remaining, 0.001)),
-                    max_ocr_calls=max_ocr_calls_per_image, max_variants=max_variants)
+                    max_ocr_calls=max_ocr_calls_per_image, max_variants=max_variants, **({"hybrid": hrun} if hrun is not None else {}))
             except OcrError as exc:
                 cache[e.sha256] = exc  # type: ignore[assignment]
         res = cache[e.sha256]
@@ -622,7 +633,7 @@ def _run(
         results.append(ImageResult(
             **base, status="ok", duplicate_of=None, error=None, image=info, preprocessing=pre, ocr=ocr,  # type: ignore[arg-type]
             classification=cls, panel=panel, verification=ver, candidates=res["candidates"], crop=res["crop"], extra_panels=res["extra"],
-            ocr_calls=res["ocr_calls"],
+            ocr_calls=res["ocr_calls"], hybrid=res.get("hybrid"),
         ))
 
     products = group_products(results)
@@ -640,6 +651,8 @@ def _run(
     if localize != "none":
         params.update(localize=localize, max_candidates=max_candidates, max_image_s=max_image_s,
                       max_ocr_calls_per_image=max_ocr_calls_per_image, max_variants=max_variants)
+    if hrun is not None and hrun.engaged:  # PaddleOCR unavailable at run start: hybrid not engaged, report byte-identical
+        params.update(hrun.config.parameters())
     return Report(
         schema_version=SCHEMA_VERSION, engine=engine, parameters=params, images=results, products=products, errors=errors,  # type: ignore[arg-type]
         summary=summary, generated_at=generated_at,
@@ -657,6 +670,8 @@ def to_json(report: Report) -> str:
         for ex in im.get("extra_panels") or []:
             _drop_prov(ex.get("ocr"))
     for im in doc["images"]:  # M21 fields exist only when a localizer ran, so localize=none output is byte-identical to M20
+        if im.get("hybrid") is None:  # M26: present only when the hybrid read an image's panel
+            im.pop("hybrid", None)
         for k in ("candidates", "crop", "extra_panels", "ocr_calls"):
             if im.get(k) is None:
                 im.pop(k, None)

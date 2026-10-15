@@ -14,6 +14,12 @@ from .pipeline import DEFAULT_MAX_IMAGE_S, DEFAULT_MAX_OCR_CALLS, DEFAULT_MAX_TO
 DEFAULT_MAX_OUTPUT_BYTES = 100_000_000
 
 
+def _hybrid_config(a: argparse.Namespace):
+    """M26 opt-in hybrid policy with its default caps (see hybrid.HybridConfig)."""
+    from .hybrid import HybridConfig
+    return HybridConfig(policy=a.hybrid, timeout_s=a.timeout_s)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="python -m value_scope.labels",
@@ -42,6 +48,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-variants", type=int, default=DEFAULT_MAX_VARIANTS,
                    help="cap on OCR variants per candidate crop (psm/contrast/scale/threshold) (default %(default)s)")
     p.add_argument("--generated-at", help="optional timestamp string copied into the output (omitted otherwise)")
+    p.add_argument("--hybrid", choices=["off", "t2"], default="off",
+                   help="EXPERIMENTAL opt-in (M26): Tesseract-first with a selective local PaddleOCR fallback (policy t2) on dense "
+                        "tables with mostly untrusted rows or a missing servings header; needs the isolated PaddleOCR environment, "
+                        "falls back to the unchanged Tesseract result if it is unavailable (default %(default)s)")
     return p
 
 
@@ -56,12 +66,19 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--fixture-dir is not a directory")
     if not Path(a.input).exists():
         parser.error("--input does not exist")
+    if a.hybrid != "off":
+        from .paddle_ocr import availability
+        why = availability()
+        if why is not None:
+            # absolute paths are not echoed; the result stays the unchanged Tesseract output
+            print("warning: --hybrid requested but PaddleOCR is unavailable; output is Tesseract-only", file=sys.stderr)
     try:
         report = run(
             Path(a.input), engine=a.engine, fixture_dir=Path(a.fixture_dir) if a.fixture_dir else None, max_images=a.max_images,
             max_pixels=a.max_pixels, max_bytes=a.max_bytes, timeout_s=a.timeout_s, psm=a.psm, generated_at=a.generated_at,
             max_total_s=a.max_total_s, localize=a.localize, max_candidates=a.max_candidates, max_image_s=a.max_image_s,
             max_ocr_calls_per_image=a.max_ocr_calls_per_image, max_variants=a.max_variants,
+            **({"hybrid": _hybrid_config(a)} if a.hybrid != "off" else {}),
         )
     except InputError as exc:
         print(f"error: {exc}", file=sys.stderr)

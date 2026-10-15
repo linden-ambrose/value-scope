@@ -24,6 +24,8 @@ ENGINE = "paddle"
 DET_MODEL = "PP-OCRv5_mobile_det"
 REC_MODEL = "PP-OCRv5_mobile_rec"
 STARTUP_TIMEOUT_S = 180.0
+MAX_REPLY_CHARS = 8_000_000  # M26: one worker reply line larger than this is refused (worker killed) instead of buffered
+_OVERSIZED = "\x00oversized"
 ENV_PYTHON = "VALUE_SCOPE_PADDLE_PYTHON"
 ENV_MODELS = "VALUE_SCOPE_PADDLE_MODELS"
 WORKER = Path(__file__).with_name("paddle_worker.py")
@@ -96,7 +98,13 @@ class PaddleSession:
 
     def _reader(self, proc: subprocess.Popen[str], q: queue.Queue[str | None]) -> None:
         assert proc.stdout is not None
-        for line in proc.stdout:
+        while True:
+            line = proc.stdout.readline(MAX_REPLY_CHARS + 1)
+            if not line:
+                break
+            if len(line) > MAX_REPLY_CHARS:
+                q.put(_OVERSIZED)
+                break
             q.put(line)
         q.put(None)
 
@@ -106,6 +114,9 @@ class PaddleSession:
         except queue.Empty:
             self.close()
             raise OcrError("ocr_timeout", f"paddle {what} exceeded {timeout_s}s") from None
+        if line == _OVERSIZED:
+            self.close()
+            raise OcrError("ocr_output_too_large", f"paddle {what} reply exceeded {MAX_REPLY_CHARS} characters")
         if line is None:
             code = self.proc.poll() if self.proc else None
             self.close()
@@ -116,7 +127,7 @@ class PaddleSession:
             self.close()
             raise OcrError("ocr_failed", "paddle worker sent a malformed reply") from None
 
-    def start(self) -> None:
+    def start(self, timeout_s: float | None = None) -> None:
         if self.proc is not None and self.proc.poll() is None:
             return
         why = availability()
@@ -134,7 +145,7 @@ class PaddleSession:
             raise OcrError("paddle_not_available", f"paddle worker could not start: {exc.__class__.__name__}") from exc
         self._q = queue.Queue()
         threading.Thread(target=self._reader, args=(self.proc, self._q), daemon=True).start()
-        hello = self._get(STARTUP_TIMEOUT_S, "startup")
+        hello = self._get(STARTUP_TIMEOUT_S if timeout_s is None else min(timeout_s, STARTUP_TIMEOUT_S), "startup")
         if not hello.get("ready"):
             self.close()
             raise OcrError("ocr_failed", "paddle worker did not report ready")
@@ -150,8 +161,8 @@ class PaddleSession:
         except (OSError, ValueError, IndexError):
             pass
 
-    def read_lines(self, im: Image.Image, timeout_s: float) -> list[dict[str, Any]]:
-        self.start()
+    def read_lines(self, im: Image.Image, timeout_s: float, *, startup_timeout_s: float | None = None) -> list[dict[str, Any]]:
+        self.start(startup_timeout_s)
         assert self.proc is not None and self.proc.stdin is not None and self._tmp is not None
         self._n += 1
         path = Path(self._tmp) / f"in{self._n}.png"
