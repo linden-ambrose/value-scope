@@ -35,15 +35,35 @@ _ALIASES: dict[str, list[str]] = {
     "vitamin_a": ["Vitamin A RAE", "Vitamin A, RAE"],
     "folate": ["Folate DFE", "Folate, DFE"],
     "caffeine": ["Caffeine"],
+    # M29 additive registry ids (distinct identities, no cross-aliases)
+    "vitamin_e": ["Vitamin E"],
+    "vitamin_k": ["Vitamin K"],
+    "thiamin": ["Thiamin", "Thiamine", "Vitamin B1"],
+    "riboflavin": ["Riboflavin", "Vitamin B2"],
+    "niacin": ["Niacin", "Vitamin B3"],
+    "vitamin_b6": ["Vitamin B6", "Vitamin B-6"],
+    "biotin": ["Biotin"],
+    "pantothenic_acid": ["Pantothenic Acid"],
+    "iodine": ["Iodine"],
+    "selenium": ["Selenium"],
+    "copper": ["Copper"],
+    "manganese": ["Manganese"],
+    "chromium": ["Chromium"],
+    "molybdenum": ["Molybdenum"],
+    "choline": ["Choline"],
+    "chloride": ["Chloride"],
+    "polyunsaturated_fat": ["Polyunsaturated Fat"],
+    "monounsaturated_fat": ["Monounsaturated Fat"],
+    "soluble_fiber": ["Soluble Fiber"],
+    "insoluble_fiber": ["Insoluble Fiber"],
+    "sugar_alcohol": ["Sugar Alcohol", "Sugar Alcohols"],
+    "epa": ["EPA", "Eicosapentaenoic Acid"],
+    "dha": ["DHA", "Docosahexaenoic Acid"],
 }
 ALIAS_INDEX: dict[str, str] = {squash(a): nid for nid, names in _ALIASES.items() for a in names}
 
 # Real label rows with no registry nutrient (or ambiguous bare names): recognised as nutrient rows, never mapped.
-KNOWN_UNMAPPED_NAMES = (
-    "Polyunsaturated Fat", "Monounsaturated Fat", "Calories from Fat", "Vitamin A", "Folate", "Vitamin E", "Vitamin K",
-    "Thiamin", "Riboflavin", "Niacin", "Vitamin B6", "Biotin", "Pantothenic Acid", "Iodine", "Selenium", "Copper", "Manganese",
-    "Chromium", "Molybdenum", "Choline", "Sugar Alcohol", "Soluble Fiber", "Insoluble Fiber", "Chloride", "Fluoride", "Boron",
-)
+KNOWN_UNMAPPED_NAMES = ("Calories from Fat", "Vitamin A", "Folate", "Fluoride", "Boron")
 KNOWN_UNMAPPED = {squash(n) for n in KNOWN_UNMAPPED_NAMES}
 
 

@@ -65,6 +65,10 @@ export const NUTRIENT_IDS = [
   "energy", "protein", "fat", "saturated_fat", "trans_fat", "carbohydrate", "sugar", "added_sugar", "fiber", "sodium",
   "potassium", "magnesium", "calcium", "iron", "zinc", "phosphorus", "cholesterol", "vitamin_a", "vitamin_c", "vitamin_d",
   "vitamin_b12", "folate", "caffeine",
+  // M29 (additive): label-first vitamins, minerals and fat / fiber / sugar-alcohol sub-measures. Distinct identities only.
+  "vitamin_e", "vitamin_k", "thiamin", "riboflavin", "niacin", "vitamin_b6", "pantothenic_acid", "biotin", "iodine", "selenium",
+  "chromium", "molybdenum", "copper", "manganese", "choline", "chloride", "polyunsaturated_fat", "monounsaturated_fat",
+  "soluble_fiber", "insoluble_fiber", "sugar_alcohol", "epa", "dha",
 ] as const;
 export type NutrientId = (typeof NUTRIENT_IDS)[number];
 
@@ -104,6 +108,31 @@ export const NUTRIENT_REGISTRY: Readonly<Record<NutrientId, NutrientInfo>> = {
   vitamin_b12: n("vitamin_b12", "ug", ["Vitamin B12", "Vitamin B-12", "Vitamin B 12", "Cobalamin", "B12"]),
   folate: n("folate", "ug", ["Folate, DFE", "Folate (DFE)", "Folate, total DFE"]),
   caffeine: n("caffeine", "mg", ["Caffeine"]),
+  // M29. Printed label names plus USDA FDC names where the measure is identical. No cross-aliases: soluble / insoluble fiber
+  // are not 'fiber', EPA / DHA are not omega-3 (nor each other), B6 is not B12. IU forms resolve but never convert (normalizeDatum).
+  vitamin_e: n("vitamin_e", "mg", ["Vitamin E", "Vitamin E (alpha-tocopherol)"]),
+  vitamin_k: n("vitamin_k", "ug", ["Vitamin K", "Vitamin K (phylloquinone)"]),
+  thiamin: n("thiamin", "mg", ["Thiamin", "Thiamine", "Vitamin B1", "Vitamin B-1", "Vitamin B 1"]),
+  riboflavin: n("riboflavin", "mg", ["Riboflavin", "Vitamin B2", "Vitamin B-2", "Vitamin B 2"]),
+  niacin: n("niacin", "mg", ["Niacin", "Vitamin B3", "Vitamin B-3", "Vitamin B 3"]),
+  vitamin_b6: n("vitamin_b6", "mg", ["Vitamin B6", "Vitamin B-6", "Vitamin B 6", "B6"]),
+  pantothenic_acid: n("pantothenic_acid", "mg", ["Pantothenic acid", "Vitamin B5", "Vitamin B-5", "Vitamin B 5"]),
+  biotin: n("biotin", "ug", ["Biotin", "Vitamin B7", "Vitamin B-7", "Vitamin B 7"]),
+  iodine: n("iodine", "ug", ["Iodine", "Iodine, I"]),
+  selenium: n("selenium", "ug", ["Selenium", "Selenium, Se"]),
+  chromium: n("chromium", "ug", ["Chromium", "Chromium, Cr"]),
+  molybdenum: n("molybdenum", "ug", ["Molybdenum", "Molybdenum, Mo"]),
+  copper: n("copper", "mg", ["Copper", "Copper, Cu"]),
+  manganese: n("manganese", "mg", ["Manganese", "Manganese, Mn"]),
+  choline: n("choline", "mg", ["Choline", "Choline, total"]),
+  chloride: n("chloride", "mg", ["Chloride"]),
+  polyunsaturated_fat: n("polyunsaturated_fat", "g", ["Polyunsaturated fat", "Polyunsaturated fats", "Polyunsaturated fatty acids", "Fatty acids, total polyunsaturated", "Polyunsaturates"]),
+  monounsaturated_fat: n("monounsaturated_fat", "g", ["Monounsaturated fat", "Monounsaturated fats", "Monounsaturated fatty acids", "Fatty acids, total monounsaturated", "Monounsaturates"]),
+  soluble_fiber: n("soluble_fiber", "g", ["Soluble fiber", "Soluble fibre", "Soluble dietary fiber", "Fiber, soluble"]),
+  insoluble_fiber: n("insoluble_fiber", "g", ["Insoluble fiber", "Insoluble fibre", "Insoluble dietary fiber", "Fiber, insoluble"]),
+  sugar_alcohol: n("sugar_alcohol", "g", ["Sugar alcohol", "Sugar alcohols", "Polyols"]),
+  epa: n("epa", "mg", ["EPA", "Eicosapentaenoic acid", "PUFA 20:5 n-3 (EPA)"]),
+  dha: n("dha", "mg", ["DHA", "Docosahexaenoic acid", "PUFA 22:6 n-3 (DHA)"]),
 };
 
 /** Words dropped from a label before lookup. Only 'total' (it never changes the nutrient). */
@@ -119,6 +148,8 @@ const PAREN_BOUND: ReadonlyMap<string, NutrientId> = new Map<string, NutrientId>
   ["na", "sodium"], ["k", "potassium"], ["mg", "magnesium"], ["ca", "calcium"], ["fe", "iron"], ["zn", "zinc"], ["p", "phosphorus"],
   ["d2 d3", "vitamin_d"], ["rae", "vitamin_a"], ["dfe", "folate"], ["ascorbic acid", "vitamin_c"],
   ["atwater general factors", "energy"], ["atwater specific factors", "energy"],
+  // M29 element symbols, each bound to exactly one nutrient ('Copper (Mn)' stays unresolved).
+  ["i", "iodine"], ["se", "selenium"], ["cr", "chromium"], ["mo", "molybdenum"], ["cu", "copper"], ["mn", "manganese"], ["cl", "chloride"],
 ]);
 /**
  * Ids whose bare name is NOT an alias: the bare label does not say which measure it is.

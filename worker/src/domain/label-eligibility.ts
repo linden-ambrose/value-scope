@@ -1,4 +1,5 @@
-// M27 label-first ranking eligibility gate (pure; LOCAL SEAM ONLY: not imported by any route, handler or queue).
+// M27 label-first ranking eligibility gate (pure). M29: used by the metric route (E1, domain/metric-ranking.ts
+// buildLabelGatedMetricRanking over label_evidence rows) and by the protein-per-dollar read gate (E2, gateMaterialisedResult).
 //
 // Policy: a product without a usable, product-matched Nutrition/Supplement Facts label image is not eligible for nutrition
 // ranking. USDA/OFF nutrient values never satisfy a metric operand, also not for an eligible item: only label-extracted data is
@@ -12,15 +13,17 @@
 //   price operand without verified offer linkage     -> "unverifiable"
 //   package quantity operand (net_mass / net_volume)  -> "package_quantity_unverified"
 
+import type { MaterialisedItem, MaterialisedResult } from "../internal/materialised";
 import type { EngineItem, EngineMetricSpec, Expr } from "./metric-engine";
 import type { NutrientDatum } from "./measures-index";
+import { UNRANKABLE_MESSAGES } from "./ranking";
 
 export const LABEL_STATES = ["no_label", "label_unusable", "extraction_unavailable", "label_usable"] as const;
 export type LabelState = (typeof LABEL_STATES)[number];
 
 export interface LabelEligibility {
   readonly state: LabelState;
-  /** Machine-readable codes from the label pipeline (e.g. "variant_mismatch", "no_supported_quantity"). */
+  /** Machine-readable codes from the label pipeline (e.g. "no_supported_quantity", "panel_ambiguity", "no_safe_nutrients"). */
   readonly reasons: readonly string[];
 }
 
@@ -107,4 +110,22 @@ export function labelOnlyItem(item: EngineItem): EngineItem {
     packaging: { netMassG: null, netVolumeMl: null, netVerification: "unverified", packCount: null, packCountVerified: false, perPackageScope: "unknown" },
     price: null,
   };
+}
+
+// ---------------------------------------------------------------- M29 E2 read gate (protein per dollar)
+
+/**
+ * E2 gate (user decision 2026-10-15), applied at READ time to any stored blob (also blobs materialised before M29): protein per
+ * dollar needs a package total and a price, both blocked for label data (no OCR package counts, no verified offer linkage), and
+ * USDA / OFF data never ranks. So every item becomes unrankable with ONE existing reason:
+ *   label_usable product (labelUsable has its id) -> servings_per_package_missing; anything else -> nutrition_not_found.
+ * The stored nutrition view (a USDA / OFF / listing match) is dropped (null): it is not the ranking basis and must not read as
+ * one. Price, product and attribution are kept. Counts and sections are derived later by toPublicResult, so they stay consistent.
+ */
+export function gateMaterialisedResult(m: MaterialisedResult, labelUsable: ReadonlySet<string>): MaterialisedResult {
+  const items = m.items.map((it): MaterialisedItem => {
+    const code = labelUsable.has(it.productId) ? "servings_per_package_missing" : "nutrition_not_found";
+    return { ...it, nutrition: null, outcome: { rankStatus: "unrankable", reasons: [{ code, message: UNRANKABLE_MESSAGES[code] }] } };
+  });
+  return { ...m, items };
 }

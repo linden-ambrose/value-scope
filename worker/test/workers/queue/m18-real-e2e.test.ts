@@ -10,6 +10,7 @@ import type { HttpRequest } from "../../../src/providers/http-types";
 import evidence from "../../fixtures/m18-usda-evidence.json";
 import committed from "../../../../web/src/fixtures/m18-e2e-metrics.json";
 import { harness as httpHarness, rawDb, T0 } from "../http/http-fixtures";
+import { ungatedMetrics } from "../http/ungated-metrics";
 import { db, delivery, fakeHttp, harness, lookupMessage, lookupRow, makeClock, matchRow, OFF_EMPTY, offProvider, ok, product, search, sections, usdaProvider } from "./nutrition-helpers";
 
 type Food = { fdcId: number; gtinUpc: string; foodNutrients: { nutrientId: number; value: number }[] };
@@ -67,11 +68,15 @@ beforeAll(async () => {
   expect(m.materialised).toBe(true);
 });
 
-const get = async (q: string): Promise<MetricRankingResponse> => {
+const route = async (q: string): Promise<MetricRankingResponse> => {
   const r = await httpHarness().call(`/api/searches/${SID}/metrics?${q}`, {});
   expect(r.status).toBe(200);
   return (await r.json()) as MetricRankingResponse;
 };
+// M29: the route is label-gated (these USDA-matched products have no label evidence: nothing ranks; see the gate test). The M18
+// engine golden values and the committed web snapshot (web/src/fixtures/m18-e2e-metrics.json, unchanged) are asserted on the
+// ungated engine view (same read model and clock as the route).
+const get = async (q: string): Promise<MetricRankingResponse> => ungatedMetrics(rawDb, SID, q, T0);
 
 const fdcOf = (id: string): number => KEYS.map((k) => (pid[k] === id ? SPEC[k][0] : 0)).find((n) => n > 0) as number;
 const byFdc = (b: MetricRankingResponse, fdc: number): MetricItemResult => [...b.ranked, ...b.unrankable].find((x) => fdcOf(x.productId) === fdc) as MetricItemResult;
@@ -80,6 +85,12 @@ const ranking = (b: MetricRankingResponse): number[] => b.ranked.map((x) => fdcO
 const IU = 2507022, BIGNA = 1882058, SEEDS = 2608445, NOEN = 2278349, WATER = 2567324, MOOD = 2665105, BASIL = 2393360;
 
 describe("M18 real-data end to end (authentic USDA evidence, no prices, no network)", () => {
+  it("M29 route gate: verified USDA barcode matches without label evidence never rank", async () => {
+    const b = await route("numerator=magnesium&denominator=sodium");
+    expect(b.counts.ranked).toBe(0);
+    for (const x of b.unrankable) expect(x.reasons.map((r) => r.code)).toEqual(["no_nutrition_match"]);
+  });
+
   it("transport: exactly one detail request (2507022 only), GTIN queries only, no key in any URL or body", () => {
     const detail = usdaReqs.filter((r) => r.method === "GET");
     expect(detail).toHaveLength(1);

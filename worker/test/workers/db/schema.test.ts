@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { builders, count, db, insert, insertStatement, NOW, parents, uid, type Row } from "./schema-helpers";
 
 const TABLES = [
-  "budget_ledger", "budget_periods", "fetch_snapshots", "jobs", "nutrition_lookups", "nutrition_matches",
+  "budget_ledger", "budget_periods", "fetch_snapshots", "jobs", "label_evidence", "nutrition_lookups", "nutrition_matches",
   "nutrition_nutrients", "nutrition_records", "page_fetch_state", "price_observations", "product_identifiers", "products",
   "provider_state", "rate_limit_counters", "recent_queries", "runtime_flags", "search_products",
   "search_results", "searches",

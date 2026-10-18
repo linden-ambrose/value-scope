@@ -17,6 +17,7 @@ import listings from "../../fixtures/m19-synthetic-listings.json";
 import committed from "../../fixtures/m19-price-metrics.json";
 import { at, cleanup, openReady, restoreFlags, SimClock } from "../db/ledger-helpers";
 import { harness as httpHarness, rawDb } from "../http/http-fixtures";
+import { ungatedMetrics } from "../http/ungated-metrics";
 import { db as nDb, delivery, fakeHttp, harness as nHarness, lookupMessage, makeClock, matchRow, OFF_EMPTY, offProvider, ok, search as mkSearch, usdaProvider } from "../queue/nutrition-helpers";
 import { claim, deps, ingestInput, mkJob, reclaim, type World } from "./stage-fixtures";
 
@@ -112,11 +113,14 @@ afterAll(async () => {
 
 const web = httpHarness();
 web.clock.t = T_NOW;
-const get = async (q: string): Promise<MetricRankingResponse> => {
+const route = async (q: string): Promise<MetricRankingResponse> => {
   const r = await web.call(`/api/searches/${SID}/metrics?${q}`, {});
   expect(r.status).toBe(200);
   return (await r.json()) as MetricRankingResponse;
 };
+// M29: the route is label-gated (no listing here has label evidence: nothing ranks, price operands are blocked; see the gate
+// test). The M19 engine semantics and the committed snapshot are asserted on the ungated engine view (same read model, T_NOW).
+const get = async (q: string): Promise<MetricRankingResponse> => ungatedMetrics(rawDb, SID, q, T_NOW);
 const find = (b: MetricRankingResponse, asin: string): MetricItemResult => [...b.ranked, ...b.unrankable].find((x) => x.productId === pidOf(asin)) as MetricItemResult;
 const codes = (b: MetricRankingResponse, asin: string): string[] => find(b, asin).reasons.map((r) => r.code);
 const QUERIES = ["numerator=magnesium&denominator=price", "numerator=potassium&denominator=price", "numerator=magnesium&denominator=sodium", "numerator=price&denominator=magnesium"];
@@ -129,6 +133,19 @@ const PRICED_MATCHED = [BASIL, MOOD, WATER6, SEEDS, BASIL4, MOOD1]; // fresh USD
 const ranking = (b: MetricRankingResponse): string[] => b.ranked.map((x) => idx(x.productId));
 
 describe("M19 end to end (SYNTHETIC prices, AUTHENTIC nutrition, no network)", () => {
+  it("M29 route gate: nothing ranks; price metrics report unverifiable for every listing; nutrient ratios no_nutrition_match", async () => {
+    for (const q of QUERIES) {
+      const b = await route(q);
+      expect(b.ranked, q).toEqual([]);
+      for (const x of b.unrankable) {
+        expect(x.value).toBeNull();
+        const c = x.reasons.map((r) => r.code);
+        expect(c[0], q).toBe("no_nutrition_match");
+        if (q.includes("price")) expect(c, q).toContain("unverifiable");
+      }
+    }
+  });
+
   it("transport: only the fake Bright Data transport and GTIN-only USDA queries; no key or secret leaks", () => {
     expect(bdRequests.filter((r) => r.method === "POST")).toHaveLength(2); // one trigger per snapshot
     const qs = usdaReqs.filter((r) => r.method === "POST").map((r) => (JSON.parse(r.body ?? "{}") as { query: string }).query);

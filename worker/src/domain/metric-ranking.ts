@@ -13,6 +13,7 @@ import type { FreshnessPolicy } from "../internal/freshness";
 import type { NutrientRow } from "../internal/nutrient-rows";
 import { rowsToDatums } from "../providers/nutrition/nutrient-map";
 import { classifyFreshness } from "./freshness";
+import { labelGate, labelOnlyItem, parseEligibility, specUsesPackageQuantity, specUsesPrice } from "./label-eligibility";
 import { convertAmount, NUTRIENT_IDS, NUTRIENT_REGISTRY } from "./measures";
 import type { MeasurementBasis, NutrientDatum, NutrientId, PackagingInput, PriceDatum, Verification } from "./measures";
 import { rank } from "./metric-engine";
@@ -38,6 +39,11 @@ const NUTRIENT_LABELS: Readonly<Record<NutrientId, string>> = {
   potassium: "Potassium", magnesium: "Magnesium", calcium: "Calcium", iron: "Iron", zinc: "Zinc", phosphorus: "Phosphorus",
   cholesterol: "Cholesterol", vitamin_a: "Vitamin A (RAE)", vitamin_c: "Vitamin C", vitamin_d: "Vitamin D",
   vitamin_b12: "Vitamin B12", folate: "Folate (DFE)", caffeine: "Caffeine",
+  vitamin_e: "Vitamin E", vitamin_k: "Vitamin K", thiamin: "Thiamin", riboflavin: "Riboflavin", niacin: "Niacin",
+  vitamin_b6: "Vitamin B6", pantothenic_acid: "Pantothenic acid", biotin: "Biotin", iodine: "Iodine", selenium: "Selenium",
+  chromium: "Chromium", molybdenum: "Molybdenum", copper: "Copper", manganese: "Manganese", choline: "Choline",
+  chloride: "Chloride", polyunsaturated_fat: "Polyunsaturated fat", monounsaturated_fat: "Monounsaturated fat",
+  soluble_fiber: "Soluble fiber", insoluble_fiber: "Insoluble fiber", sugar_alcohol: "Sugar alcohols", epa: "EPA", dha: "DHA",
 };
 const OPERAND_LABELS: Readonly<Record<string, string>> = { [OPERAND_PRICE]: "Price", [OPERAND_NET_MASS]: "Net weight" };
 
@@ -415,9 +421,77 @@ function reasonsFor(o: EngineOutcome, p: Prepared, keys: { numerator: string; de
   return out;
 }
 
+// ---------------------------------------------------------------- M29 label gate
+
+/** Label evidence of one product for the gated route: eligibility candidate, its own label record and that record's rows. */
+export interface LabelGateItemInput {
+  readonly eligibility: unknown;
+  readonly facts: NutritionFacts | null;
+  readonly rows: { readonly rows: readonly NutrientRow[] } | null;
+}
+
+export interface BuildLabelGatedMetricRankingInput extends BuildMetricRankingInput {
+  /** By productId. A product without an entry has no eligibility and is excluded (fail closed). */
+  readonly labels: ReadonlyMap<string, LabelGateItemInput>;
+}
+
+const GATE_MESSAGES = {
+  no_nutrition_match: "No usable Nutrition Facts label was found for this product.",
+  no_label_record: "No label nutrition data is stored for this product.",
+  unverifiable: "Price metrics need a verified link between the label and a purchasable offer; none exists yet.",
+  package_quantity_unverified: "Package quantities read from label images are not verified, so they are not used.",
+} as const;
+
+type Gated = { readonly allowed: true; readonly prepared: Prepared } | { readonly allowed: false; readonly prepared: Prepared; readonly reasons: Reason[] };
+
+/**
+ * labelGate per item. Allowed: the engine sees ONLY the product's own label record (labelOnlyItem: label_extraction per-serving /
+ * per-100 data, no servings per package, no net quantity, no price), every datum 'unverified'. Blocked: the reasons are the gate's
+ * codes (existing MetricReasonCode values): not label_usable -> no_nutrition_match (only when the metric needs a nutrient),
+ * price operand -> unverifiable, net mass operand -> package_quantity_unverified.
+ */
+function gateItem(pr: Prepared, label: LabelGateItemInput | undefined, spec: EngineMetricSpec, usesNutrient: boolean): Gated {
+  const decision = labelGate(label?.eligibility, spec);
+  if (!decision.allowed) {
+    const reasons: Reason[] = [];
+    const usable = parseEligibility(label?.eligibility)?.state === "label_usable";
+    if (usesNutrient && !usable) reasons.push({ code: "no_nutrition_match", message: GATE_MESSAGES.no_nutrition_match });
+    if (specUsesPrice(spec)) reasons.push({ code: "unverifiable", message: GATE_MESSAGES.unverifiable });
+    if (specUsesPackageQuantity(spec)) reasons.push({ code: "package_quantity_unverified", message: GATE_MESSAGES.package_quantity_unverified });
+    if (reasons.length === 0) reasons.push({ code: decision.code, message: GATE_MESSAGES[decision.code] });
+    return { allowed: false, prepared: pr, reasons };
+  }
+  const f = label?.facts ?? null;
+  if (f === null || !isObj(f) || f.source !== "label_extraction" || f.sourceRef !== pr.productId) {
+    return { allowed: false, prepared: pr, reasons: [{ code: "no_nutrition_match", message: GATE_MESSAGES.no_label_record }] };
+  }
+  const mb = measurementBasis(f, null, false);
+  const sb = f.basisIssue === null && f.basis?.kind === "per_serving" && f.basis.serving?.quantity ? gramsOf(f.basis.serving.quantity) : null;
+  const data = rowsToDatums(recordRows(f, label?.rows ?? null), mb, "label_extraction", f.fetchedAt, "unverified").map((d) => plausible(d, sb));
+  const engine = labelOnlyItem({ id: pr.productId, data, packaging: pr.engine.packaging, price: null });
+  return {
+    allowed: true,
+    prepared: { ...pr, engine, nutritionUsable: true, nutritionWhy: null, nutritionPending: false, priceProblem: null, priceUsable: false, servingsUnverified: false },
+  };
+}
+
 // ---------------------------------------------------------------- build
 
+/** Ungated builder (any matched record feeds the engine). The public route uses buildLabelGatedMetricRanking (M29). */
 export function buildMetricRanking(input: BuildMetricRankingInput): MetricRankingResponse {
+  return buildCore(input, null);
+}
+
+/**
+ * M29 route builder (E1): every item passes labelGate on its label_evidence first; USDA / OFF / listing matches are ignored
+ * entirely. Nutrient-only ratios use basisPolicy same_basis (per-serving ratio within the one label record).
+ */
+export function buildLabelGatedMetricRanking(input: BuildLabelGatedMetricRankingInput): MetricRankingResponse {
+  const labels = isObj(input) && input.labels instanceof Map ? input.labels : new Map<string, LabelGateItemInput>();
+  return buildCore(input, labels);
+}
+
+function buildCore(input: BuildMetricRankingInput, labels: ReadonlyMap<string, LabelGateItemInput> | null): MetricRankingResponse {
   const numerator = String(input.numerator);
   const denominator = String(input.denominator);
   const direction: MetricDirection = input.direction === "lower_is_better" ? "lower_is_better" : "higher_is_better";
@@ -437,15 +511,23 @@ export function buildMetricRanking(input: BuildMetricRankingInput): MetricRankin
     label: label.slice(0, 120),
     numerator: exprOf(numerator, "numerator"),
     denominator: exprOf(denominator, "denominator"),
-    direction, basisPolicy: "per_package_total", currency, requires: { verification: "any" },
+    direction, basisPolicy: labels !== null && nutrientOnly ? "same_basis" : "per_package_total", currency, requires: { verification: "any" },
   };
 
   const prepared: Prepared[] = [];
+  const blocked: { readonly pr: Prepared; readonly reasons: Reason[] }[] = [];
   const list = Array.isArray(input.items) ? input.items : [];
   for (const it of list) {
     try {
       const pr = prepare(it, { needsPackage: !nutrientOnly, currency, freshness: input.freshness }, input.summarize);
-      if (pr !== null) prepared.push(pr);
+      if (pr === null) continue;
+      if (labels === null) {
+        prepared.push(pr);
+        continue;
+      }
+      const g = gateItem(pr, labels.get(pr.productId), spec, usesNutrient);
+      if (g.allowed) prepared.push(g.prepared);
+      else blocked.push({ pr: g.prepared, reasons: g.reasons });
     } catch {
       // unreadable item (no product id / summary): it cannot be shown at all, so it is skipped
     }
@@ -473,9 +555,23 @@ export function buildMetricRanking(input: BuildMetricRankingInput): MetricRankin
     });
   }
 
+  // Gate-blocked items (M29) follow the engine's unrankable items, in input order.
+  for (const b of blocked) {
+    unrankable.push({
+      productId: b.pr.product.productId, product: b.pr.product, status: "unrankable", rank: null, value: null, unit,
+      verification: null, operands: views(keys, null, b.pr, currency), reasons: b.reasons,
+    });
+  }
+  const considered = [...prepared, ...blocked.map((b) => b.pr)];
+
   const notices: { code: MetricNoticeCode; message: string }[] = [];
-  if (usesPrice && prepared.length > 0 && !prepared.some((x) => x.priceUsable)) {
-    notices.push({ code: "no_priced_products", message: `No product in this search has a usable ${currency} price.` });
+  if (usesPrice && considered.length > 0 && !considered.some((x) => x.priceUsable && labels === null)) {
+    notices.push({
+      code: "no_priced_products",
+      message: labels !== null
+        ? "Price- and package-based rankings for label-derived nutrition are blocked until offer and package linkage is verified."
+        : `No product in this search has a usable ${currency} price.`,
+    });
   }
   if (usesPrice && unrankable.some((u) => u.reasons.some((r) => r.code === "package_quantity_unverified"))) {
     notices.push({ code: "price_metric_needs_package_quantity", message: "Some products are not ranked because their package quantity is unknown or unverified." });

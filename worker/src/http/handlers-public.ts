@@ -17,7 +17,9 @@ import {
 import { DbError } from "../db/core";
 import { readNutrientRows, type ReadNutrientRows } from "../db/nutrient-rows";
 import { getProductDetail, type ProductDetail } from "../db/ingest";
+import { readLabelUsableIds } from "../db/label-evidence";
 import { readMaterialisedResult } from "../db/nutrition";
+import { gateMaterialisedResult } from "../domain/label-eligibility";
 import {
   anyPageFetchedEmpty, createSearchAndJob, getSearch, incrementRateCounter, lookupCache, markJobEnqueued, readQueryClass, recordCacheHit,
   type SearchView,
@@ -32,7 +34,7 @@ import { computeCapacityOutcome, usageKnown, type CapacityOutcome, type Capacity
 import { alertSaltMissing } from "./admin-auth";
 import { clientBucket, nextUtcMidnight, utcDayKey } from "./client-key";
 import type { CapacityView, HandlerResult, PublicJobFacts } from "./contracts";
-import { buildEtag, failedEtagToken, ifNoneMatchMatches, retryEtagToken, type EtagF } from "./etag";
+import { buildEtag, failedEtagToken, ifNoneMatchMatches, labelGateEtagToken, retryEtagToken, type EtagF } from "./etag";
 import { errorResult, jsonResult, NO_STORE } from "./headers";
 
 export interface Ctx {
@@ -146,13 +148,25 @@ function retryTokenOf(ctx: Ctx, v: SearchView, c: Classified, job: PublicJobFact
   });
 }
 
-/** The one ETag builder for GET/304 and the full body: same F, C, R, cursor offset and low_demand flag on both paths. */
-function etagOf(ctx: Ctx, v: SearchView, q: GetSearchValue, c: Classified, job: PublicJobFacts | null): string {
+/**
+ * M29 E2 label gate input: label_usable product ids of the served search, read ONLY when a stored blob will be served (the
+ * same condition buildSearch uses). null => no blob served (no gate, no G token).
+ */
+interface LabelGateRead { readonly usable: ReadonlySet<string>; readonly token: string }
+async function labelGateOf(ctx: Ctx, c: Classified): Promise<LabelGateRead | null> {
+  if (c.served === null || !c.served.hasBlob || c.window === null) return null;
+  const ids = await readLabelUsableIds(ctx.deps.db, c.served.id);
+  return { usable: new Set(ids), token: labelGateEtagToken(ids) };
+}
+
+/** The one ETag builder for GET/304 and the full body: same F, C, R, G, cursor offset and low_demand flag on both paths. */
+function etagOf(ctx: Ctx, v: SearchView, q: GetSearchValue, c: Classified, job: PublicJobFacts | null, gate: LabelGateRead | null): string {
   const off = q.cursor === undefined ? undefined : (decodeCursor(q.cursor) ?? undefined);
   const r = retryTokenOf(ctx, v, c, job);
   return buildEtag({
     searchId: v.searchId, version: v.version, limit: q.limit, section: q.section, f: etagF(c.f), c: c.cap.view.etagClass,
     ...(off === undefined ? {} : { cursorOffset: off }), lowDemand: c.cap.staleReason === "low_demand", ...(r === undefined ? {} : { r }),
+    ...(gate === null ? {} : { g: gate.token }),
   });
 }
 
@@ -226,9 +240,12 @@ async function buildSearch(ctx: Ctx, v: SearchView, q: GetSearchValue, c: Classi
   });
   let results: RankedSearchResult | null = null;
   let nextCursor: string | null = null;
-  if (c.served !== null && c.served.hasBlob && c.window !== null) {
-    const m = await readMaterialisedResult(deps.db, c.served.id);
-    if (m !== null) {
+  const gate = await labelGateOf(ctx, c);
+  if (c.served !== null && c.served.hasBlob && c.window !== null && gate !== null) {
+    const stored = await readMaterialisedResult(deps.db, c.served.id);
+    if (stored !== null) {
+      // M29 E2 gate at read time (also for blobs materialised before M29); counts / sections are derived by toPublicResult.
+      const m = gateMaterialisedResult(stored, gate.usable);
       const full = toPublicResult(m, {
         now: ctx.now, policy: deps.freshness, searchId: v.searchId as SearchId, sourceSearchId: c.served.id as SearchId,
         servedFrom: c.served.from, effectiveSearchWindow: c.window, staleReason: c.cap.staleReason,
@@ -241,7 +258,7 @@ async function buildSearch(ctx: Ctx, v: SearchView, q: GetSearchValue, c: Classi
   const poll = pollOf(ctx, v, job);
   return {
     body: { search, results, nextCursor, poll },
-    etag: etagOf(ctx, v, q, c, job),
+    etag: etagOf(ctx, v, q, c, job, gate),
     cacheControl: cacheControlOf(v, c),
     retryAfter: poll === null ? null : Math.ceil(poll.intervalMs / 1000),
   };
@@ -261,12 +278,13 @@ export async function handleGetSearch(ctx: Ctx, request: Request, searchId: stri
   if (decodeCursor(q.cursor) === null) return errorResult("invalid_request", { requestId, details: [{ field: "cursor", problem: "malformed" }] });
 
   // Phase 1: ONE row (+ the anyPageFetchedEmpty probe for multi-page lists, + the two capacity rows only when not fresh,
-  // + the jobs PK read only for failed / non-terminal searches: the R token).
+  // + the jobs PK read only for failed / non-terminal searches: the R token, + the label_evidence read only when a stored blob
+  // is served: the M29 G token).
   const v1 = await getSearch(deps.db, searchId);
   if (v1 === null) return errorResult("not_found", { requestId });
   const c1 = await classify(ctx, v1);
   const job1 = needsJob(v1) ? await deps.readRepo.readPublicJob(v1.searchId) : null;
-  const etag1 = etagOf(ctx, v1, q, c1, job1);
+  const etag1 = etagOf(ctx, v1, q, c1, job1, await labelGateOf(ctx, c1));
   if (ifNoneMatchMatches(request.headers.get("If-None-Match"), etag1)) {
     const headers: Record<string, string> = { ETag: etag1, "Cache-Control": cacheControlOf(v1, c1) };
     const poll = pollOf(ctx, v1, job1);

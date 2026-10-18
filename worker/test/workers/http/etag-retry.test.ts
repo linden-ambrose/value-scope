@@ -1,7 +1,7 @@
 // M6 closeout C: a 304 never hides failure.retryAfter (failed) or retry metadata (non-terminal) that changed without a version bump.
 import { beforeEach, describe, expect, it } from "vitest";
 import type { GetSearchResponse } from "@valuescope/contracts";
-import { buildEtag, failedEtagToken, retryEtagToken } from "../../../src/http/etag";
+import { buildEtag, failedEtagToken, labelGateEtagToken, retryEtagToken } from "../../../src/http/etag";
 import { harness, openPeriod, resetDb, rows, seedJob, seedSearch, T0 } from "./http-fixtures";
 
 beforeEach(async () => {
@@ -60,12 +60,12 @@ describe("ETag R token", () => {
     expect(((await r2.json()) as GetSearchResponse).search.retry?.nextRetryAt).toBe(new Date(T0 + 60_000).toISOString());
   });
 
-  it("terminal fresh result keeps the 1-statement 304 path and its unchanged ETag (no R segment)", async () => {
+  it("terminal fresh result keeps the cheap 304 path and its ETag has no R segment (M29: + the G token and its one read)", async () => {
     const h = harness();
     const id = await seedSearch();
     const e = (await get(h, id)).headers.get("ETag")!;
-    expect(e).toBe(`"${id}-v3-25-all-fresh-0"`);
+    expect(e).toBe(`"${id}-v3-25-all-fresh-0-${labelGateEtagToken([])}"`);
     expect((await get(h, id, e)).status).toBe(304);
-    expect(h.lastCount).toBe(1);
+    expect(h.lastCount).toBe(2); // search row + label_evidence read (a blob is served)
   });
 });

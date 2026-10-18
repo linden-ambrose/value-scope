@@ -1,4 +1,5 @@
 # M27: label-first product image -> nutrients pipeline with a ranking eligibility gate (local, offline, experimental)
+> Superseded in part (2026-10-18): the shared-bytes `image_ownership_ambiguous` rule below was removed; shared label images across products are allowed. See docs/m29-plan.md, "Policy update".
 
 Start gate: M26 committed (`8805c28`), tree clean. Reuse M20-M26 (OpenCV localizer, Tesseract selection/scoring, parser and
 M22-M26 gates, isolated PaddleOCR 3.12 venv + cached PP-OCRv5 mobile models). No installs/downloads/network/providers/

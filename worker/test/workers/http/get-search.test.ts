@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { GetSearchResponse } from "@valuescope/contracts";
-import { buildEtag, ifNoneMatchMatches } from "../../../src/http/etag";
+import { buildEtag, ifNoneMatchMatches, labelGateEtagToken } from "../../../src/http/etag";
 import { DAY, harness, openPeriod, resetDb, rows, seedJob, seedSearch, setFlags, T0 } from "./http-fixtures";
 
 beforeEach(async () => {
   await resetDb();
   await openPeriod();
 });
+
+// M29: every served blob carries the label-gate G token; no label_usable product in these searches => digest of [].
+const G0 = labelGateEtagToken([]);
 
 const get = async (h: ReturnType<typeof harness>, id: string, qs = "", inm?: string) =>
   h.call(`/api/searches/${id}${qs}`, inm === undefined ? {} : { headers: { "If-None-Match": inm } });
@@ -40,25 +43,26 @@ describe("GET /api/searches/{id}", () => {
     const id = await seedSearch();
     const r = await get(h, id);
     expect(r.status).toBe(200);
-    expect(r.headers.get("ETag")).toBe(`"${id}-v3-25-all-fresh-0"`);
+    expect(r.headers.get("ETag")).toBe(`"${id}-v3-25-all-fresh-0-${G0}"`);
     expect(r.headers.get("Cache-Control")).toBe("public, max-age=60");
     expect(r.headers.get("Retry-After")).toBeNull();
     const b = (await r.json()) as GetSearchResponse;
     expect(b.poll).toBeNull();
     expect(b.nextCursor).toBeNull();
-    expect(b.results).toMatchObject({ searchId: id, sourceSearchId: id, servedFrom: "this_search", counts: { ranked: 3, total: 3 } });
-    expect(b.results?.ranked.map((x) => x.rank)).toEqual([1, 2, 3]);
+    // M29 E2 gate: the stored blob ranked 3 items; read time makes every item unrankable (no label evidence => nutrition_not_found)
+    expect(b.results).toMatchObject({ searchId: id, sourceSearchId: id, servedFrom: "this_search", counts: { ranked: 0, unrankable: 3, total: 3 } });
+    expect(b.results?.unrankable.map((x) => x.reasons.map((r) => r.code))).toEqual([["nutrition_not_found"], ["nutrition_not_found"], ["nutrition_not_found"]]);
     expect(Object.keys(b).sort()).toEqual(["nextCursor", "poll", "results", "search"]);
   });
 
-  it("304: only when the computed ETag matches; carries ETag + Cache-Control; fresh path reads ONE row", async () => {
+  it("304: only when the computed ETag matches; carries ETag + Cache-Control; fresh path reads ONE row + the M29 label gate row", async () => {
     const h = harness();
     const id = await seedSearch();
     const etag = (await get(h, id)).headers.get("ETag")!;
     for (const inm of [etag, `W/${etag}`, `"nope", ${etag}`, "*"]) {
       const r = await get(h, id, "", inm);
       expect(r.status).toBe(304);
-      expect(h.lastCount).toBe(1);
+      expect(h.lastCount).toBe(2); // M29: + the label_evidence read (G token) because a blob is served
       expect(r.headers.get("ETag")).toBe(etag);
       expect(r.headers.get("Cache-Control")).toBe("public, max-age=60");
       expect(r.headers.get("X-Request-Id")).toMatch(/^req-/);
@@ -71,13 +75,13 @@ describe("GET /api/searches/{id}", () => {
     expect((await get(h, id, "?limit=10", etag)).status).toBe(200);
   });
 
-  it("304 statement count: a multi-page search with products also runs the empty-page probe (2 statements)", async () => {
+  it("304 statement count: a multi-page search with products also runs the empty-page probe (2 statements + the M29 label gate read)", async () => {
     const h = harness();
     const id = await seedSearch({ pages: 2, query: "whey multi" });
     const etag = (await get(h, id)).headers.get("ETag")!;
     const r = await get(h, id, "", etag);
     expect(r.status).toBe(304);
-    expect(h.lastCount).toBe(2);
+    expect(h.lastCount).toBe(3);
   });
 
   it("ETag matrix: same stored version, F fresh -> stale -> expired changes the ETag and never yields a stale 304", async () => {
@@ -88,7 +92,7 @@ describe("GET /api/searches/{id}", () => {
     const r1 = await get(h, id, "", fresh);
     expect(r1.status).toBe(200);
     const stale = r1.headers.get("ETag")!;
-    expect(stale).toBe(`"${id}-v3-25-all-stale-0~ld"`); // low demand: no budget notice, but staleReason low_demand => ~ld
+    expect(stale).toBe(`"${id}-v3-25-all-stale-0~ld-${G0}"`); // low demand: no budget notice, but staleReason low_demand => ~ld
     expect(r1.headers.get("Cache-Control")).toBe("no-store");
     expect(((await r1.json()) as GetSearchResponse).results?.staleReason).toBe("low_demand");
     h.clock.t = T0 + 95 * DAY;
@@ -103,12 +107,12 @@ describe("GET /api/searches/{id}", () => {
     h.stats.set("US|protein bars", { curated: false, requestsSinceScrape: 50 }); // refresh admitted => staleReason null
     const a = await get(h, id);
     const ea = a.headers.get("ETag")!;
-    expect(ea).toBe(`"${id}-v3-25-all-stale-0"`);
+    expect(ea).toBe(`"${id}-v3-25-all-stale-0-${G0}"`);
     expect(((await a.json()) as GetSearchResponse).results?.staleReason).toBeNull();
     h.stats.set("US|protein bars", { curated: false, requestsSinceScrape: 0 }); // demand-only decline => low_demand
     const b = await get(h, id, "", ea);
     expect(b.status).toBe(200);
-    expect(b.headers.get("ETag")).toBe(`"${id}-v3-25-all-stale-0~ld"`);
+    expect(b.headers.get("ETag")).toBe(`"${id}-v3-25-all-stale-0~ld-${G0}"`);
     expect(((await b.json()) as GetSearchResponse).results?.staleReason).toBe("low_demand");
     expect((await get(h, id, "", b.headers.get("ETag")!)).status).toBe(304);
   });
@@ -118,11 +122,11 @@ describe("GET /api/searches/{id}", () => {
     const id = await seedSearch({ asOf: T0 - 10 * DAY });
     h.stats.set("US|protein bars", { curated: false, requestsSinceScrape: 50 });
     const a = await get(h, id);
-    expect(a.headers.get("ETag")).toBe(`"${id}-v3-25-all-stale-0"`); // refresh would be admitted: no notice
+    expect(a.headers.get("ETag")).toBe(`"${id}-v3-25-all-stale-0-${G0}"`); // refresh would be admitted: no notice
     await setFlags(false, false);
     const b = await get(h, id, "", a.headers.get("ETag")!);
     expect(b.status).toBe(200);
-    expect(b.headers.get("ETag")).toBe(`"${id}-v3-25-all-stale-scraping_disabled"`);
+    expect(b.headers.get("ETag")).toBe(`"${id}-v3-25-all-stale-scraping_disabled-${G0}"`);
     const bb = (await b.json()) as GetSearchResponse;
     expect(bb.search.capacity?.reason).toBe("scraping_disabled");
     expect(bb.results?.staleReason).toBe("scraping_disabled");
@@ -132,7 +136,7 @@ describe("GET /api/searches/{id}", () => {
     await setFlags(true, false);
     h.clock.t = Date.parse("2033-05-03T00:00:00.000Z");
     const c = await get(h, id);
-    expect(c.headers.get("ETag")).toBe(`"${id}-v3-25-all-stale-period_boundary"`);
+    expect(c.headers.get("ETag")).toBe(`"${id}-v3-25-all-stale-period_boundary-${G0}"`);
     expect(((await c.json()) as GetSearchResponse).search.capacity).toMatchObject({ reason: "period_boundary", resetsAt: null });
   });
 
@@ -162,7 +166,7 @@ describe("GET /api/searches/{id}", () => {
     const id = await seedSearch({ status: "queued", asOf: null, previous: prev, version: 1 });
     await seedJob(id);
     const r = await get(h, id);
-    expect(r.headers.get("ETag")).toBe(`"${id}-v1-25-all-stale-0"`);
+    expect(r.headers.get("ETag")).toBe(`"${id}-v1-25-all-stale-0-${G0}"`);
     const b = (await r.json()) as GetSearchResponse;
     expect(b.results).toMatchObject({ servedFrom: "previous_search", sourceSearchId: prev, searchId: id });
     expect(b.search.capacity).toBeNull();
@@ -193,23 +197,26 @@ describe("GET /api/searches/{id}", () => {
       expect(r.status, qs).toBe(400);
       expect(((await r.json()) as { error: { code: string } }).error.code).toBe("invalid_request");
     }
-    const p1 = (await (await get(h, id, "?section=ranked&limit=2")).json()) as GetSearchResponse;
-    expect(p1.results?.ranked).toHaveLength(2);
-    expect(p1.results?.counts.ranked).toBe(3);
+    // M29 E2 gate: the 3 stored items are all unrankable at read time, so pagination is exercised on the unrankable section.
+    const p1 = (await (await get(h, id, "?section=unrankable&limit=2")).json()) as GetSearchResponse;
+    expect(p1.results?.unrankable).toHaveLength(2);
+    expect(p1.results?.counts.unrankable).toBe(3);
+    expect(p1.results?.ranked).toHaveLength(0);
     expect(p1.nextCursor).toBe("o2");
-    const p2r = await get(h, id, `?section=ranked&limit=2&cursor=${p1.nextCursor}`);
-    expect(p2r.headers.get("ETag")).toBe(`"${id}-v3-2-ranked@o2-fresh-0"`); // the cursor offset is part of the section token
-    const p1Etag = (await get(h, id, "?section=ranked&limit=2")).headers.get("ETag")!;
-    expect(p1Etag).toBe(`"${id}-v3-2-ranked-fresh-0"`);
+    const p2r = await get(h, id, `?section=unrankable&limit=2&cursor=${p1.nextCursor}`);
+    expect(p2r.headers.get("ETag")).toBe(`"${id}-v3-2-unrankable@o2-fresh-0-${G0}"`); // the cursor offset is part of the section token
+    const p1Etag = (await get(h, id, "?section=unrankable&limit=2")).headers.get("ETag")!;
+    expect(p1Etag).toBe(`"${id}-v3-2-unrankable-fresh-0-${G0}"`);
     // page 1's ETag never yields a 304 for page 2 (and vice versa); each page's own ETag does
-    expect((await get(h, id, "?section=ranked&limit=2&cursor=o2", p1Etag)).status).toBe(200);
-    expect((await get(h, id, "?section=ranked&limit=2", p2r.headers.get("ETag")!)).status).toBe(200);
-    expect((await get(h, id, "?section=ranked&limit=2&cursor=o2", p2r.headers.get("ETag")!)).status).toBe(304);
+    expect((await get(h, id, "?section=unrankable&limit=2&cursor=o2", p1Etag)).status).toBe(200);
+    expect((await get(h, id, "?section=unrankable&limit=2", p2r.headers.get("ETag")!)).status).toBe(200);
+    expect((await get(h, id, "?section=unrankable&limit=2&cursor=o2", p2r.headers.get("ETag")!)).status).toBe(304);
     const p2 = (await p2r.json()) as GetSearchResponse;
-    expect(p2.results?.ranked.map((x) => x.rank)).toEqual([3]);
+    expect(p2.results?.unrankable).toHaveLength(1);
+    expect([...(p1.results?.unrankable ?? []), ...(p2.results?.unrankable ?? [])].map((x) => x.productId)).toHaveLength(3);
     expect(p2.nextCursor).toBeNull();
     const top = (await (await get(h, id, "?limit=1")).json()) as GetSearchResponse;
-    expect(top.results?.ranked).toHaveLength(1);
+    expect(top.results?.unrankable).toHaveLength(1);
     expect(top.nextCursor).toBeNull();
   });
 

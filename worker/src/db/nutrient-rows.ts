@@ -222,6 +222,58 @@ export function planNutrientRowsBatch(
   return { statements: stmts, plannedRows: rows.length, truncatedRows: total - rows.length, keptByNutritionId: kept };
 }
 
+const JSON_INSERT_SQL = `INSERT INTO nutrition_nutrients (${COLS}) SELECT r.nutrition_id, json_extract(j.value,'$.k'), json_extract(j.value,'$.s'), ` +
+  `json_extract(j.value,'$.a'), json_extract(j.value,'$.u'), json_extract(j.value,'$.sid'), json_extract(j.value,'$.n'), ` +
+  `json_extract(j.value,'$.v'), json_extract(j.value,'$.ou'), json_extract(j.value,'$.q'), json_extract(j.value,'$.t'), r.fetched_at ` +
+  `FROM json_each(?1) AS j JOIN nutrition_records r ON r.nutrition_id = json_extract(j.value,'$.id')`;
+
+/**
+ * M29 lossless form for a bulk writer that must keep every provenance field (label ingest): validation identical to
+ * planNutrientRowsBatch, but NOTHING is shrunk or dropped. ceil(ids / 90) DELETEs, then INSERTs whose JSON parameter is
+ * split at BATCH_JSON_MAX_BYTES (row boundaries; a single row is far below the budget: <= ~1 KB). Same parent-join and
+ * record_fetched_at semantics. Place the statements AFTER the parents' upserts in the same db.batch.
+ */
+export function nutrientRowsLosslessStatements(
+  db: Db, groups: readonly { readonly nutritionId: string; readonly rows: readonly NutrientRow[] }[],
+): D1PreparedStatement[] {
+  const ids: string[] = [];
+  const seenIds = new Set<string>();
+  const json: string[] = [];
+  for (const g of groups) {
+    if (typeof g.nutritionId !== "string" || g.nutritionId === "") bad("nutritionId is empty");
+    if (seenIds.has(g.nutritionId)) bad(`duplicate nutritionId "${g.nutritionId}" in batch`);
+    seenIds.add(g.nutritionId);
+    ids.push(g.nutritionId);
+    if (g.rows.length > MAX_NUTRIENT_ROWS) bad(`at most ${MAX_NUTRIENT_ROWS} rows per nutrition_id (got ${g.rows.length})`);
+    const seen = new Set<string>();
+    for (const r of g.rows) {
+      if (r.nutritionId !== g.nutritionId) bad(`row nutritionId "${r.nutritionId}" differs from "${g.nutritionId}"`);
+      validateNutrientRow(r);
+      if (seen.has(r.nutrientKey)) bad(`duplicate nutrientKey "${r.nutrientKey}"`);
+      seen.add(r.nutrientKey);
+      json.push(rowJson(r));
+    }
+  }
+  const stmts: D1PreparedStatement[] = [];
+  for (const part of chunk(ids)) {
+    stmts.push(db.prepare(`DELETE FROM nutrition_nutrients WHERE nutrition_id IN (${part.map((_, i) => `?${i + 1}`).join(", ")})`).bind(...part));
+  }
+  let cur: string[] = [];
+  let bytes = 2;
+  for (const j of json) {
+    const b = utf8Bytes(j) + 1;
+    if (cur.length > 0 && bytes + b > BATCH_JSON_MAX_BYTES) {
+      stmts.push(db.prepare(JSON_INSERT_SQL).bind(`[${cur.join(",")}]`));
+      cur = [];
+      bytes = 2;
+    }
+    cur.push(j);
+    bytes += b;
+  }
+  if (cur.length > 0) stmts.push(db.prepare(JSON_INSERT_SQL).bind(`[${cur.join(",")}]`));
+  return stmts;
+}
+
 /** Statements-only convenience wrapper of planNutrientRowsBatch (see there). */
 export function nutrientRowsBatchStatements(
   db: Db, groups: readonly { readonly nutritionId: string; readonly rows: readonly NutrientRow[] }[],

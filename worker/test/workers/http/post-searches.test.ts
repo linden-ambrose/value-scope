@@ -181,7 +181,8 @@ describe("POST /api/searches cache paths", () => {
     const b = (await r.json()) as CreateSearchResponse;
     expect(b.search).toMatchObject({ searchId: id, status: "complete", capacity: null });
     expect(b.results?.servedFrom).toBe("this_search");
-    expect(b.results?.ranked).toHaveLength(3);
+    expect(b.results?.ranked).toHaveLength(0); // M29 E2 read gate: the 3 stored items are served unrankable (no label evidence)
+    expect(b.results?.unrankable).toHaveLength(3);
     expect(b.results?.staleReason).toBeNull();
     expect(b.poll).toBeNull();
     expect(h.producer.sent).toHaveLength(0);
@@ -326,7 +327,7 @@ describe("POST /api/searches limits", () => {
     expect(await rows("SELECT counter_key FROM rate_limit_counters")).toEqual([]); // refused before H1
     const cached = await h.post({ query: "protein bars" });
     expect(cached.status).toBe(200);
-    expect(((await cached.json()) as CreateSearchResponse).results?.ranked.length).toBe(3);
+    expect(((await cached.json()) as CreateSearchResponse).results?.unrankable.length).toBe(3); // M29 E2 read gate (was ranked)
   });
 
   it.each([

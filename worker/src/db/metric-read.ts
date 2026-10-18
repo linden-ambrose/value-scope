@@ -1,10 +1,14 @@
 // M15 read model for the metric engine: one search's ranking inputs plus the per-nutrient rows of its matched records.
-// Read-only (no writes). Statements: 1 search lookup + 1 input query (MATERIALISE_INPUT_SQL, PK/index served) + ceil(n / 50)
-// bulk row reads; capped at MAX_METRIC_PRODUCTS products (position order) so the total is <= 4 statements.
-import type { EpochMs, NutritionId } from "@valuescope/contracts";
+// M29: also the search's label evidence (label_evidence + the product's own label record) and the label records' rows.
+// Read-only (no writes). Statements: 1 search lookup + 1 input query (MATERIALISE_INPUT_SQL, PK/index served) + 1 label
+// evidence query (readLabelInputs) + ceil(n / 50) bulk row reads over the matched AND label record ids together; capped at
+// MAX_METRIC_PRODUCTS products (position order), so n <= 200 ids and the total is <= 7 statements.
+import type { EpochMs, NutritionId, ProductId } from "@valuescope/contracts";
 import type { RankingInputItem } from "../domain/ranking";
 import { DbError } from "./core";
 import type { Db } from "./core";
+import { readLabelInputs } from "./label-evidence";
+import type { LabelInput } from "./label-evidence";
 import { readNutrientRowsMany } from "./nutrient-rows";
 import type { ReadNutrientRows } from "./nutrient-rows";
 import { decodeItem, MATERIALISE_INPUT_SQL } from "./nutrition";
@@ -22,6 +26,8 @@ export interface MetricInputs {
   readonly truncated: boolean;
   /** Rows (table + legacy synthesised, stale-aware) per matched nutrition record; unmatched products have no entry. */
   readonly rows: ReadonlyMap<NutritionId, ReadNutrientRows>;
+  /** M29: label evidence of the considered products (absent => no evidence => not eligible); rows of label records are in `rows`. */
+  readonly labels: ReadonlyMap<ProductId, LabelInput>;
 }
 
 function wrap(e: unknown, what: string): never {
@@ -46,7 +52,11 @@ export async function readMetricInputs(db: Db, searchId: string): Promise<Metric
   }
   const truncated = raw.length > MAX_METRIC_PRODUCTS;
   const items = raw.slice(0, MAX_METRIC_PRODUCTS).map(decodeItem);
-  const ids = [...new Set(items.flatMap((i) => (i.match === null ? [] : [i.match.nutritionId])))];
+  const considered = new Set<string>(items.map((i) => i.product.identity.productId));
+  const allLabels = await readLabelInputs(db, searchId);
+  const labels = new Map<ProductId, LabelInput>([...allLabels].filter(([pid]) => considered.has(pid)));
+  const labelIds = [...labels.values()].flatMap((l) => (l.facts === null ? [] : [l.facts.nutritionId]));
+  const ids = [...new Set([...items.flatMap((i) => (i.match === null ? [] : [i.match.nutritionId])), ...labelIds])];
   const rows = ids.length === 0 ? new Map<NutritionId, ReadNutrientRows>() : await readNutrientRowsMany(db, ids);
-  return { searchVersion: search.version, asOf: search.as_of as EpochMs, items, truncated, rows };
+  return { searchVersion: search.version, asOf: search.as_of as EpochMs, items, truncated, rows, labels };
 }

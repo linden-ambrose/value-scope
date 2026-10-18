@@ -14,6 +14,7 @@ import type { HttpClient, HttpRequest } from "../../../src/providers/http-types"
 import { createCallBudget } from "../../../src/providers/nutrition/call-budget";
 import { createUsdaProvider } from "../../../src/providers/nutrition/usda";
 import { harness, rawDb, resetDb, seedSearch, T0, DAY } from "./http-fixtures";
+import { ungatedMetrics } from "./ungated-metrics";
 
 const SIG = { aborted: false } as ProviderSignal;
 const NOW = (T0 - DAY) as EpochMs; // data fetched / observed a day before "now"
@@ -146,6 +147,9 @@ const metrics = async (h: ReturnType<typeof harness>, sid: string, q: string): P
   return (await r.json()) as MetricRankingResponse;
 };
 const ids = (xs: readonly MetricItemResult[]): string[] => xs.map((x) => x.productId);
+// M29: the route is label-gated (no product here has label evidence => nothing ranks); the golden USDA engine values below are
+// asserted on the ungated engine view (same read model), and the gate itself on the route.
+const engine = async (sid: string, q: string): Promise<MetricRankingResponse> => ungatedMetrics(rawDb, sid, q, T0);
 
 describe("pipeline fixtures", () => {
   it("reached the provider only through the mock transport (3 lookups), never fetch", () => {
@@ -157,8 +161,11 @@ describe("pipeline fixtures", () => {
 describe("GET /api/searches/{id}/metrics golden values", () => {
   it("magnesium_per_sodium (mg per mg): bananas 27/1, spinach 92.9/111; almonds and legacy are unrankable", async () => {
     const h = harness();
-    const b = await metrics(h, S1, "numerator=magnesium&denominator=sodium");
-    expect(h.lastCount).toBeLessThanOrEqual(6);
+    const gated = await metrics(h, S1, "numerator=magnesium&denominator=sodium");
+    expect(h.lastCount).toBeLessThanOrEqual(7); // M29: + the label_evidence read
+    expect(gated.counts).toEqual({ ranked: 0, unrankable: 5, total: 5 }); // M29 gate: USDA / legacy matches never rank
+    expect(gated.unrankable.every((x) => x.reasons.map((r) => r.code).join() === "no_nutrition_match")).toBe(true);
+    const b = await engine(S1, "numerator=magnesium&denominator=sodium");
     expect(b.metric).toMatchObject({ numerator: "magnesium", denominator: "sodium", direction: "higher_is_better", unit: "mg per mg" });
     expect(b.ranked[0]?.productId).toBe(PID.bananas);
     expect(ids(b.ranked).sort()).toEqual([PID.bananas, PID.noPrice, PID.spinach].sort()); // spinach and its unpriced twin tie
@@ -173,8 +180,7 @@ describe("GET /api/searches/{id}/metrics golden values", () => {
   });
 
   it("calories_per_protein (kcal per g, lower is better): spinach 26.6/2.85, legacy 400/25, almonds 567/20, bananas 89/1.09", async () => {
-    const h = harness();
-    const b = await metrics(h, S1, "numerator=energy&denominator=protein");
+    const b = await engine(S1, "numerator=energy&denominator=protein");
     expect(b.metric).toMatchObject({ direction: "lower_is_better", unit: "kcal per g" });
     const val = (id: string) => b.ranked.find((x) => x.productId === id)?.value as number;
     expect(val(PID.spinach)).toBeCloseTo(26.6 / 2.85, 9); // 9.3333...
@@ -188,8 +194,7 @@ describe("GET /api/searches/{id}/metrics golden values", () => {
   });
 
   it("direction override flips the order and limit truncates a section", async () => {
-    const h = harness();
-    const b = await metrics(h, S1, "numerator=energy&denominator=protein&direction=higher_is_better&limit=2");
+    const b = await engine(S1, "numerator=energy&denominator=protein&direction=higher_is_better&limit=2");
     expect(b.ranked).toHaveLength(2);
     expect(b.ranked[0]?.productId).toBe(PID.bananas);
     expect(b.counts.ranked).toBe(5);
@@ -197,7 +202,10 @@ describe("GET /api/searches/{id}/metrics golden values", () => {
 
   it("magnesium_per_dollar (mg per USD): only priced products with a known package rank; no-price is price_unavailable", async () => {
     const h = harness();
-    const b = await metrics(h, S1, "numerator=magnesium&denominator=price");
+    const gated = await metrics(h, S1, "numerator=magnesium&denominator=price");
+    expect(gated.counts.ranked).toBe(0); // M29 gate: price operands are blocked for every item (no verified offer linkage)
+    expect(gated.unrankable.every((x) => x.reasons.map((r) => r.code).join() === "no_nutrition_match,unverifiable" && x.value === null)).toBe(true);
+    const b = await engine(S1, "numerator=magnesium&denominator=price");
     expect(b.metric.unit).toBe("mg per USD");
     const val = (id: string) => b.ranked.find((x) => x.productId === id)?.value as number;
     expect(val(PID.bananas)).toBeCloseTo((27 * 5) / 1.2, 9); // 135 mg / $1.20 = 112.5
@@ -212,11 +220,10 @@ describe("GET /api/searches/{id}/metrics golden values", () => {
   });
 
   it("nutrient-to-nutrient ranking works when no product has a price", async () => {
-    const h = harness();
-    const b = await metrics(h, S2, "numerator=magnesium&denominator=sodium");
+    const b = await engine(S2, "numerator=magnesium&denominator=sodium");
     expect(ids(b.ranked)).toEqual([PID.bananas2, PID.spinach2]);
     expect(b.notices.map((n) => n.code)).not.toContain("no_priced_products");
-    const p = await metrics(h, S2, "numerator=magnesium&denominator=price");
+    const p = await engine(S2, "numerator=magnesium&denominator=price");
     expect(p.counts.ranked).toBe(0);
     expect(p.notices.map((n) => n.code)).toContain("no_priced_products");
     expect(p.unrankable.every((u) => u.reasons.some((r) => r.code === "price_unavailable"))).toBe(true);
@@ -309,8 +316,11 @@ describe("ETag", () => {
     ];
     expect(new Set([e1, ...others]).size).toBe(5);
     expect((await get(h, path, { "If-None-Match": others[0] as string })).status).toBe(200);
-    // underlying data change (same search version): the body digest moves the tag
+    // M29: a USDA nutrient change no longer moves the tag (USDA data is never an operand of the label-gated route) ...
     await rawDb.prepare("UPDATE nutrition_nutrients SET amount = 30 WHERE nutrition_id = 'usda_fdc:173944' AND nutrient_key = 'magnesium'").run();
+    expect((await get(h, path)).headers.get("ETag")).toBe(e1);
+    // ... any underlying body change (same search version) still does: the body digest moves the tag
+    await rawDb.prepare("UPDATE products SET title = 'Bananas 500 g (new title)' WHERE product_id = ?1").bind(PID.bananas).run();
     const e2 = (await get(h, path)).headers.get("ETag");
     expect(e2).not.toBe(e1);
   });

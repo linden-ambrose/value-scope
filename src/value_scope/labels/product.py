@@ -503,7 +503,7 @@ def _row_out(r, *, image_index: int, crop_box, variant: str, versions: dict) -> 
                            "variant": variant, "coordinate_frame": "crop_pixels", "source_text": r.original_text}}
 
 
-def run_product(prod: dict, *, shared: dict[str, list[str]] | None = None, timeout_s: float = P.DEFAULT_TIMEOUT_S, paddle_reads_n: int = DEFAULT_PADDLE_READS,
+def run_product(prod: dict, *, timeout_s: float = P.DEFAULT_TIMEOUT_S, paddle_reads_n: int = DEFAULT_PADDLE_READS,
                 paddle_timeout_s: float = DEFAULT_PADDLE_TIMEOUT_S, max_paddle_s: float = DEFAULT_MAX_PRODUCT_PADDLE_S,
                 max_ocr_calls: int = P.DEFAULT_MAX_OCR_CALLS, max_pixels: int = DEFAULT_MAX_PIXELS, max_bytes: int = DEFAULT_MAX_BYTES,
                 paddle_available: str | None = None, reader=None, crops_dir: Path | None = None, single_read_trust: bool = False) -> dict:
@@ -514,16 +514,11 @@ def run_product(prod: dict, *, shared: dict[str, list[str]] | None = None, timeo
     tess_calls = 0
     excluded: dict[int, str] = {}  # image index -> why it can never make the product usable
     flags_product: set[str] = set()
-    shared = shared or {}
     for i, path in enumerate(prod["paths"]):
         info: dict[str, Any] = {"index": i, "name": path.name, "status": "ok", "error": None}
         images.append(info)
         e = Entry(path=path.name, abs_path=path, product_id=pid)
         load_entry(e, max_pixels=max_pixels, max_bytes=max_bytes)
-        if e.error is None and len(shared.get(e.sha256 or "", [])) > 1:
-            excluded[i] = "image_ownership_ambiguous"  # the same bytes under several products: usable for none of them
-            flags_product.add("image_ownership_ambiguous")
-            info["ownership"] = {"shared_with": sorted(x for x in shared[e.sha256] if x != pid)}
         if e.error is not None:
             info.update(status="error", error={"code": e.error[0], "message": e.error[1]})
             continue
@@ -708,10 +703,9 @@ def run(manifest: Path, *, crops_dir: Path | None = None, reader=None, **kw) -> 
     prods = load_manifest(manifest)
     why = None if reader is not None else availability()
     why = None if why is None else re.sub(r"(?:[A-Za-z]:)?(?:/[^\s/()]+)+/?", "<path>", why)  # never an absolute path in the output
-    shared = image_owners(prods)
     t0 = time.monotonic()
     try:
-        results = [run_product(p, shared=shared, paddle_available=why, reader=reader, crops_dir=crops_dir, **kw) for p in prods]
+        results = [run_product(p, paddle_available=why, reader=reader, crops_dir=crops_dir, **kw) for p in prods]
     finally:
         close_session()
     counts = {s: sum(r["state"] == s for r in results) for s in STATES}

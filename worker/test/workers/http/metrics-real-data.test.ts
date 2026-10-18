@@ -12,6 +12,7 @@ import { createCallBudget } from "../../../src/providers/nutrition/call-budget";
 import { createUsdaProvider, parseUsdaReferenceFood } from "../../../src/providers/nutrition/usda";
 import { REAL_FOODS } from "../../unit/helpers/real-profiles";
 import { harness, rawDb, resetDb, seedSearch, T0, DAY } from "./http-fixtures";
+import { ungatedMetrics } from "./ungated-metrics";
 
 const SIG = { aborted: false } as ProviderSignal;
 const NOW = (T0 - DAY) as EpochMs;
@@ -109,16 +110,30 @@ afterEach(() => {
   fetchSpy.mockRestore();
 });
 
-const metrics = async (q: string): Promise<MetricRankingResponse> => {
+const route = async (q: string): Promise<MetricRankingResponse> => {
   const r = await harness().call(`/api/searches/${SID}/metrics?${q}`, {});
   expect(r.status).toBe(200);
   return (await r.json()) as MetricRankingResponse;
 };
+// M29: the route is label-gated (these USDA / OFF-matched products have no label evidence, so nothing ranks there; see the
+// gate test below). The engine golden values over the real sources are asserted on the ungated engine view (same read model).
+const metrics = async (q: string): Promise<MetricRankingResponse> => ungatedMetrics(rawDb, SID, q, T0);
 const val = (b: MetricRankingResponse, id: string): number | null | undefined => b.ranked.find((x) => x.productId === id)?.value;
 const reasons = (b: MetricRankingResponse, id: string): string[] => b.unrankable.find((x) => x.productId === id)?.reasons.map((r) => r.code) ?? [];
 const order = (xs: readonly MetricItemResult[]): string[] => xs.map((x) => x.productId);
 
 describe("real-source pipeline (no prices)", () => {
+  it("M29 route gate: no product has label evidence, so the route ranks nothing and never uses the USDA values", async () => {
+    for (const q of ["numerator=magnesium&denominator=sodium", "numerator=energy&denominator=protein", "numerator=protein&denominator=price"]) {
+      const b = await route(q);
+      expect(b.counts.ranked).toBe(0);
+      for (const u of b.unrankable) {
+        expect(u.value).toBeNull();
+        expect(u.reasons[0]?.code).toBe("no_nutrition_match");
+      }
+    }
+  });
+
   it("goes through the mock transport for the two branded foods only; bases follow the real units", () => {
     expect(http.requests).toHaveLength(2);
     expect(facts.almonds.basis).toEqual({ kind: "per_100g" });

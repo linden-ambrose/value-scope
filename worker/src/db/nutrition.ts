@@ -286,7 +286,7 @@ ORDER BY fetched_at DESC, nutrition_id LIMIT 1`;
 
 // ------------------------------------------------------------------ record decode / encode
 
-const RECORD_COLUMNS = `nr.nutrition_id AS nr_nutrition_id, nr.source AS nr_source, nr.source_ref AS nr_source_ref,
+export const RECORD_COLUMNS = `nr.nutrition_id AS nr_nutrition_id, nr.source AS nr_source, nr.source_ref AS nr_source_ref,
   nr.basis_kind AS nr_basis_kind, nr.basis_issue AS nr_basis_issue, nr.serving_amount AS nr_serving_amount,
   nr.serving_unit AS nr_serving_unit, nr.serving_household_text AS nr_serving_household_text,
   nr.pieces_per_serving AS nr_pieces_per_serving, nr.servings_per_package AS nr_servings_per_package,
@@ -296,7 +296,7 @@ const RECORD_COLUMNS = `nr.nutrition_id AS nr_nutrition_id, nr.source AS nr_sour
 
 export type Raw = Record<string, unknown>;
 
-function decodeFacts(r: Raw): NutritionFacts | null {
+export function decodeFacts(r: Raw): NutritionFacts | null {
   if (r["nr_nutrition_id"] === null || r["nr_nutrition_id"] === undefined) return null;
   const kind = r["nr_basis_kind"] as string | null;
   let basis: NutrientBasis | null = null;
@@ -357,6 +357,7 @@ const nonNeg = (v: number | null, what: string): void => {
 };
 
 function checkFacts(f: NutritionFacts): void {
+  // M29: label records are written ONLY by db/label-ingest.ts (bundle path, with label provenance); never by the lookup writer.
   if (f.source === "label_extraction") invalid("label_extraction records need label provenance not present in NutritionFacts");
   if (!DB_SOURCES.includes(f.source)) invalid(`unknown nutrition source ${String(f.source)}`);
   if (typeof f.sourceRef !== "string" || f.sourceRef === "") invalid("sourceRef is required");
@@ -488,6 +489,7 @@ function planOutcome(o: LookupOutcome, now: EpochMs): Plan {
       if (confidence === "verified" && m.method !== "barcode_exact") invalid(`verified is only valid for barcode_exact, got ${m.method}`);
       if (m.method === "barcode_exact" && m.score !== 100) invalid("barcode_exact requires score 100");
       if (m.method === "listing_embedded" && m.source !== "listing_embedded") invalid("listing_embedded method requires source listing_embedded");
+      // M29: label data never becomes a nutrition match; eligibility lives in label_evidence (db/label-ingest.ts).
       if (m.method === "label_extraction" || m.source === "label_extraction") invalid("label_extraction matches are not persistable yet");
       if (!DB_SOURCES.includes(m.source)) invalid(`unknown source ${String(m.source)}`);
       if (!isInt(m.matchedAt) || !isInt(m.expiresAt) || m.expiresAt <= m.matchedAt) invalid("matchedAt/expiresAt must be integers with expiresAt > matchedAt");

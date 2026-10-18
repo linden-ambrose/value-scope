@@ -10,6 +10,7 @@ import {
   JOB_FAILURE_CODES, JOB_STAGES, JOB_STATUSES, JOB_TYPES, SEARCH_PROVIDER_IDS, SNAPSHOT_STATUSES,
 } from "../../src/internal";
 import { NUTRIENT_ROW_STATES, NUTRIENT_ROW_UNITS } from "../../src/db/nutrient-rows";
+import { LABEL_STATES } from "../../src/domain/label-eligibility";
 import { extractCheckLists } from "./helpers/sql-checks";
 
 type Mode = "exact" | "subset";
@@ -59,6 +60,7 @@ const MAPPING: Record<string, Mapped> = {
   "runtime_flags.flag": { values: RUNTIME_FLAG_NAMES },
   "nutrition_nutrients.state": { values: NUTRIENT_ROW_STATES },
   "nutrition_nutrients.unit": { values: NUTRIENT_ROW_UNITS },
+  "label_evidence.state": { values: LABEL_STATES }, // M29 (0004)
 };
 
 // CHECK lists with no TypeScript enum counterpart. Every entry needs a reason.

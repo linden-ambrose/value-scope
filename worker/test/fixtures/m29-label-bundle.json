@@ -1,0 +1,682 @@
+{
+ "pipeline_version": "m29-synthetic-1",
+ "products": [
+  {
+   "image": {
+    "crop_box": [
+     10,
+     20,
+     610,
+     900
+    ],
+    "crop_kind": "panel",
+    "image_index": 1,
+    "image_sha256": "abcdef01abcdef01abcdef01abcdef01abcdef01abcdef01abcdef01abcdef01"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0001",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 200,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calories",
+     "nutrient_id": "energy",
+     "status": "present",
+     "trusted": true,
+     "unit": "kcal"
+    },
+    {
+     "amount": 3,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Total Fat",
+     "nutrient_id": "fat",
+     "status": "present",
+     "trusted": true,
+     "unit": "g"
+    },
+    {
+     "amount": 160,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": 7,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 400,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": 8,
+     "flags": [],
+     "name": "Potassium",
+     "nutrient_id": "potassium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Protein",
+     "nutrient_id": "protein",
+     "status": "present",
+     "trusted": true,
+     "unit": "g"
+    },
+    {
+     "amount": 80,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": 19,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 20,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": 36,
+     "flags": [],
+     "name": "Selenium",
+     "nutrient_id": "selenium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 90,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": 10,
+     "flags": [],
+     "name": "Vitamin A",
+     "nutrient_id": null,
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 2,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [
+      "ocr_disagreement"
+     ],
+     "name": "Iron",
+     "nutrient_id": "iron",
+     "status": "disputed",
+     "trusted": false,
+     "unit": "mg"
+    },
+    {
+     "amount": 1,
+     "basis": "per_serving",
+     "comparator": "less_than",
+     "dv_percent": null,
+     "flags": [],
+     "name": "Dietary Fiber",
+     "nutrient_id": "fiber",
+     "status": "present",
+     "trusted": true,
+     "unit": "g"
+    }
+   ],
+   "serving": {
+    "amount": 30,
+    "household_text": "1 scoop",
+    "servings_per_container": 20,
+    "unit": "g"
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": [
+    "variant_discrepancy:flavor"
+   ]
+  },
+  {
+   "image": {
+    "crop_box": [
+     10,
+     20,
+     610,
+     900
+    ],
+    "crop_kind": "panel",
+    "image_index": 2,
+    "image_sha256": "abcdef02abcdef02abcdef02abcdef02abcdef02abcdef02abcdef02abcdef02"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0002",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 100,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calories",
+     "nutrient_id": "energy",
+     "status": "present",
+     "trusted": true,
+     "unit": "kcal"
+    },
+    {
+     "amount": 50,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 300,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Potassium",
+     "nutrient_id": "potassium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 100,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Selenium",
+     "nutrient_id": "selenium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 0.3,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Thiamin",
+     "nutrient_id": "thiamin",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": 25,
+    "household_text": "1 scoop",
+    "servings_per_container": 10,
+    "unit": "g"
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": [
+    "variant_discrepancy:net_weight"
+   ]
+  },
+  {
+   "image": {
+    "crop_box": [
+     10,
+     20,
+     610,
+     900
+    ],
+    "crop_kind": "panel",
+    "image_index": 3,
+    "image_sha256": "abcdef03abcdef03abcdef03abcdef03abcdef03abcdef03abcdef03abcdef03"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0003",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 120,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calories",
+     "nutrient_id": "energy",
+     "status": "present",
+     "trusted": true,
+     "unit": "kcal"
+    },
+    {
+     "amount": 0,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 40,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": 40,
+    "household_text": "1 scoop",
+    "servings_per_container": 10,
+    "unit": "g"
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     10,
+     20,
+     610,
+     900
+    ],
+    "crop_kind": "panel",
+    "image_index": 4,
+    "image_sha256": "abcdef04abcdef04abcdef04abcdef04abcdef04abcdef04abcdef04abcdef04"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0004",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 150,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calories",
+     "nutrient_id": "energy",
+     "status": "present",
+     "trusted": true,
+     "unit": "kcal"
+    },
+    {
+     "amount": 100,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 60,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 200,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Potassium",
+     "nutrient_id": "potassium",
+     "status": "present",
+     "trusted": true,
+     "unit": "IU"
+    },
+    {
+     "amount": 0.2,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Copper",
+     "nutrient_id": "manganese",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Vitamin D",
+     "nutrient_id": "vitamin_d",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    }
+   ],
+   "serving": {
+    "amount": 30,
+    "household_text": "1 scoop",
+    "servings_per_container": 10,
+    "unit": "g"
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     10,
+     20,
+     610,
+     900
+    ],
+    "crop_kind": "panel",
+    "image_index": 5,
+    "image_sha256": "abcdef05abcdef05abcdef05abcdef05abcdef05abcdef05abcdef05abcdef05"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0005",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 90,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calories",
+     "nutrient_id": "energy",
+     "status": "present",
+     "trusted": true,
+     "unit": "kcal"
+    },
+    {
+     "amount": 50,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 55,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": 30,
+    "household_text": "1 scoop",
+    "servings_per_container": 10,
+    "unit": "g"
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     10,
+     20,
+     610,
+     900
+    ],
+    "crop_kind": "panel",
+    "image_index": 6,
+    "image_sha256": "abcdef06abcdef06abcdef06abcdef06abcdef06abcdef06abcdef06abcdef06"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0006",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 70,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "low_confidence",
+     "trusted": false,
+     "unit": "mg"
+    },
+    {
+     "amount": 20,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "low_confidence",
+     "trusted": false,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": 30,
+    "household_text": "1 scoop",
+    "servings_per_container": 10,
+    "unit": "g"
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     10,
+     20,
+     610,
+     900
+    ],
+    "crop_kind": "panel",
+    "image_index": 7,
+    "image_sha256": "abcdef07abcdef07abcdef07abcdef07abcdef07abcdef07abcdef07abcdef07"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0007",
+   "reasons": [
+    "panel_ambiguity"
+   ],
+   "rows": [
+    {
+     "amount": 500,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 1,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calories",
+     "nutrient_id": "energy",
+     "status": "present",
+     "trusted": true,
+     "unit": "kcal"
+    }
+   ],
+   "serving": {
+    "amount": 30,
+    "household_text": "1 scoop",
+    "servings_per_container": 10,
+    "unit": "g"
+   },
+   "state": "label_unusable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": null,
+   "ocr": null,
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0008",
+   "reasons": [],
+   "rows": [],
+   "serving": null,
+   "state": "no_label",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     10,
+     20,
+     610,
+     900
+    ],
+    "crop_kind": "panel",
+    "image_index": 9,
+    "image_sha256": "abcdef09abcdef09abcdef09abcdef09abcdef09abcdef09abcdef09abcdef09"
+   },
+   "ocr": null,
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M29A0009",
+   "reasons": [
+    "paddle_unavailable"
+   ],
+   "rows": [],
+   "serving": null,
+   "state": "extraction_unavailable",
+   "verified": false,
+   "warnings": []
+  }
+ ],
+ "schema": "valuescope.label_ingest.v1"
+}

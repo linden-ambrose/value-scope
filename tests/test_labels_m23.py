@@ -113,7 +113,7 @@ def test_total_added_sugars_and_fiber_kinds_stay_distinct():
     rows = rows_of(HEAD + "Total Sugars 3 g\nIncludes 1 g Added Sugars 2%\nDietary Fiber 5 g 18%\nSoluble Fiber 3 g\nInsoluble Fiber 2 g")
     ids = {n: r.suggested_nutrient_id for n, r in rows.items()}
     assert ids["Total Sugars"] == "sugar" and ids["Added Sugars"] == "added_sugar" and ids["Dietary Fiber"] == "fiber"
-    assert ids["Soluble Fiber"] is None and ids["Insoluble Fiber"] is None  # unmapped, never "fiber"
+    assert ids["Soluble Fiber"] == "soluble_fiber" and ids["Insoluble Fiber"] == "insoluble_fiber"  # M29: distinct ids, never "fiber"
     assert rows["Soluble Fiber"].amount == 3 and rows["Insoluble Fiber"].amount == 2
 
 

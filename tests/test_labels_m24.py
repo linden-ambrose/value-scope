@@ -104,7 +104,7 @@ def test_rows_of_a_side_by_side_read_are_never_merged():
 # ---------------------------------------------------------------- conservative name repair
 
 @pytest.mark.parametrize("raw,fixed", [
-    ("Zine", "Zinc"), ("lodine", "Iodine"), ("Molybeenum", "Molybdenum"), ("Sodum", "Sodium"), ("Thiamine", "Thiamin"),
+    ("Zine", "Zinc"), ("lodine", "Iodine"), ("Molybeenum", "Molybdenum"), ("Sodum", "Sodium"), ("Thiamn", "Thiamin"),
     ("Riboflavn", "Riboflavin"), ("Proten", "Protein"),
 ])
 def test_fuzzy_name_repairs_unambiguous_ocr_names(raw, fixed):

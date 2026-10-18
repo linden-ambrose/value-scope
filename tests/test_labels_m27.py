@@ -177,20 +177,17 @@ def test_declared_flavor_word_present_and_servings_difference_only_flags_conflic
 
 
 @needs_tess
-def test_two_products_stay_separate_and_shared_images_are_ambiguous_for_all(tmp_path):
+def test_two_products_sharing_the_same_image_bytes_are_both_usable(tmp_path):
     draw(tmp_path / "a.png", label_lines(["Zinc 11 mg 100%", "Copper 2 mg 222%", "Iron 8 mg 44%"]))
     draw(tmp_path / "b.png", label_lines(["Zinc 40 mg 364%", "Calcium 200 mg 15%", "Sodium 10 mg 1%"]))
-    draw(tmp_path / "c.png", label_lines(["Biotin 30 mcg 100%", "Calcium 200 mg 15%", "Sodium 10 mg 1%"]))
     doc = run(tmp_path, [{"product_id": "A", "variant": {}, "images": ["a.png"]}, {"product_id": "B", "variant": {}, "images": ["b.png"]},
-                         {"product_id": "C", "variant": {}, "images": ["c.png", "a.png"]}])
+                         {"product_id": "C", "variant": {}, "images": ["a.png"]}])
     a, b, c = by_id(doc, "A"), by_id(doc, "B"), by_id(doc, "C")
     zb = {r["amount"] for r in b["rows"] if r["name"] == "Zinc" and r["trusted"]}
-    assert zb == {40} and b["state"] == "label_usable" and "image_ownership_ambiguous" not in b["flags"]
-    # a.png is listed under A and C: it can make neither usable, both are flagged
-    assert a["state"] == "label_unusable" and a["reasons"] == ["image_ownership_ambiguous"] and "image_ownership_ambiguous" in a["flags"]
-    assert a["images"][0]["ownership"] == {"shared_with": ["C"]} and a["rows"] == []
-    assert c["state"] == "label_usable" and c["chosen"]["image_index"] == 0 and "image_ownership_ambiguous" in c["flags"]
-    assert not [r for r in c["rows"] if r["name"] == "Zinc"]  # never mixed in from the shared image
+    assert zb == {40} and b["state"] == "label_usable"
+    assert a["state"] == "label_usable" and c["state"] == "label_usable" and a["rows"] == c["rows"] and a["rows"]
+    for x in (a, b, c):
+        assert "image_ownership_ambiguous" not in x["flags"] and "image_ownership_ambiguous" not in x["reasons"]
 
 
 @needs_tess

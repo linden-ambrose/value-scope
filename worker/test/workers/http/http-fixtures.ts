@@ -114,7 +114,7 @@ export function harness(over: Partial<HttpAppDeps> = {}, dbOverride?: Db): Harne
 }
 
 export async function resetDb(): Promise<void> {
-  for (const t of ["search_results", "page_fetch_state", "jobs", "searches", "recent_queries", "rate_limit_counters", "price_observations", "nutrition_matches", "nutrition_records", "products"]) {
+  for (const t of ["label_evidence", "search_results", "page_fetch_state", "jobs", "searches", "recent_queries", "rate_limit_counters", "price_observations", "nutrition_matches", "nutrition_records", "products"]) {
     await rawDb.prepare(`DELETE FROM ${t}`).run();
   }
   await rawDb.prepare("DELETE FROM budget_ledger WHERE provider = 'fake'").run();

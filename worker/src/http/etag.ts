@@ -8,7 +8,11 @@
 //  - non-terminal search with a public retry block: `r<hex8>` = FNV-1a 32 digest of the SANITISED RetryMetadata
 //    (attempt, maxAttempts, nextRetryAt, lastError code + at; never raw job text);
 //  - terminal-succeeded (complete/partial), or non-terminal without retry state: omitted (ETag unchanged, 1-row 304 path).
-// Statement cost: a terminal fresh 304 stays 1 statement; failed / non-terminal searches pay +1 (the jobs PK read).
+// Optional segment G (`-g<hex8>`, M29) before R: present whenever a stored result blob is served; FNV-1a 32 digest of the
+// sorted label_usable product ids of the served search (the E2 label gate input). It changes the tag of every pre-M29 blob
+// and whenever label eligibility of a served product changes (no search version bump happens on label ingest).
+// Statement cost: a terminal fresh 304 stays 1 statement without a served blob (+1, the label_evidence read, with one);
+// failed / non-terminal searches pay +1 (the jobs PK read).
 // The caller computes F, C and R BEFORE comparing If-None-Match; a stored version alone never decides a 304.
 
 export type EtagF = "fresh" | "stale" | "expired" | "none";
@@ -28,6 +32,13 @@ export interface EtagParts {
   readonly lowDemand?: boolean;
   /** R token from failedEtagToken / retryEtagToken; undefined (or "") => segment omitted. */
   readonly r?: string;
+  /** G token from labelGateEtagToken (M29); undefined (or "") => segment omitted. */
+  readonly g?: string;
+}
+
+/** M29 G token: `g<hex8>` over the sorted label_usable product ids of the served search. */
+export function labelGateEtagToken(labelUsableIds: readonly string[]): string {
+  return `g${fnv1a8(JSON.stringify([...labelUsableIds].sort()))}`;
 }
 
 export interface RetryDigestInput {
@@ -65,7 +76,8 @@ export function buildEtag(p: EtagParts): string {
   const c = (notFresh ? p.c : "0") + (notFresh && p.lowDemand === true ? "~ld" : "");
   const section = (p.section ?? "all") + (p.cursorOffset === undefined ? "" : `@o${p.cursorOffset}`);
   const r = p.r === undefined || p.r === "" ? "" : `-${p.r}`;
-  return `"${p.searchId}-v${p.version}-${p.limit}-${section}-${p.f}-${c}${r}"`;
+  const g = p.g === undefined || p.g === "" ? "" : `-${p.g}`;
+  return `"${p.searchId}-v${p.version}-${p.limit}-${section}-${p.f}-${c}${g}${r}"`;
 }
 
 /**

@@ -49,7 +49,7 @@ describe("resolveNutrient aliases", () => {
     ["Sugars (added)", "added_sugar"], ["Fatty acids, total saturated", "saturated_fat"], ["Fatty acids, total trans", "trans_fat"],
     ["Cholesterol", "cholesterol"], ["Folate, DFE", "folate"], ["Calcium, Ca", "calcium"], ["Iron, Fe", "iron"], ["Zinc, Zn", "zinc"],
     ["Phosphorus, P", "phosphorus"], ["Caffeine", "caffeine"], ["Vitamin A, RAE", "vitamin_a"], ["  magnesium  ", "magnesium"],
-    ["Sodium (salt equivalent)", null], ["Fat (omega-3)", null], ["Fiber (soluble)", null], ["Fiber (insoluble)", null],
+    ["Sodium (salt equivalent)", null], ["Fat (omega-3)", null], ["Fiber (soluble)", "soluble_fiber"], ["Fiber (insoluble)", "insoluble_fiber"], // M29: distinct ids, never "fiber"
     ["Carbohydrate (of which sugars)", null], ["Fat (of which saturates)", null], ["Iron (heme)", null], ["Sodium (as salt)", null],
     ["Vitamin D (D2+D3)", "vitamin_d"], ["Vitamin A (IU)", "vitamin_a"], ["Protein (g)", "protein"], ["Potassium (K)", "potassium"],
     ["Calories (fat)", null], ["Energy (fat)", null], ["Protein (fat)", null], ["Sodium (K)", null], ["Calcium (Na)", null],
@@ -57,7 +57,7 @@ describe("resolveNutrient aliases", () => {
     ["Calcium (Ca)", "calcium"], ["Vitamin C (ascorbic acid)", "vitamin_c"], ["Protein (RAE)", null],
     ["Folate, total", null], ["Folate, food", null], ["Folic acid", null], ["Folate", null], ["Folate, total DFE", "folate"],
     ["Folate (DFE)", "folate"], ["Vitamin A", null], ["Retinol activity equivalents", "vitamin_a"], ["Vitamin A, IU", "vitamin_a"],
-    ["Salt", null], ["Fat (monounsaturated)", null], ["Omega-3", null], ["", null], ["(Mg)", null], ["Vitamin K", null],
+    ["Salt", null], ["Fat (monounsaturated)", null], ["Omega-3", null], ["", null], ["(Mg)", null], ["Vitamin K", "vitamin_k"], // M29: vitamin_k is a registry id
     ["Energy (Atwater General Factors)", "energy"],
   ];
   it.each(table)("%s -> %s", (name, id) => expect(resolveNutrient(name)).toBe(id));

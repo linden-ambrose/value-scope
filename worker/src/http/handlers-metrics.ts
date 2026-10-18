@@ -1,6 +1,9 @@
 // M15 metric handlers: GET /api/metrics/registry and GET /api/searches/{id}/metrics. Read-only (no writes, no provider
 // access, no queue). Bodies are the frozen public contracts (packages/contracts/src/public/metrics.ts); every item is
-// built by buildMetricRanking (allowlist summaries, no stored row serialised).
+// built by buildLabelGatedMetricRanking (allowlist summaries, no stored row serialised).
+// M29 label gate (E1): each item's label_evidence decides eligibility (missing => excluded); eligible items are ranked on their
+// own label record only (USDA / OFF matches ignored), nutrient-only ratios on the same per-serving basis; price and net-mass
+// operands are blocked for every item (no verified offer linkage exists). Label operands are always 'unverified'.
 //
 // ETag (metrics): "<searchId>-v<version>-m<numerator>.<denominator>.<direction>.<limit>-<fnv1a8(JSON body)>". The body digest
 // makes it change with the formula, direction, limit AND any underlying data / price-freshness change; `computedAt` in the
@@ -10,7 +13,8 @@
 import type { CurrencyCode, EpochMs, IsoTimestamp, SearchId } from "@valuescope/contracts";
 import { MAX_METRIC_PRODUCTS, readMetricInputs } from "../db/metric-read";
 import { getSearch } from "../db/search";
-import { buildMetricRanking, buildMetricRegistry, parseMetricQuery } from "../domain/metric-ranking";
+import { buildLabelGatedMetricRanking, buildMetricRegistry, parseMetricQuery } from "../domain/metric-ranking";
+import type { LabelGateItemInput } from "../domain/metric-ranking";
 import { rankItem } from "../domain/ranking";
 import type { HandlerResult } from "./contracts";
 import { fnv1a8, ifNoneMatchMatches } from "./etag";
@@ -54,13 +58,18 @@ export async function handleSearchMetrics(ctx: Ctx, request: Request, searchId: 
   const rctx = {
     now: ctx.now, policy: deps.freshness, expectedCurrency: USD, rankingVersion: "metrics", asOf: inputs.asOf,
   };
-  const out = buildMetricRanking({
+  const labels = new Map<string, LabelGateItemInput>();
+  for (const [pid, l] of inputs.labels) {
+    labels.set(pid, { eligibility: l.eligibility, facts: l.facts, rows: l.facts === null ? null : (inputs.rows.get(l.facts.nutritionId) ?? null) });
+  }
+  const out = buildLabelGatedMetricRanking({
     numerator: q.numerator, denominator: q.denominator, direction: q.direction, limit: q.limit,
     searchId: searchId as SearchId, computedAt: new Date(inputs.asOf).toISOString() as IsoTimestamp,
     items: inputs.items.map((item) => ({ item, rows: item.match === null ? null : (inputs.rows.get(item.match.nutritionId) ?? null) })),
     expectedCurrency: USD,
     summarize: (item) => rankItem(item, rctx).product,
     freshness: { now: ctx.now as EpochMs, policy: deps.freshness },
+    labels,
   });
   const body = inputs.truncated
     ? { ...out, notices: [...out.notices, { code: "results_truncated" as const, message: `Only the first ${MAX_METRIC_PRODUCTS} products of this search were considered.` }] }
