@@ -1,0 +1,519 @@
+#!/usr/bin/env node
+// ValueScope M30: ONE local command, label images -> PaddleOCR extraction -> local D1 -> real Worker API (docs/m30-plan.md).
+// LOCAL ONLY: no Cloudflare account, no token, no remote binding, no provider. The pipeline's own traffic is 127.0.0.1 only.
+// Wrangler metrics and the banner update check are switched off (WRANGLER_SEND_METRICS=false, WRANGLER_HIDE_BANNER=true); wrangler
+// 4.149 has no switch for its error-path / compatibility-date-warning npm update check, which may attempt one registry lookup
+// (non-fatal, nothing is sent about this project). .env loading is off (--env-file <empty temp file>, envFiles: []).
+//
+//   node worker/scripts/label-pipeline.mjs --manifest <file> [--persist-to <dir>] [--dry-run] [--summary <out.json>]
+//        [--keep-server] [--demo-controls] [--cache-dir <dir> | --no-cache] [--ratio <numerator>/<denominator> ...]
+//
+// Stages (reuse only): Python `value_scope.labels.label_pipeline` (strict manifest validation, preflight, the existing product
+// CLI per product with an OCR result cache, the existing exporter -> bundle v1) -> the REAL TS validator `parseLabelBundle` +
+// `planLabelProduct` (bundled with the installed esbuild) -> [--dry-run stops here] -> `wrangler d1 migrations apply DB --local
+// --persist-to <dir>` -> idempotent local seed (products, one complete search) + real `ingestLabelBundle` on the SAME persisted
+// D1 (wrangler getPlatformProxy, remote bindings off) -> `wrangler dev --local --persist-to <dir>` on a free 127.0.0.1 port ->
+// real HTTP checks of GET /api/searches/{id}/metrics and GET /api/searches/{id} -> stop -> JSON summary.
+// Any manifest / environment / bundle failure aborts BEFORE the first D1 write. The summary and D1 never carry absolute paths,
+// file names or OCR text. Exit: 0 all checks passed, 1 a check failed, 2 aborted (input / bundle), 3 aborted (environment).
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const WORKER_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const REPO = resolve(WORKER_DIR, "..");
+const CACHE_ROOT = join(REPO, ".cache");
+const DEFAULT_PERSIST = join(CACHE_ROOT, "m30-label-pipeline", "d1");
+const WRANGLER_BIN = join(REPO, "node_modules", ".bin", "wrangler");
+const CONFIG = join(WORKER_DIR, "wrangler.jsonc");
+const SUMMARY_SCHEMA = "valuescope.label_pipeline_summary.v1";
+const SNAPSHOT = "local_label_pipeline"; // search_products.snapshot_id of the local seed (no provider snapshot exists)
+const SEED_QUERY = "local label pipeline";
+const CONTROL_ASIN = "B0M30CTRL1"; // --demo-controls: synthetic USDA-matched product without label evidence
+const CONTROL_NID = "usda_fdc:m30demo1";
+const READY_TIMEOUT_MS = 60_000;
+const DAY = 86_400_000;
+const EXIT_FAIL = 1, EXIT_INPUT = 2, EXIT_ENV = 3;
+
+// ---- safety guards ---------------------------------------------------------------------------------------------
+const argv = process.argv.slice(2);
+if (argv.some((a) => a.includes("--remote"))) {
+  console.error("refusing to run: --remote is not accepted");
+  process.exit(EXIT_INPUT);
+}
+// No Cloudflare credentials in this process (getPlatformProxy runs in-process) and no .env loading by wrangler.
+for (const k of Object.keys(process.env)) if (/^(CLOUDFLARE_|CF_)/.test(k)) delete process.env[k];
+Object.assign(process.env, { WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false" });
+
+const ENV_ALLOW = ["PATH", "HOME", "USER", "SHELL", "TMPDIR", "TEMP", "TMP", "LANG", "LC_ALL", "TERM", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
+  "UV_CACHE_DIR", "VALUE_SCOPE_PADDLE_PYTHON", "VALUE_SCOPE_PADDLE_MODELS"];
+function childEnv() {
+  const e = { WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", CLOUDFLARE_LOAD_DEV_VARS_FROM_DOT_ENV: "false", CI: "1", NO_COLOR: "1" };
+  for (const k of ENV_ALLOW) if (process.env[k] !== undefined) e[k] = process.env[k];
+  return e;
+}
+function assertLocalWrangler(args) {
+  if (args.join(" ").includes("--remote")) throw new Error("refusing to run: --remote present in wrangler args");
+  const isDev = args[0] === "dev";
+  const isMig = args[0] === "d1" && args[1] === "migrations" && args[2] === "apply";
+  if (!isDev && !isMig) throw new Error("refusing to run: only `wrangler dev` and `wrangler d1 migrations apply` are allowed");
+  if (!args.includes("--local")) throw new Error("refusing to run: --local missing");
+}
+
+// ---- args ------------------------------------------------------------------------------------------------------
+class Abort extends Error {
+  constructor(code, stage, msg) { super(msg); this.code = code; this.stage = stage; }
+}
+function parseArgs(a) {
+  const o = { manifest: null, persistTo: DEFAULT_PERSIST, dryRun: false, summary: null, keepServer: false, demoControls: false, cacheDir: null,
+    noCache: false, ratios: [], testOcrStub: false, maxProductPaddleS: null, paddleStartupTimeoutS: null };
+  const val = (i, f) => { if (i + 1 >= a.length || a[i + 1].startsWith("--")) throw new Abort(EXIT_INPUT, "args", `${f} needs a value`); return a[i + 1]; };
+  for (let i = 0; i < a.length; i++) {
+    const f = a[i];
+    switch (f) {
+      case "--manifest": o.manifest = resolve(val(i, f)); i++; break;
+      case "--persist-to": o.persistTo = resolve(val(i, f)); i++; break;
+      case "--summary": o.summary = resolve(val(i, f)); i++; break;
+      case "--cache-dir": o.cacheDir = resolve(val(i, f)); i++; break;
+      case "--ratio": {
+        const m = /^([a-z0-9_]+)\/([a-z0-9_]+)$/.exec(val(i, f));
+        if (m === null || m[1] === m[2]) throw new Abort(EXIT_INPUT, "args", "--ratio must be <numerator>/<denominator> nutrient keys");
+        o.ratios.push([m[1], m[2]]); i++; break;
+      }
+      case "--max-product-paddle-s": o.maxProductPaddleS = val(i, f); i++; break; // tests: per-product extraction budget
+      case "--paddle-startup-timeout-s": o.paddleStartupTimeoutS = val(i, f); i++; break; // tests: shorter warm-start wait
+      case "--dry-run": o.dryRun = true; break;
+      case "--keep-server": o.keepServer = true; break;
+      case "--demo-controls": o.demoControls = true; break;
+      case "--no-cache": o.noCache = true; break;
+      case "--test-ocr-stub": o.testOcrStub = true; break; // synthetic fixtures only (Tesseract stand-in, models recorded as a stub)
+      default: throw new Abort(EXIT_INPUT, "args", `unknown argument ${f.slice(0, 40)}`);
+    }
+  }
+  if (o.manifest === null) throw new Abort(EXIT_INPUT, "args", "--manifest is required");
+  if (o.noCache && o.cacheDir !== null) throw new Abort(EXIT_INPUT, "args", "--cache-dir and --no-cache are exclusive");
+  const inside = (p, root) => p === root || p.startsWith(root + sep);
+  o.persistTo = realish(o.persistTo); // symlinks resolved before the containment check
+  const roots = [realish(CACHE_ROOT), realish(tmpdir())];
+  if (!roots.some((r) => inside(o.persistTo, r))) {
+    throw new Abort(EXIT_INPUT, "args", "--persist-to must be under the repo .cache/ or the OS temp dir");
+  }
+  return o;
+}
+
+/** realpath of the nearest existing ancestor + the not-yet-existing rest. */
+function realish(p) {
+  const rest = [];
+  let cur = resolve(p);
+  while (!existsSync(cur)) {
+    const up = dirname(cur);
+    if (up === cur) break;
+    rest.unshift(cur.slice(up.length).replace(/^[\\/]+/, ""));
+    cur = up;
+  }
+  return join(existsSync(cur) ? realpathSync(cur) : cur, ...rest);
+}
+/** A path for the summary: repo-relative when inside the repo, else a placeholder (never absolute). */
+const showPath = (p) => (p.startsWith(REPO + sep) ? relative(REPO, p) : "<outside-repo>");
+const sha256 = (s) => createHash("sha256").update(s).digest("hex");
+const round = (x) => Math.round(x * 1000) / 1000;
+
+// ---- children ----------------------------------------------------------------------------------------------------
+const live = new Set();
+function killAll() {
+  for (const p of live) {
+    try { process.kill(-p.pid, "SIGKILL"); } catch { /* gone */ }
+    try { p.kill("SIGKILL"); } catch { /* gone */ }
+  }
+  live.clear();
+}
+/** Graceful stop of a detached child's process group (lets wrangler remove its temp dirs), SIGKILL after 5 s. */
+async function stopChild(p) {
+  if (!live.has(p)) return;
+  const gone = new Promise((res) => p.once("exit", res));
+  try { process.kill(-p.pid, "SIGTERM"); } catch { /* gone */ }
+  await Promise.race([gone, new Promise((res) => setTimeout(res, 5000))]);
+  try { process.kill(-p.pid, "SIGKILL"); } catch { /* gone */ }
+  live.delete(p);
+}
+// wrangler leaves bundle-* / dev-* dirs under worker/.wrangler/tmp when killed; remove only the ones this run created
+const WRANGLER_TMP = join(WORKER_DIR, ".wrangler", "tmp");
+const RUN_STARTED = Date.now();
+const tmpBefore = new Set(existsSync(WRANGLER_TMP) ? readdirSync(WRANGLER_TMP) : []);
+function cleanWranglerTmp() {
+  if (!existsSync(WRANGLER_TMP)) return;
+  for (const n of readdirSync(WRANGLER_TMP)) {
+    if (tmpBefore.has(n) || !/^(bundle|dev|middleware-loader|proxy)-/.test(n)) continue;
+    const p = join(WRANGLER_TMP, n);
+    try { if (statSync(p).mtimeMs >= RUN_STARTED - 1000) rmSync(p, { recursive: true, force: true }); } catch { /* best effort */ }
+  }
+}
+function runChild(cmd, args, cwd, timeoutMs) {
+  return new Promise((res) => {
+    let p;
+    try {
+      p = spawn(cmd, args, { cwd, env: childEnv(), stdio: ["ignore", "pipe", "pipe"], detached: true });
+    } catch (e) {
+      res({ code: null, out: String(e), timedOut: false });
+      return;
+    }
+    live.add(p);
+    let out = "";
+    let timedOut = false;
+    const t = setTimeout(() => { timedOut = true; try { process.kill(-p.pid, "SIGKILL"); } catch { /* gone */ } }, timeoutMs);
+    p.stdout.on("data", (d) => { out += d; });
+    p.stderr.on("data", (d) => { out += d; });
+    p.on("error", (e) => { out += String(e); });
+    p.on("close", (code) => { clearTimeout(t); live.delete(p); res({ code, out, timedOut }); });
+  });
+}
+const tail = (s, n = 3) => s.trim().split("\n").slice(-n).join(" | ").replace(/(?:\/[^\s/|]+)+/g, "<path>").slice(0, 300);
+
+function freePort() {
+  return new Promise((res, rej) => {
+    const s = createServer();
+    s.once("error", rej);
+    s.listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => res(port)); });
+  });
+}
+
+// ---- TS module (the real validator / planner / importer) ---------------------------------------------------------
+async function loadTs(work) {
+  const require = createRequire(join(REPO, "package.json"));
+  const esbuild = require("esbuild");
+  const out = join(work, "label-ingest.mjs");
+  await esbuild.build({
+    stdin: {
+      contents: `export { parseLabelBundle, planLabelProduct, ingestLabelBundle, labelNutritionId } from ${JSON.stringify(join(WORKER_DIR, "src/db/label-ingest.ts"))};
+export { NUTRIENT_REGISTRY } from ${JSON.stringify(join(WORKER_DIR, "src/domain/measures.ts"))};`,
+      resolveDir: WORKER_DIR, loader: "ts", sourcefile: "m30-entry.ts",
+    },
+    bundle: true, format: "esm", platform: "node", target: "node22", outfile: out, logLevel: "silent", write: true,
+  });
+  return import(pathToFileURL(out).href);
+}
+
+// ---- D1 (local, persisted, same dir as wrangler dev) --------------------------------------------------------------
+const FP_TABLES = ["products", "searches", "search_products", "label_evidence", "nutrition_records", "nutrition_nutrients", "nutrition_matches"];
+async function fingerprint(db) {
+  const h = createHash("sha256");
+  for (const t of FP_TABLES) h.update(t + JSON.stringify((await db.prepare(`SELECT * FROM ${t} ORDER BY 1, 2`).all()).results));
+  return h.digest("hex");
+}
+
+function searchIdFor(asins, demo) {
+  return `srch_${sha256(`m30-label-pipeline|${asins.join(",")}${demo ? "|demo-controls" : ""}`).slice(0, 20)}`;
+}
+
+/** Idempotent local seed: existing rows are never modified (ON CONFLICT DO NOTHING). No price, no packaging (both missing). */
+function seedStatements(db, ts, { searchId, items, demo, now }) {
+  const s = [];
+  const prod = `INSERT INTO products (product_id, marketplace, identity_kind, identity_confidence, asin, asin_source, title, brand,
+      first_seen_at, last_seen_at, metadata_fetched_at, latest_price_state) VALUES (?1, 'US', 'asin', 'high', ?2, 'record_field', ?3, NULL, ?4, ?4, ?4, 'missing')
+    ON CONFLICT DO NOTHING`;
+  for (const it of items) s.push(db.prepare(prod).bind(`asin:US:${it.asin}`, it.asin, it.title, now));
+  if (demo) {
+    s.push(db.prepare(prod).bind(`asin:US:${CONTROL_ASIN}`, CONTROL_ASIN, "Demo control (USDA-matched, no label image)", now));
+    s.push(db.prepare(`INSERT INTO nutrition_records (nutrition_id, source, source_ref, basis_kind, fetched_at, expires_at)
+      VALUES (?1, 'usda_fdc', 'm30demo1', 'per_100g', ?2, ?3) ON CONFLICT DO NOTHING`).bind(CONTROL_NID, now, now + 365 * DAY));
+    for (const [key, info] of Object.entries(ts.NUTRIENT_REGISTRY)) {
+      s.push(db.prepare(`INSERT INTO nutrition_nutrients (nutrition_id, nutrient_key, state, amount, unit, record_fetched_at)
+        VALUES (?1, ?2, 'present', 50, ?3, ?4) ON CONFLICT DO NOTHING`).bind(CONTROL_NID, key, info.canonicalUnit, now));
+    }
+    s.push(db.prepare(`INSERT INTO nutrition_matches (product_id, nutrition_id, source, method, score, confidence, verified, matcher_version, matched_at, expires_at)
+      VALUES (?1, ?2, 'usda_fdc', 'barcode_exact', 100, 'verified', 1, 'm30_demo', ?3, ?4) ON CONFLICT DO NOTHING`)
+      .bind(`asin:US:${CONTROL_ASIN}`, CONTROL_NID, now, now + 365 * DAY));
+  }
+  const ids = [...items.map((it) => `asin:US:${it.asin}`), ...(demo ? [`asin:US:${CONTROL_ASIN}`] : [])];
+  s.push(db.prepare(`INSERT INTO searches (search_id, search_key, marketplace, query_normalized, query_display, pages_requested, status, listing_stage,
+      nutrition_stage, products_total, nutrition_resolved, page_coverage, version, as_of, requested_at, listing_done_at, completed_at, updated_at)
+    VALUES (?1, ?2, 'US', ?3, ?3, 1, 'complete', 'done', 'done', ?4, 0, 'unattributed', 1, ?5, ?5, ?5, ?5, ?5) ON CONFLICT DO NOTHING`)
+    .bind(searchId, `US|${SEED_QUERY} ${searchId.slice(5, 13)}|1`, `${SEED_QUERY} ${searchId.slice(5, 13)}`, ids.length, now));
+  ids.forEach((id, i) => s.push(db.prepare(`INSERT INTO search_products (search_id, position, product_id, page, position_on_page, attribution, snapshot_id)
+    VALUES (?1, ?2, ?3, NULL, NULL, 'none', ?4) ON CONFLICT DO NOTHING`).bind(searchId, i + 1, id, SNAPSHOT)));
+  return s;
+}
+
+const STATE_KEYS = ["present", "zero", "unavailable", "unmapped"];
+function countStates(rows) {
+  const c = Object.fromEntries(STATE_KEYS.map((k) => [k, 0]));
+  for (const r of rows) c[r.state] = (c[r.state] ?? 0) + 1;
+  return c;
+}
+
+async function storedState(db, pids) {
+  const out = new Map();
+  for (const pid of pids) {
+    const ev = await db.prepare("SELECT state, reasons_json, nutrition_id FROM label_evidence WHERE product_id = ?1").bind(pid).first();
+    const rows = ev?.nutrition_id ? (await db.prepare("SELECT nutrient_key, state, amount, unit FROM nutrition_nutrients WHERE nutrition_id = ?1")
+      .bind(ev.nutrition_id).all()).results : [];
+    out.set(pid, { state: ev?.state ?? null, reasons: ev ? JSON.parse(ev.reasons_json) : [], rows });
+  }
+  return out;
+}
+
+// ---- metric choice + HTTP checks ---------------------------------------------------------------------------------
+/** Two (or more) nutrient-only ratios most label-usable products can answer (both operands stored present/zero, denominator > 0). */
+function pickRatios(usableRows, allowed, n = 2) {
+  const score = new Map();
+  for (const rows of usableRows) {
+    const ok = rows.filter((r) => (r.state === "present" || r.state === "zero") && allowed.has(r.nutrient_key));
+    for (const a of ok) for (const b of ok) {
+      if (a.nutrient_key === b.nutrient_key || !(b.state === "present" && b.amount > 0)) continue;
+      const k = `${a.nutrient_key}/${b.nutrient_key}`;
+      score.set(k, (score.get(k) ?? 0) + 1);
+    }
+  }
+  const picked = [];
+  for (const [k] of [...score].sort((x, y) => y[1] - x[1] || (x[0] < y[0] ? -1 : 1))) {
+    const [a, b] = k.split("/");
+    if (picked.some(([x, y]) => x === b && y === a)) continue; // not the same ratio upside down
+    picked.push([a, b]);
+    if (picked.length === n) break;
+  }
+  return picked;
+}
+
+async function getJson(base, path) {
+  const r = await fetch(`${base}${path}`, { signal: AbortSignal.timeout(20_000) });
+  return { status: r.status, body: await r.json().catch(() => null) };
+}
+
+async function apiChecks(base, { searchId, eligible, ineligible, stored, ratios }) {
+  const checks = [];
+  const add = (name, ok, detail = {}) => checks.push({ name, ok: Boolean(ok), ...detail });
+  const all = (b) => [...(b?.ranked ?? []), ...(b?.unrankable ?? [])];
+  const codesOf = (b, id) => (all(b).find((x) => x.productId === id)?.reasons ?? []).map((r) => r.code);
+  const reg = await getJson(base, "/api/metrics/registry");
+  const allowed = new Set((reg.body?.nutrients ?? []).map((n) => n.key));
+  const usableRows = eligible.map((id) => stored.get(id)?.rows ?? []);
+  const chosen = ratios.length > 0 ? ratios : pickRatios(usableRows, allowed);
+  let rankedRatios = 0;
+  for (const [num, den] of chosen) {
+    const { status, body } = await getJson(base, `/api/searches/${searchId}/metrics?numerator=${num}&denominator=${den}`);
+    const ranked = body?.ranked ?? [];
+    const leaked = ranked.filter((x) => !eligible.includes(x.productId)).map((x) => x.productId);
+    // every operand of a ranked item is the product's own stored present / zero label row (never unmapped / withheld / USDA)
+    const badOperands = [];
+    for (const x of ranked) {
+      const rows = stored.get(x.productId)?.rows ?? [];
+      for (const o of x.operands) {
+        const r = rows.find((y) => y.nutrient_key === o.key);
+        const okRow = r !== undefined && (r.state === "present" || r.state === "zero") && Math.abs((r.amount ?? NaN) - o.amount) <= 1e-9 * Math.max(1, Math.abs(o.amount));
+        if (!okRow || o.source !== "label_extraction" || o.verification !== "unverified") badOperands.push(`${x.productId.slice(-10)}:${o.key}`);
+      }
+    }
+    const ok = status === 200 && ranked.length > 0 && leaked.length === 0 && badOperands.length === 0;
+    if (ok) rankedRatios++;
+    const why = {};
+    for (const x of body?.unrankable ?? []) for (const c of x.reasons) why[c.code] = (why[c.code] ?? 0) + 1;
+    add(`metrics ${num}/${den}`, ok, { kind: "nutrient_ratio", status, ranked: ranked.length, unrankable: (body?.unrankable ?? []).length, unrankable_codes: why,
+      ranked_asins: ranked.map((x) => x.productId.slice(-10)), leaked_asins: leaked.map((x) => x.slice(-10)), bad_operands: badOperands });
+  }
+  // auto mode: >= 2 ratios must rank (C2); explicit --ratio mode: every requested ratio must rank (one is allowed)
+  const explicit = ratios.length > 0;
+  add(explicit ? "label products rank in every requested nutrient-only ratio" : "label products rank in >= 2 nutrient-only ratios",
+    explicit ? rankedRatios === chosen.length : rankedRatios >= 2, { kind: "acceptance", mode: explicit ? "explicit" : "auto", ratios_ranked: rankedRatios, ratios_tried: chosen.length });
+  const ref = chosen[0]?.[0] ?? "protein";
+  for (const [den, code] of [["price", "unverifiable"], ["net_mass_g", "package_quantity_unverified"]]) {
+    const { status, body } = await getJson(base, `/api/searches/${searchId}/metrics?numerator=${ref}&denominator=${den}`);
+    const ranked = body?.ranked ?? [];
+    const missing = eligible.filter((id) => !codesOf(body, id).includes(code)).map((x) => x.slice(-10));
+    add(`metrics ${ref}/${den} blocked`, status === 200 && ranked.length === 0 && missing.length === 0,
+      { kind: den === "price" ? "price_blocked" : "net_mass_blocked", status, ranked: ranked.length, expected_code: code, eligible_without_code: missing });
+  }
+  {
+    const [num, den] = chosen[0] ?? ["magnesium", "sodium"];
+    const { body } = await getJson(base, `/api/searches/${searchId}/metrics?numerator=${num}&denominator=${den}`);
+    const wrong = ineligible.filter((id) => !codesOf(body, id).includes("no_nutrition_match")).map((x) => x.slice(-10));
+    add("ineligible products (no label, unusable, failed, USDA-only control) do not rank", wrong.length === 0 && ineligible.every((id) => !(body?.ranked ?? []).some((x) => x.productId === id)),
+      { kind: "ineligible_excluded", checked: ineligible.length, wrong_asins: wrong });
+  }
+  const s = await getJson(base, `/api/searches/${searchId}`);
+  add("GET /api/searches/{id}", s.status === 200 && s.body?.search?.searchId === searchId,
+    { kind: "search", status: s.status, search_status: s.body?.search?.status ?? null, results_items: s.body?.results?.items?.length ?? null });
+  return checks;
+}
+
+/** An empty env file inside the temp work dir: wrangler then loads no .env file (global --env-file flag, wrangler 4.149). */
+function emptyEnv(work) {
+  const p = join(work, "empty.env");
+  if (!existsSync(p)) writeFileSync(p, "");
+  return p;
+}
+async function startDev(persist, port, envFile) {
+  const args = ["dev", "--local", "--port", String(port), "--ip", "127.0.0.1", "--persist-to", persist, "--config", CONFIG, "--env-file", envFile];
+  assertLocalWrangler(args);
+  const p = spawn(WRANGLER_BIN, args, { cwd: WORKER_DIR, env: childEnv(), stdio: ["ignore", "pipe", "pipe"], detached: true });
+  live.add(p);
+  let out = "";
+  let exited = false;
+  p.stdout.on("data", (d) => { out += d; });
+  p.stderr.on("data", (d) => { out += d; });
+  p.on("exit", () => { exited = true; live.delete(p); });
+  const deadline = Date.now() + READY_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    if (exited) throw new Error(`wrangler dev exited before becoming ready: ${tail(out)}`);
+    try {
+      const r = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(2000) });
+      if (r.status === 200) return p;
+    } catch { /* not ready */ }
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error("wrangler dev not ready within timeout");
+}
+
+// ---- main ------------------------------------------------------------------------------------------------------
+async function main(summary, work) {
+  const t0 = Date.now();
+  const lap = (k, t) => { summary.durations[k] = round((Date.now() - t) / 1000); };
+  const o = parseArgs(argv);
+  summary.mode = o.dryRun ? "dry_run" : "full";
+  summary.d1.persist = o.dryRun ? null : showPath(o.persistTo);
+  // preflight (node side): nothing has been written yet
+  if (spawnSync("uv", ["--version"], { env: childEnv(), stdio: "ignore" }).status !== 0) throw new Abort(EXIT_ENV, "preflight", "uv not found on PATH");
+  if (!o.dryRun && !existsSync(WRANGLER_BIN)) throw new Abort(EXIT_ENV, "preflight", "wrangler not installed in node_modules (no install is attempted)");
+  if (!existsSync(o.manifest)) throw new Abort(EXIT_INPUT, "manifest", "manifest file not found");
+
+  // 1. Python: validate -> product CLI (cached) -> exporter
+  let t = Date.now();
+  const py = ["run", "--no-sync", "--offline", "python", "-m", "value_scope.labels.label_pipeline", "--manifest", o.manifest, "--work-dir", work];
+  if (o.noCache) py.push("--no-cache"); else if (o.cacheDir) py.push("--cache-dir", o.cacheDir);
+  if (o.testOcrStub) py.push("--test-ocr-stub");
+  if (o.maxProductPaddleS !== null) py.push("--max-product-paddle-s", o.maxProductPaddleS);
+  if (o.paddleStartupTimeoutS !== null) py.push("--paddle-startup-timeout-s", o.paddleStartupTimeoutS);
+  const r = await runChild("uv", py, REPO, 300_000 + 200 * 600_000);
+  lap("extract_total_s", t);
+  if (r.code !== 0) {
+    const code = r.code === 2 ? EXIT_INPUT : r.code === 4 ? EXIT_INPUT : EXIT_ENV;
+    const stage = r.code === 2 ? "manifest" : r.code === 4 ? "export" : r.code === 3 ? "environment" : "extraction";
+    throw new Abort(code, stage, r.timedOut ? "extraction stage timed out" : (/error: (.*)/.exec(r.out)?.[1] ?? tail(r.out)).replace(/(?:\/[^\s/]+)+/g, "<path>").slice(0, 300));
+  }
+  const ex = JSON.parse(readFileSync(join(work, "extract.json"), "utf8"));
+  const bundleText = readFileSync(join(work, "bundle.json"), "utf8");
+  Object.assign(summary, { ocr_mode: ex.ocr_mode, pipeline_version: ex.pipeline_version, bundle_sha256: sha256(bundleText), cache: ex.cache, limits: ex.limits });
+  Object.assign(summary.durations, ex.durations);
+
+  // 2. the real TS validator + planner (dry-run stops after this)
+  t = Date.now();
+  const ts = await loadTs(work);
+  const bundle = JSON.parse(bundleText);
+  let plans;
+  try {
+    ts.parseLabelBundle(bundle);
+    plans = new Map(bundle.products.map((p) => [p.product_id, ts.planLabelProduct(p)]));
+  } catch (e) {
+    throw new Abort(EXIT_INPUT, "bundle_validation", String(e?.message ?? e).slice(0, 300));
+  }
+  lap("ts_validate_s", t);
+  const items = ex.products.map((p) => ({ asin: p.asin, title: ex.titles?.[p.asin] ?? null }));
+  const pids = ex.products.map((p) => p.product_id);
+  const searchId = searchIdFor(items.map((x) => x.asin), o.demoControls);
+  summary.search_id = o.dryRun ? null : searchId;
+  const view = (stored) => ex.products.map((p) => {
+    const plan = plans.get(p.product_id);
+    const st = stored?.get(p.product_id);
+    const state = st ? st.state : plan.state;
+    return { ...p, stored_state: state, outcome: state === "label_usable" ? "label_usable" : p.outcome === "label_usable" ? "label_unusable" : p.outcome,
+      reasons: st ? st.reasons : plan.reasons, warnings: plan.warnings, stored_nutrients: countStates(st ? st.rows : plan.rows) };
+  });
+  if (o.dryRun) {
+    summary.products = view(null);
+    summary.ok = true;
+    summary.durations.total_s = round((Date.now() - t0) / 1000);
+    return 0;
+  }
+
+  // 3. local D1: migrations (environment check; schema only) -> seed + ingest on the same persisted dir
+  t = Date.now();
+  mkdirSync(o.persistTo, { recursive: true });
+  const migArgs = ["d1", "migrations", "apply", "DB", "--local", "--persist-to", o.persistTo, "--config", CONFIG, "--env-file", emptyEnv(work)];
+  assertLocalWrangler(migArgs);
+  const mig = await runChild(WRANGLER_BIN, migArgs, WORKER_DIR, 120_000);
+  if (mig.code !== 0) throw new Abort(EXIT_ENV, "migrations", `local D1 unavailable: ${mig.timedOut ? "timeout" : tail(mig.out)}`);
+  lap("migrations_s", t);
+  t = Date.now();
+  const require = createRequire(join(REPO, "package.json"));
+  const { getPlatformProxy } = require("wrangler");
+  const proxy = await getPlatformProxy({ configPath: CONFIG, persist: { path: join(o.persistTo, "v3") }, remoteBindings: false, envFiles: [] });
+  let stored;
+  try {
+    const db = proxy.env.DB;
+    const before = await fingerprint(db);
+    await db.batch(seedStatements(db, ts, { searchId, items, demo: o.demoControls, now: Date.now() }));
+    const res = await ts.ingestLabelBundle(db, { now: () => Date.now() }, bundle);
+    summary.ingest = { products: res.products, written: res.written, unchanged: res.unchanged };
+    stored = await storedState(db, pids);
+    const after = await fingerprint(db);
+    summary.d1.changed = before !== after;
+    summary.d1.fingerprint_before = before;
+    summary.d1.fingerprint_after = after;
+  } finally {
+    await proxy.dispose();
+  }
+  lap("seed_ingest_s", t);
+  summary.products = view(stored);
+  if (o.demoControls) summary.controls = [{ asin: CONTROL_ASIN, product_id: `asin:US:${CONTROL_ASIN}`, kind: "usda_matched_no_label" }];
+
+  // 4. wrangler dev --local on the same persist dir -> real HTTP checks
+  t = Date.now();
+  const port = await freePort();
+  const dev = await startDev(o.persistTo, port, emptyEnv(work));
+  lap("server_start_s", t);
+  t = Date.now();
+  const eligible = summary.products.filter((p) => p.outcome === "label_usable").map((p) => p.product_id);
+  const ineligible = [...summary.products.filter((p) => p.outcome !== "label_usable").map((p) => p.product_id), ...(o.demoControls ? [`asin:US:${CONTROL_ASIN}`] : [])];
+  try {
+    summary.api.checks = await apiChecks(`http://127.0.0.1:${port}`, { searchId, eligible, ineligible, stored, ratios: o.ratios });
+  } finally {
+    lap("api_checks_s", t);
+    if (!o.keepServer) await stopChild(dev);
+  }
+  summary.ok = summary.api.checks.length > 0 && summary.api.checks.every((c) => c.ok);
+  summary.durations.total_s = round((Date.now() - t0) / 1000);
+  if (o.keepServer) {
+    writeSummary(summary, o.summary);
+    console.error(`server kept running at http://127.0.0.1:${port} (search ${searchId}); Ctrl-C to stop`);
+    await new Promise((res) => dev.on("exit", res));
+  }
+  return summary.ok ? 0 : EXIT_FAIL;
+}
+
+function writeSummary(summary, path) {
+  const text = JSON.stringify(summary, null, 2) + "\n";
+  if (path) {
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+  }
+  return text;
+}
+
+const summary = { schema: SUMMARY_SCHEMA, ok: false, mode: null, aborted: null, ocr_mode: null, pipeline_version: null, bundle_sha256: null,
+  search_id: null, products: [], controls: [], cache: null, ingest: null, d1: { persist: null, changed: null }, api: { checks: [] }, durations: {} };
+let work = null;
+let code = EXIT_FAIL;
+let summaryPath = null;
+for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { killAll(); if (work) rmSync(work, { recursive: true, force: true }); cleanWranglerTmp(); process.exit(130); });
+try {
+  try { summaryPath = parseArgs(argv).summary; } catch { /* reported by main */ }
+  work = mkdtempSync(join(tmpdir(), "vs-m30-"));
+  code = await main(summary, work);
+} catch (e) {
+  const ab = e instanceof Abort ? e : new Abort(EXIT_FAIL, "internal", String(e?.message ?? e));
+  summary.aborted = { stage: ab.stage, reason: ab.message.replace(/(?:\/[^\s/]+)+/g, "<path>").slice(0, 300) };
+  summary.ok = false;
+  code = ab.code;
+} finally {
+  killAll();
+  if (work) rmSync(work, { recursive: true, force: true });
+  cleanWranglerTmp();
+}
+const text = writeSummary(summary, summaryPath);
+if (!summaryPath) process.stdout.write(text);
+else console.log(`summary: ok=${summary.ok}${summary.aborted ? ` aborted=${summary.aborted.stage}` : ""} products=${summary.products.length} -> ${showPath(summaryPath)}`);
+process.exit(code);

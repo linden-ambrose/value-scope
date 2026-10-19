@@ -259,11 +259,13 @@ def paddle_reads(crop: dict, *, n_reads: int, timeout_s: float, budget_s: float,
     for j, transform in enumerate(plan):
         left = budget_s - (time.monotonic() - started)
         if left <= 0:
+            crop["reads_stopped"] = "time_cap"  # M30: surfaced (wall-clock budget cut the read plan)
             if not reads:
                 return [], "paddle_time_cap", calls, versions
             break
         vim, extra = render_variant(img, transform)
         if vim.size[0] * vim.size[1] > MAX_VARIANT_PIXELS:
+            crop["reads_stopped"] = "pixel_cap"  # M30: surfaced (deterministic size limit)
             if not reads:
                 return [], "paddle_pixel_cap", calls, versions
             break
@@ -532,7 +534,8 @@ def run_product(prod: dict, *, timeout_s: float = P.DEFAULT_TIMEOUT_S, paddle_re
         info.update(classification=sc["cls"].label, score=sc["score"], rejected=sc["reject"],
                     evidence={k: sc["ev"].get(k) for k in ("heading", "serving_size", "servings_per_container", "serving_parsed", "amount_header",
                                                            "daily_value", "amount_rows", "rules", "numeric_conf")},
-                    chosen_region="whole_image" if sc["best"] is sc["cap"]["entries"][0] else "crop", tesseract_calls=sc["res"]["ocr_calls"])
+                    chosen_region="whole_image" if sc["best"] is sc["cap"]["entries"][0] else "crop", tesseract_calls=sc["res"]["ocr_calls"],
+                    read_health=dict(sc["cap"].get("health") or {}))  # M30: crop-read failures / crop wall-clock cap (surfaced only)
         if sc["cls"].label == "likely_label" and multiple_panels(sc):
             excluded.setdefault(i, "multiple_panels_unsupported")
         if i in excluded:
@@ -575,6 +578,8 @@ def run_product(prod: dict, *, timeout_s: float = P.DEFAULT_TIMEOUT_S, paddle_re
         reads, fail, calls, versions = paddle_reads(crop, n_reads=paddle_reads_n, timeout_s=paddle_timeout_s,
                                                     budget_s=max(0.0, budget_end - time.monotonic()), reader=reader)
         paddle_calls += calls
+        att["reads_completed"] = len(reads)  # M30: surfaced so a caller can tell a complete extraction from a budget-truncated one
+        att["reads_stopped"] = crop.get("reads_stopped")
         if reader is None:
             rss = max(rss, get_session().peak_rss_kb)
         if fail is not None:

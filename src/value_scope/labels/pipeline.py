@@ -101,6 +101,7 @@ def _overlaps(a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> boo
 
 # ---------------------------------------------------------------- M22: crop variants, selection and fail-closed gates
 
+ENGINE_FAILURE_CODES = frozenset({"ocr_timeout", "ocr_failed", "tesseract_not_found", "ocr_output_too_large"})  # M30 read health
 DEFAULT_MAX_OCR_CALLS = 12  # per image, including the whole-image pass
 _DIRECTIONS_RE = re.compile(r"suggested|directions?|\btake\b|\bmix\b|\badd\b|\bdaily\b|\bper\s+day\b|\bstir\b|\bwater\b", re.I)
 
@@ -427,6 +428,16 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
     # entries: info dicts (box, ocr, cls, panel, crop-or-None, reason; crops also keep their OCR variant runs)
     entries: list[dict] = [dict(box=whole_box, score=1.0, method="whole_image", ocr=ocr, cls=cls, panel=panel, crop=None, reason=None)]
     calls = 1  # the whole-image pass
+    # M30: read-health counters (capture only; never serialized into the default / hybrid outputs). Counted: crop / crop-variant
+    # Tesseract reads that failed in the OCR ENGINE (timeout, failed run, missing binary, oversized output). Not counted: the crop's
+    # own decode / preprocess failure (a deterministic property of the image bytes) and the deterministic OCR-call cap.
+    health = {"crop_read_failures": 0, "crop_read_failure_codes": [], "crop_time_cap": False}
+
+    def _failed(exc: OcrError) -> None:
+        if exc.code in ENGINE_FAILURE_CODES:
+            health["crop_read_failures"] += 1
+            if exc.code not in health["crop_read_failure_codes"]:
+                health["crop_read_failure_codes"].append(exc.code)
     pending: list[tuple[dict, Candidate]] = []
     for c in cands:
         ent = dict(box=c.box, score=c.score, method=c.method, ocr=None, cls=None, panel=None, crop=None, reason=None, runs=[], cand=c)
@@ -444,6 +455,7 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
             continue
         if time.monotonic() - started > max_image_s:
             ent["reason"] = "skipped_image_time_cap"
+            health["crop_time_cap"] = True
             continue
         crop_im, prov = crop_candidate(original, c)
         buf = io.BytesIO()
@@ -459,7 +471,8 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
             ent["calls"] = 1
             run0 = _crop_variant(cim, cpre, "base", psm, 0, c, timeout_s=timeout_s, **kw)
             ent["runs"].append(run0)
-        except OcrError:
+        except OcrError as exc:
+            _failed(exc)
             ent["reason"] = "crop_ocr_failed"
             continue
         hts = sorted(w.height * cpre.scale for w in run0["ocr"].words)
@@ -482,6 +495,8 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
             ent["split"] = split
             for k, (transform, vpsm) in enumerate(plan[1:max_variants], start=1):
                 if calls >= max_ocr_calls or time.monotonic() - started > max_image_s:
+                    if calls < max_ocr_calls:
+                        health["crop_time_cap"] = True
                     break
                 if not variant_feasible(ent["cim"], transform):
                     continue  # e.g. a 2x upscale above the pixel cap: skipped, no OCR call spent
@@ -490,6 +505,8 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
                         def spend(ent=ent) -> bool:
                             nonlocal calls
                             if calls >= max_ocr_calls or time.monotonic() - started > max_image_s:
+                                if calls < max_ocr_calls:
+                                    health["crop_time_cap"] = True
                                 return False
                             calls += 1
                             ent["calls"] += 1
@@ -506,7 +523,8 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
                     calls += 1
                     ent["calls"] += 1
                     ent["runs"].append(_crop_variant(ent["cim"], ent["cpre"], transform, vpsm, k, ent["cand"], timeout_s=timeout_s, **kw))
-                except OcrError:
+                except OcrError as exc:
+                    _failed(exc)
                     continue
     for ent in entries[1:]:
         if not ent["runs"]:
@@ -549,7 +567,7 @@ def _analyse(e: Entry, *, engine: str, fixture_dir: Path | None, timeout_s: floa
         for x in extra:
             _apply_crop_disputes(x["panel"], x["box"], crops)
     if capture is not None:  # M27 label-first product mode: internal state for crop reuse (never serialized; output unchanged)
-        capture.update(entries=entries, best=best, extra=extra, im=im, pre=pre, original=original)
+        capture.update(entries=entries, best=best, extra=extra, im=im, pre=pre, original=original, health=health)
     hyb, trace = None, None
     if hybrid is not None:  # M26 (experimental, benchmark only): Tesseract-first hybrid on the finished Tesseract result
         from .hybrid import apply as hybrid_apply
