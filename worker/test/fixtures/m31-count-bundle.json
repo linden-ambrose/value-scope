@@ -1,0 +1,506 @@
+{
+ "pipeline_version": "m31-synthetic-1",
+ "products": [
+  {
+   "image": {
+    "crop_box": [
+     0,
+     0,
+     400,
+     600
+    ],
+    "crop_kind": "panel",
+    "image_index": 0,
+    "image_sha256": "0101010101010101010101010101010101010101010101010101010101010101"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M31C0001",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 25,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Vitamin D3",
+     "nutrient_id": "vitamin_d",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 500,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calcium",
+     "nutrient_id": "calcium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 100,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 300,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "EPA",
+     "nutrient_id": "epa",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 200,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "DHA",
+     "nutrient_id": "dha",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": null,
+    "household_text": "2 Capsules",
+    "servings_per_container": 60,
+    "unit": null
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     0,
+     0,
+     400,
+     600
+    ],
+    "crop_kind": "panel",
+    "image_index": 0,
+    "image_sha256": "0202020202020202020202020202020202020202020202020202020202020202"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M31C0002",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 50,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Vitamin D",
+     "nutrient_id": "vitamin_d",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 250,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calcium",
+     "nutrient_id": "calcium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 200,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 0,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": null,
+    "household_text": "1 tablet",
+    "servings_per_container": 60,
+    "unit": null
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     0,
+     0,
+     400,
+     600
+    ],
+    "crop_kind": "panel",
+    "image_index": 0,
+    "image_sha256": "0303030303030303030303030303030303030303030303030303030303030303"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M31C0003",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 400,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "EPA",
+     "nutrient_id": "epa",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Vitamin D",
+     "nutrient_id": "vitamin_d",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calcium",
+     "nutrient_id": "calcium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": null,
+    "household_text": "1 Softgel",
+    "servings_per_container": 60,
+    "unit": null
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     0,
+     0,
+     400,
+     600
+    ],
+    "crop_kind": "panel",
+    "image_index": 0,
+    "image_sha256": "0404040404040404040404040404040404040404040404040404040404040404"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M31C0004",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Vitamin D",
+     "nutrient_id": "vitamin_d",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 100,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calcium",
+     "nutrient_id": "calcium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 50,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Magnesium",
+     "nutrient_id": "magnesium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    },
+    {
+     "amount": 5,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Sodium",
+     "nutrient_id": "sodium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": null,
+    "household_text": "2-3 tablets",
+    "servings_per_container": 60,
+    "unit": null
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     0,
+     0,
+     400,
+     600
+    ],
+    "crop_kind": "panel",
+    "image_index": 0,
+    "image_sha256": "0505050505050505050505050505050505050505050505050505050505050505"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M31C0005",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 20,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Vitamin D",
+     "nutrient_id": "vitamin_d",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 200,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calcium",
+     "nutrient_id": "calcium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": 1.2,
+    "household_text": "2 capsules (1.2 g)",
+    "servings_per_container": 60,
+    "unit": "g"
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     0,
+     0,
+     400,
+     600
+    ],
+    "crop_kind": "panel",
+    "image_index": 0,
+    "image_sha256": "0606060606060606060606060606060606060606060606060606060606060606"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M31C0006",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 10,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Vitamin D",
+     "nutrient_id": "vitamin_d",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 100,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calcium",
+     "nutrient_id": "calcium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": null,
+    "household_text": "two tablets",
+    "servings_per_container": 60,
+    "unit": null
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  },
+  {
+   "image": {
+    "crop_box": [
+     0,
+     0,
+     400,
+     600
+    ],
+    "crop_kind": "panel",
+    "image_index": 0,
+    "image_sha256": "0707070707070707070707070707070707070707070707070707070707070707"
+   },
+   "ocr": {
+    "engine": "paddle",
+    "models": "PP-OCRv4_mobile_det+PP-OCRv4_mobile_rec",
+    "reads": 2
+   },
+   "offer_link": "not_linked",
+   "product_id": "asin:US:B0M31C0007",
+   "reasons": [],
+   "rows": [
+    {
+     "amount": 45,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Vitamin D",
+     "nutrient_id": "vitamin_d",
+     "status": "present",
+     "trusted": true,
+     "unit": "mcg"
+    },
+    {
+     "amount": 300,
+     "basis": "per_serving",
+     "comparator": null,
+     "dv_percent": null,
+     "flags": [],
+     "name": "Calcium",
+     "nutrient_id": "calcium",
+     "status": "present",
+     "trusted": true,
+     "unit": "mg"
+    }
+   ],
+   "serving": {
+    "amount": null,
+    "household_text": "3 gummies",
+    "servings_per_container": 60,
+    "unit": null
+   },
+   "state": "label_usable",
+   "verified": false,
+   "warnings": []
+  }
+ ],
+ "schema": "valuescope.label_ingest.v1"
+}

@@ -5,18 +5,25 @@ pixels. The image is identified only by ``image_index`` + the sha256 of the chos
 manifest). Every output row is exported (trusted and untrusted, mapped and unmapped); ``nutrient_id`` is the Python hint only
 (TypeScript re-resolves it). A ``label_usable`` product without any trusted mapped row is still exported as ``label_usable``:
 eligibility (``no_safe_nutrients``) is decided by the TypeScript importer. ``verified`` is always false, ``offer_link`` always
-``not_linked``. Any malformed input fails closed: non-zero exit and no output file."""
+``not_linked``. Any malformed input fails closed: non-zero exit and no output file.
+
+M31: ``--source-keys <json {product_id: hex64}>`` emits ``valuescope.label_ingest.v2`` (= v1 + a per-product ``source_key``).
+Every exported product needs a valid key (64 lowercase hex) and the file may not name products that are not exported;
+otherwise the export fails closed (exit 2). Without the flag the v1 bytes are unchanged."""
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
 
 SCHEMA = "valuescope.label_ingest.v1"
+SCHEMA_V2 = "valuescope.label_ingest.v2"
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 STATES = ("label_usable", "label_unusable", "no_label", "extraction_unavailable")
 BASES = ("per_serving", "per_100g", "per_100ml")
 # non-blocking diagnostics worth surfacing to the importer (anything else in the product flags is dropped)
@@ -158,7 +165,21 @@ def _ocr(ocr: Any) -> dict | None:
     return {"engine": "paddle", "models": f"{det}+{rec}"[:80], "reads": min(4, max(1, n))}
 
 
-def build_bundle(manifest: Path, doc: Any, pipeline_version: str) -> dict:
+def _source_keys(v: Any, pids: list[str]) -> dict[str, str]:
+    if not isinstance(v, dict) or any(not isinstance(k, str) for k in v):
+        _fail("source keys: object {product_id: hex64} expected")
+    unknown = set(v) - set(pids)
+    if unknown:
+        _fail(f"source keys: {len(unknown)} product id(s) not in the export")
+    for pid in pids:
+        key = v.get(pid)
+        if not isinstance(key, str) or not _HEX64.fullmatch(key):
+            _fail("source keys: every exported product needs a 64 lowercase hex source_key")
+    return {pid: v[pid] for pid in pids}
+
+
+def build_bundle(manifest: Path, doc: Any, pipeline_version: str, source_keys: Any = None) -> dict:
+    """v1 bundle; with ``source_keys`` (a mapping product_id -> hex64) a v2 bundle carrying ``source_key`` per product."""
     if not isinstance(pipeline_version, str) or not 0 < len(pipeline_version) <= 40:
         _fail("pipeline_version must be 1..40 characters")
     items = doc.get("products") if isinstance(doc, dict) else None
@@ -169,7 +190,12 @@ def build_bundle(manifest: Path, doc: Any, pipeline_version: str) -> dict:
     if len({p["product_id"] for p in prods}) != len(prods):
         _fail("duplicate product_id")
     prods.sort(key=lambda p: p["product_id"])
-    return {"schema": SCHEMA, "pipeline_version": pipeline_version, "products": prods}
+    if source_keys is None:
+        return {"schema": SCHEMA, "pipeline_version": pipeline_version, "products": prods}
+    keys = _source_keys(source_keys, [p["product_id"] for p in prods])
+    for p in prods:
+        p["source_key"] = keys[p["product_id"]]
+    return {"schema": SCHEMA_V2, "pipeline_version": pipeline_version, "products": prods}
 
 
 def canonical(bundle: dict) -> str:
@@ -182,13 +208,22 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--input", required=True)
     ap.add_argument("--output", required=True)
     ap.add_argument("--pipeline-version", required=True)
+    ap.add_argument("--source-keys", default=None, help="JSON file {product_id: hex64}; emits schema v2 with source_key")
     a = ap.parse_args(argv)
     try:
         try:
             doc = json.loads(Path(a.input).read_text(encoding="utf-8"))
         except (OSError, ValueError):
             _fail("cannot read input")
-        bundle = build_bundle(Path(a.manifest), doc, a.pipeline_version)
+        keys = None
+        if a.source_keys is not None:
+            try:
+                keys = json.loads(Path(a.source_keys).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                _fail("cannot read source keys")
+            if keys is None:
+                _fail("source keys: object {product_id: hex64} expected")
+        bundle = build_bundle(Path(a.manifest), doc, a.pipeline_version, keys)
         text = canonical(bundle)
     except ExportError as exc:
         print(f"error: {exc}", file=sys.stderr)

@@ -14,8 +14,8 @@ import type { NutrientRow } from "../internal/nutrient-rows";
 import { rowsToDatums } from "../providers/nutrition/nutrient-map";
 import { classifyFreshness } from "./freshness";
 import { labelGate, labelOnlyItem, parseEligibility, specUsesPackageQuantity, specUsesPrice } from "./label-eligibility";
-import { convertAmount, NUTRIENT_IDS, NUTRIENT_REGISTRY } from "./measures";
-import type { MeasurementBasis, NutrientDatum, NutrientId, PackagingInput, PriceDatum, Verification } from "./measures";
+import { convertAmount, NUTRIENT_IDS, NUTRIENT_REGISTRY, parseCountServing } from "./measures";
+import type { MeasurementBasis, NutrientDatum, NutrientId, PackagingInput, PriceDatum, ServingCount, Verification } from "./measures";
 import { rank } from "./metric-engine";
 import type { EngineItem, EngineMetricSpec, EngineOperandTrace, EngineOutcome, Expr } from "./metric-engine";
 import { weakest } from "./metrics";
@@ -205,6 +205,16 @@ function recordRows(facts: NutritionFacts, read: MetricRankingItemInput["rows"])
   return out;
 }
 
+/**
+ * M31 count identity for same-basis ratios ONLY: a serving quantity in 'piece' units whose household text strictly parses to
+ * the same count (parseCountServing). Anything else => null (the per_serving basis then needs g/ml as before).
+ */
+function countIdentity(q: Quantity | null, householdText: string | null): ServingCount | null {
+  if (q === null || !isObj(q) || q.unit !== "piece" || typeof q.value !== "number" || !Number.isFinite(q.value) || q.value <= 0) return null;
+  const c = parseCountServing(householdText);
+  return c !== null && c.count === q.value ? c : null;
+}
+
 /** Record basis -> M13 basis. per_serving carries the serving size (same-basis ratios) or the resolved servings (package metrics). */
 function measurementBasis(facts: NutritionFacts, servings: number | null, forPackage: boolean): MeasurementBasis {
   const b: NutrientBasis | null = facts.basisIssue === null ? facts.basis : null;
@@ -218,7 +228,10 @@ function measurementBasis(facts: NutritionFacts, servings: number | null, forPac
       // withheld so the engine cannot derive servings from net / serving on its own (that would bypass the conflict check).
       if (forPackage) return { kind: "per_serving", servingG: null, servingMl: null, servingsPerPackage: servings };
       const q = b.serving?.quantity ?? null;
-      return { kind: "per_serving", servingG: q === null ? null : gramsOf(q), servingMl: q === null ? null : millilitresOf(q), servingsPerPackage: null };
+      return {
+        kind: "per_serving", servingG: q === null ? null : gramsOf(q), servingMl: q === null ? null : millilitresOf(q), servingsPerPackage: null,
+        servingCount: countIdentity(q, b.serving?.householdText ?? null),
+      };
     }
     default: return { kind: "unknown" };
   }

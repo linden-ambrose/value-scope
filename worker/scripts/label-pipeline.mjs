@@ -8,16 +8,20 @@
 //   node worker/scripts/label-pipeline.mjs --manifest <file> [--persist-to <dir>] [--dry-run] [--summary <out.json>]
 //        [--keep-server] [--demo-controls] [--cache-dir <dir> | --no-cache] [--ratio <numerator>/<denominator> ...]
 //
-// Stages (reuse only): Python `value_scope.labels.label_pipeline` (strict manifest validation, preflight, the existing product
-// CLI per product with an OCR result cache, the existing exporter -> bundle v1) -> the REAL TS validator `parseLabelBundle` +
-// `planLabelProduct` (bundled with the installed esbuild) -> [--dry-run stops here] -> `wrangler d1 migrations apply DB --local
-// --persist-to <dir>` -> idempotent local seed (products, one complete search) + real `ingestLabelBundle` on the SAME persisted
-// D1 (wrangler getPlatformProxy, remote bindings off) -> `wrangler dev --local --persist-to <dir>` on a free 127.0.0.1 port ->
-// real HTTP checks of GET /api/searches/{id}/metrics and GET /api/searches/{id} -> stop -> JSON summary.
-// Any manifest / environment / bundle failure aborts BEFORE the first D1 write. The summary and D1 never carry absolute paths,
-// file names or OCR text. Exit: 0 all checks passed, 1 a check failed, 2 aborted (input / bundle), 3 aborted (environment).
+// Flow (M31): Python `value_scope.labels.label_pipeline --validate-only` (strict manifest + environment preflight; exit 2 / 3,
+// nothing touched) -> `wrangler d1 migrations apply DB --local --persist-to <dir>` -> stored source_keys read via getPlatformProxy
+// (`readLabelSourceKeys`, read only) -> Python stage: per product stage images into the pipeline-owned temp dir, hash the staged
+// copies, source_key = sha256(extraction cache_key + importer fingerprint) -> equal to the stored key => reused_stored (no OCR,
+// no export, no import) -> else extract (existing product CLI, local result cache) -> complete results exported as bundle v2;
+// incomplete ones are extraction_limited (never exported / imported / cached) -> unstage -> the REAL TS `parseLabelBundle` +
+// `planLabelProduct` ([--dry-run stops here; it never reads D1]) -> idempotent local seed + real `ingestLabelBundle` (changed
+// products only) on the SAME persisted D1 -> `wrangler dev --local` on a free 127.0.0.1 port -> HTTP checks -> JSON summary.
+// The summary and D1 never carry absolute paths, file names, image bytes or OCR text.
+// Exit: 0 ok; 1 a check failed (D1 may already be written); 2 input / bundle rejected; 3 environment / incomplete extraction
+// (nothing imported or cached); 5 cleanup failed on an otherwise successful run (any other failure code takes precedence);
+// 130 interrupted (children stopped, temp removed).
 import { spawn, spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
@@ -38,7 +42,12 @@ const CONTROL_ASIN = "B0M30CTRL1"; // --demo-controls: synthetic USDA-matched pr
 const CONTROL_NID = "usda_fdc:m30demo1";
 const READY_TIMEOUT_MS = 60_000;
 const DAY = 86_400_000;
-const EXIT_FAIL = 1, EXIT_INPUT = 2, EXIT_ENV = 3;
+const EXIT_FAIL = 1, EXIT_INPUT = 2, EXIT_ENV = 3, EXIT_CLEANUP = 5, EXIT_SIGNAL = 130;
+// M31 ephemeral staging: one pipeline-owned dir per run under the OS temp dir (created and marked by the Python stage)
+const RUN_ID = `${process.pid}-${randomBytes(6).toString("hex")}`;
+const STAGE_ROOT = realpathSync(tmpdir());
+const STAGING_DIR = join(STAGE_ROOT, `vs-label-stage-${RUN_ID}`);
+const DEFAULT_STAGING_CAP = 512 * 1024 * 1024;
 
 // ---- safety guards ---------------------------------------------------------------------------------------------
 const argv = process.argv.slice(2);
@@ -71,7 +80,8 @@ class Abort extends Error {
 }
 function parseArgs(a) {
   const o = { manifest: null, persistTo: DEFAULT_PERSIST, dryRun: false, summary: null, keepServer: false, demoControls: false, cacheDir: null,
-    noCache: false, ratios: [], testOcrStub: false, maxProductPaddleS: null, paddleStartupTimeoutS: null };
+    noCache: false, ratios: [], testOcrStub: false, maxProductPaddleS: null, paddleStartupTimeoutS: null, stagingCapBytes: DEFAULT_STAGING_CAP,
+    ingestSrc: null, testMaxVariantPixels: null };
   const val = (i, f) => { if (i + 1 >= a.length || a[i + 1].startsWith("--")) throw new Abort(EXIT_INPUT, "args", `${f} needs a value`); return a[i + 1]; };
   for (let i = 0; i < a.length; i++) {
     const f = a[i];
@@ -87,6 +97,13 @@ function parseArgs(a) {
       }
       case "--max-product-paddle-s": o.maxProductPaddleS = val(i, f); i++; break; // tests: per-product extraction budget
       case "--paddle-startup-timeout-s": o.paddleStartupTimeoutS = val(i, f); i++; break; // tests: shorter warm-start wait
+      case "--staging-cap-bytes": {
+        const n = Number(val(i, f));
+        if (!Number.isSafeInteger(n) || n <= 0) throw new Abort(EXIT_INPUT, "args", "--staging-cap-bytes must be a positive integer");
+        o.stagingCapBytes = n; i++; break;
+      }
+      case "--ingest-src": o.ingestSrc = resolve(val(i, f)); i++; break; // tests only: a temp copy of worker/src (importer change)
+      case "--test-max-variant-pixels": o.testMaxVariantPixels = val(i, f); i++; break; // tests only: force limited extractions
       case "--dry-run": o.dryRun = true; break;
       case "--keep-server": o.keepServer = true; break;
       case "--demo-controls": o.demoControls = true; break;
@@ -97,6 +114,13 @@ function parseArgs(a) {
   }
   if (o.manifest === null) throw new Abort(EXIT_INPUT, "args", "--manifest is required");
   if (o.noCache && o.cacheDir !== null) throw new Abort(EXIT_INPUT, "args", "--cache-dir and --no-cache are exclusive");
+  if (o.ingestSrc !== null) { // test-only: never the repo, only a temp dir holding a worker/src copy
+    o.ingestSrc = realish(o.ingestSrc);
+    const t = realish(tmpdir());
+    if (!o.ingestSrc.startsWith(t + sep) || o.ingestSrc.startsWith(REPO + sep) || !existsSync(join(o.ingestSrc, "db", "label-ingest.ts"))) {
+      throw new Abort(EXIT_INPUT, "args", "--ingest-src must be a temp-dir copy of worker/src (tests only)");
+    }
+  }
   const inside = (p, root) => p === root || p.startsWith(root + sep);
   o.persistTo = realish(o.persistTo); // symlinks resolved before the containment check
   const roots = [realish(CACHE_ROOT), realish(tmpdir())];
@@ -165,7 +189,11 @@ function runChild(cmd, args, cwd, timeoutMs) {
     live.add(p);
     let out = "";
     let timedOut = false;
-    const t = setTimeout(() => { timedOut = true; try { process.kill(-p.pid, "SIGKILL"); } catch { /* gone */ } }, timeoutMs);
+    const t = setTimeout(() => {
+      timedOut = true;
+      try { process.kill(-p.pid, "SIGTERM"); } catch { /* gone */ } // the Python stage cleans its staging dir on SIGTERM
+      setTimeout(() => { try { process.kill(-p.pid, "SIGKILL"); } catch { /* gone */ } }, 5000).unref();
+    }, timeoutMs);
     p.stdout.on("data", (d) => { out += d; });
     p.stderr.on("data", (d) => { out += d; });
     p.on("error", (e) => { out += String(e); });
@@ -183,19 +211,44 @@ function freePort() {
 }
 
 // ---- TS module (the real validator / planner / importer) ---------------------------------------------------------
-async function loadTs(work) {
+/**
+ * Bundles the REAL importer from `srcRoot` (worker/src, or a test-only temp copy via --ingest-src) and returns the module plus the
+ * importer fingerprint: sha256 over the sorted (logical relative path, bytes) of every source file in the import closure of
+ * db/label-ingest.ts (esbuild metafile). Independent of absolute paths, timestamps, the bundle's own formatting and files outside
+ * that closure (e.g. the read-only label-evidence.ts reader).
+ */
+async function loadTs(work, srcRoot = join(WORKER_DIR, "src")) {
   const require = createRequire(join(REPO, "package.json"));
   const esbuild = require("esbuild");
   const out = join(work, "label-ingest.mjs");
-  await esbuild.build({
+  const entry = join(srcRoot, "db", "label-ingest.ts");
+  const res = await esbuild.build({
     stdin: {
-      contents: `export { parseLabelBundle, planLabelProduct, ingestLabelBundle, labelNutritionId } from ${JSON.stringify(join(WORKER_DIR, "src/db/label-ingest.ts"))};
-export { NUTRIENT_REGISTRY } from ${JSON.stringify(join(WORKER_DIR, "src/domain/measures.ts"))};`,
-      resolveDir: WORKER_DIR, loader: "ts", sourcefile: "m30-entry.ts",
+      contents: `export { parseLabelBundle, planLabelProduct, ingestLabelBundle, labelNutritionId } from ${JSON.stringify(entry)};
+export { NUTRIENT_REGISTRY } from ${JSON.stringify(join(srcRoot, "domain", "measures.ts"))};
+export { readLabelSourceKeys } from ${JSON.stringify(join(srcRoot, "db", "label-evidence.ts"))};`,
+      resolveDir: srcRoot, loader: "ts", sourcefile: "m30-entry.ts",
     },
+    absWorkingDir: REPO, nodePaths: [join(REPO, "node_modules")], metafile: true,
     bundle: true, format: "esm", platform: "node", target: "node22", outfile: out, logLevel: "silent", write: true,
   });
-  return import(pathToFileURL(out).href);
+  const inputs = res.metafile.inputs;
+  const absOf = (k) => resolve(REPO, k);
+  const start = Object.keys(inputs).find((k) => absOf(k) === entry);
+  if (start === undefined) throw new Abort(EXIT_ENV, "importer", "importer entry not found in the bundle metafile");
+  const seen = new Set([start]);
+  const queue = [start];
+  while (queue.length > 0) {
+    for (const imp of inputs[queue.shift()].imports ?? []) {
+      if (!imp.external && inputs[imp.path] !== undefined && !seen.has(imp.path)) { seen.add(imp.path); queue.push(imp.path); }
+    }
+  }
+  const label = (abs) => (abs === srcRoot || abs.startsWith(srcRoot + sep) ? `worker/src/${relative(srcRoot, abs)}` : relative(REPO, abs)).split(sep).join("/");
+  const files = [...seen].map((k) => [label(absOf(k)), readFileSync(absOf(k))]).sort((x, y) => (x[0] < y[0] ? -1 : x[0] > y[0] ? 1 : 0));
+  const h = createHash("sha256");
+  for (const [name, bytes] of files) h.update(`${name}\0`).update(bytes).update("\0");
+  const mod = await import(pathToFileURL(out).href);
+  return Object.assign(Object.create(null), mod, { importerFingerprint: h.digest("hex"), importerFiles: files.length });
 }
 
 // ---- D1 (local, persisted, same dir as wrangler dev) --------------------------------------------------------------
@@ -369,6 +422,22 @@ async function startDev(persist, port, envFile) {
 }
 
 // ---- main ------------------------------------------------------------------------------------------------------
+const pyBase = (work) => ["run", "--no-sync", "--offline", "python", "-m", "value_scope.labels.label_pipeline", "--work-dir", work];
+function pyAbort(r, what) {
+  const msg = r.timedOut ? `${what} stage timed out` : (/error: (.*)/.exec(r.out)?.[1] ?? tail(r.out)).replace(/(?:\/[^\s/]+)+/g, "<path>").slice(0, 300);
+  if (r.code === 2) return new Abort(EXIT_INPUT, "manifest", msg);
+  if (r.code === 4) return new Abort(EXIT_INPUT, "export", msg);
+  if (r.code === 3) return new Abort(EXIT_ENV, "environment", msg);
+  if (r.code !== null && r.code > 128) return new Abort(EXIT_SIGNAL, "interrupted", msg);
+  return new Abort(EXIT_ENV, "extraction", msg);
+}
+async function withProxy(persistTo, fn) {
+  const require = createRequire(join(REPO, "package.json"));
+  const { getPlatformProxy } = require("wrangler");
+  const proxy = await getPlatformProxy({ configPath: CONFIG, persist: { path: join(persistTo, "v3") }, remoteBindings: false, envFiles: [] });
+  try { return await fn(proxy.env.DB); } finally { await proxy.dispose(); }
+}
+
 async function main(summary, work) {
   const t0 = Date.now();
   const lap = (k, t) => { summary.durations[k] = round((Date.now() - t) / 1000); };
@@ -380,28 +449,62 @@ async function main(summary, work) {
   if (!o.dryRun && !existsSync(WRANGLER_BIN)) throw new Abort(EXIT_ENV, "preflight", "wrangler not installed in node_modules (no install is attempted)");
   if (!existsSync(o.manifest)) throw new Abort(EXIT_INPUT, "manifest", "manifest file not found");
 
-  // 1. Python: validate -> product CLI (cached) -> exporter
+  // 1. strict manifest structure (exit 2) + environment preflight (exit 3) before anything touches D1
   let t = Date.now();
-  const py = ["run", "--no-sync", "--offline", "python", "-m", "value_scope.labels.label_pipeline", "--manifest", o.manifest, "--work-dir", work];
+  const v = await runChild("uv", [...pyBase(work), "--manifest", o.manifest, "--validate-only", ...(o.testOcrStub ? ["--test-ocr-stub"] : [])], REPO, 120_000);
+  if (v.code !== 0) throw pyAbort(v, "validation");
+  const asins = JSON.parse(readFileSync(join(work, "validated.json"), "utf8")).asins;
+  const pids = asins.map((a) => `asin:US:${a}`);
+  lap("validate_s", t);
+  const ts = await loadTs(work, o.ingestSrc ?? join(WORKER_DIR, "src"));
+  summary.importer = { fingerprint: ts.importerFingerprint, files: ts.importerFiles, source: o.ingestSrc ? "test_copy" : "worker/src" };
+
+  // 2. local D1 (not in --dry-run): migrations, then the stored source keys = the D1 nutrient cache lookup (read only)
+  let storedKeys = new Map();
+  if (!o.dryRun) {
+    t = Date.now();
+    mkdirSync(o.persistTo, { recursive: true });
+    const migArgs = ["d1", "migrations", "apply", "DB", "--local", "--persist-to", o.persistTo, "--config", CONFIG, "--env-file", emptyEnv(work)];
+    assertLocalWrangler(migArgs);
+    const mig = await runChild(WRANGLER_BIN, migArgs, WORKER_DIR, 120_000);
+    if (mig.code !== 0) throw new Abort(EXIT_ENV, "migrations", `local D1 unavailable: ${mig.timedOut ? "timeout" : tail(mig.out)}`);
+    lap("migrations_s", t);
+    t = Date.now();
+    await withProxy(o.persistTo, async (db) => {
+      summary.d1.fingerprint_before = await fingerprint(db);
+      storedKeys = await ts.readLabelSourceKeys(db, pids);
+    });
+    lap("stored_keys_s", t);
+  }
+  const keysFile = join(work, "stored-keys.json");
+  // a stored extraction_unavailable row (legacy) is never reusable: it is always retried
+  writeFileSync(keysFile, JSON.stringify(Object.fromEntries([...storedKeys]
+    .filter(([, x]) => typeof x.sourceKey === "string" && x.state !== "extraction_unavailable").map(([k, x]) => [k, x.sourceKey]))));
+
+  // 3. Python: per product stage -> hash -> (same stored key: reused_stored) -> product CLI (cached) -> v2 export -> unstage
+  t = Date.now();
+  const py = [...pyBase(work), "--manifest", o.manifest, "--stored-keys", keysFile, "--stage-root", STAGE_ROOT, "--run-id", RUN_ID,
+    "--owner-pid", String(process.pid), "--staging-cap-bytes", String(o.stagingCapBytes), "--importer-fingerprint", ts.importerFingerprint];
+  if (o.testMaxVariantPixels !== null) py.push("--test-max-variant-pixels", o.testMaxVariantPixels);
   if (o.noCache) py.push("--no-cache"); else if (o.cacheDir) py.push("--cache-dir", o.cacheDir);
   if (o.testOcrStub) py.push("--test-ocr-stub");
   if (o.maxProductPaddleS !== null) py.push("--max-product-paddle-s", o.maxProductPaddleS);
   if (o.paddleStartupTimeoutS !== null) py.push("--paddle-startup-timeout-s", o.paddleStartupTimeoutS);
   const r = await runChild("uv", py, REPO, 300_000 + 200 * 600_000);
   lap("extract_total_s", t);
-  if (r.code !== 0) {
-    const code = r.code === 2 ? EXIT_INPUT : r.code === 4 ? EXIT_INPUT : EXIT_ENV;
-    const stage = r.code === 2 ? "manifest" : r.code === 4 ? "export" : r.code === 3 ? "environment" : "extraction";
-    throw new Abort(code, stage, r.timedOut ? "extraction stage timed out" : (/error: (.*)/.exec(r.out)?.[1] ?? tail(r.out)).replace(/(?:\/[^\s/]+)+/g, "<path>").slice(0, 300));
+  if (r.code !== 0 && r.code !== EXIT_CLEANUP) {
+    try { summary.cleanup.errors.push(...JSON.parse(readFileSync(join(work, "cleanup.json"), "utf8")).errors); } catch { /* none written */ }
+    throw pyAbort(r, "extraction");
   }
   const ex = JSON.parse(readFileSync(join(work, "extract.json"), "utf8"));
   const bundleText = readFileSync(join(work, "bundle.json"), "utf8");
-  Object.assign(summary, { ocr_mode: ex.ocr_mode, pipeline_version: ex.pipeline_version, bundle_sha256: sha256(bundleText), cache: ex.cache, limits: ex.limits });
+  Object.assign(summary, { ocr_mode: ex.ocr_mode, pipeline_version: ex.pipeline_version, bundle_sha256: sha256(bundleText), cache: ex.cache,
+    limits: ex.limits, ocr: ex.ocr, staging: ex.staging });
+  summary.cleanup.errors.push(...ex.cleanup.errors);
   Object.assign(summary.durations, ex.durations);
 
-  // 2. the real TS validator + planner (dry-run stops after this)
+  // 4. the real TS validator + planner (dry-run stops after this)
   t = Date.now();
-  const ts = await loadTs(work);
   const bundle = JSON.parse(bundleText);
   let plans;
   try {
@@ -412,15 +515,22 @@ async function main(summary, work) {
   }
   lap("ts_validate_s", t);
   const items = ex.products.map((p) => ({ asin: p.asin, title: ex.titles?.[p.asin] ?? null }));
-  const pids = ex.products.map((p) => p.product_id);
   const searchId = searchIdFor(items.map((x) => x.asin), o.demoControls);
   summary.search_id = o.dryRun ? null : searchId;
   const view = (stored) => ex.products.map((p) => {
-    const plan = plans.get(p.product_id);
-    const st = stored?.get(p.product_id);
-    const state = st ? st.state : plan.state;
-    return { ...p, stored_state: state, outcome: state === "label_usable" ? "label_usable" : p.outcome === "label_usable" ? "label_unusable" : p.outcome,
-      reasons: st ? st.reasons : plan.reasons, warnings: plan.warnings, stored_nutrients: countStates(st ? st.rows : plan.rows) };
+    const plan = plans.get(p.product_id) ?? null;
+    const st = stored?.get(p.product_id) ?? null;
+    const had = storedKeys.has(p.product_id);
+    const state = st?.state ?? plan?.state ?? null;
+    let outcome = p.outcome;
+    if (plan !== null) outcome = state === "label_usable" ? "label_usable" : p.outcome === "label_usable" ? "label_unusable" : p.outcome;
+    const out = { ...p, outcome, stored_state: st?.state ?? null, reasons: st && plan ? st.reasons : plan ? plan.reasons : p.reasons,
+      warnings: plan ? plan.warnings : p.warnings, stored_nutrients: st ? countStates(st.rows) : plan ? countStates(plan.rows) : null };
+    if (p.outcome === "source_unavailable" || p.outcome === "extraction_limited") {
+      out.source_key = null; // never a guessed hash
+      out.stored_evidence = had ? "retained_not_reconfirmed" : "none";
+    }
+    return out;
   });
   if (o.dryRun) {
     summary.products = view(null);
@@ -429,45 +539,34 @@ async function main(summary, work) {
     return 0;
   }
 
-  // 3. local D1: migrations (environment check; schema only) -> seed + ingest on the same persisted dir
+  // 5. seed + ingest (only the processed products; reused / source_unavailable ones are not in the bundle) on the same D1
   t = Date.now();
-  mkdirSync(o.persistTo, { recursive: true });
-  const migArgs = ["d1", "migrations", "apply", "DB", "--local", "--persist-to", o.persistTo, "--config", CONFIG, "--env-file", emptyEnv(work)];
-  assertLocalWrangler(migArgs);
-  const mig = await runChild(WRANGLER_BIN, migArgs, WORKER_DIR, 120_000);
-  if (mig.code !== 0) throw new Abort(EXIT_ENV, "migrations", `local D1 unavailable: ${mig.timedOut ? "timeout" : tail(mig.out)}`);
-  lap("migrations_s", t);
-  t = Date.now();
-  const require = createRequire(join(REPO, "package.json"));
-  const { getPlatformProxy } = require("wrangler");
-  const proxy = await getPlatformProxy({ configPath: CONFIG, persist: { path: join(o.persistTo, "v3") }, remoteBindings: false, envFiles: [] });
   let stored;
-  try {
-    const db = proxy.env.DB;
-    const before = await fingerprint(db);
+  await withProxy(o.persistTo, async (db) => {
     await db.batch(seedStatements(db, ts, { searchId, items, demo: o.demoControls, now: Date.now() }));
-    const res = await ts.ingestLabelBundle(db, { now: () => Date.now() }, bundle);
-    summary.ingest = { products: res.products, written: res.written, unchanged: res.unchanged };
+    if (bundle.products.length > 0) {
+      const res = await ts.ingestLabelBundle(db, { now: () => Date.now() }, bundle);
+      summary.ingest = { products: res.products, written: res.written, unchanged: res.unchanged };
+    } else {
+      summary.ingest = { products: 0, written: 0, unchanged: 0 };
+    }
     stored = await storedState(db, pids);
     const after = await fingerprint(db);
-    summary.d1.changed = before !== after;
-    summary.d1.fingerprint_before = before;
+    summary.d1.changed = summary.d1.fingerprint_before !== after;
     summary.d1.fingerprint_after = after;
-  } finally {
-    await proxy.dispose();
-  }
+  });
   lap("seed_ingest_s", t);
   summary.products = view(stored);
   if (o.demoControls) summary.controls = [{ asin: CONTROL_ASIN, product_id: `asin:US:${CONTROL_ASIN}`, kind: "usda_matched_no_label" }];
 
-  // 4. wrangler dev --local on the same persist dir -> real HTTP checks
+  // 6. wrangler dev --local on the same persist dir -> real HTTP checks (eligibility = what D1 now holds)
   t = Date.now();
   const port = await freePort();
   const dev = await startDev(o.persistTo, port, emptyEnv(work));
   lap("server_start_s", t);
   t = Date.now();
-  const eligible = summary.products.filter((p) => p.outcome === "label_usable").map((p) => p.product_id);
-  const ineligible = [...summary.products.filter((p) => p.outcome !== "label_usable").map((p) => p.product_id), ...(o.demoControls ? [`asin:US:${CONTROL_ASIN}`] : [])];
+  const eligible = summary.products.filter((p) => p.stored_state === "label_usable").map((p) => p.product_id);
+  const ineligible = [...summary.products.filter((p) => p.stored_state !== "label_usable").map((p) => p.product_id), ...(o.demoControls ? [`asin:US:${CONTROL_ASIN}`] : [])];
   try {
     summary.api.checks = await apiChecks(`http://127.0.0.1:${port}`, { searchId, eligible, ineligible, stored, ratios: o.ratios });
   } finally {
@@ -494,11 +593,38 @@ function writeSummary(summary, path) {
 }
 
 const summary = { schema: SUMMARY_SCHEMA, ok: false, mode: null, aborted: null, ocr_mode: null, pipeline_version: null, bundle_sha256: null,
-  search_id: null, products: [], controls: [], cache: null, ingest: null, d1: { persist: null, changed: null }, api: { checks: [] }, durations: {} };
+  search_id: null, products: [], controls: [], cache: null, ocr: null, staging: null, ingest: null, d1: { persist: null, changed: null },
+  api: { checks: [] }, cleanup: { errors: [], staging_dir_removed: null }, durations: {} };
 let work = null;
 let code = EXIT_FAIL;
 let summaryPath = null;
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => { killAll(); if (work) rmSync(work, { recursive: true, force: true }); cleanWranglerTmp(); process.exit(130); });
+
+/** Graceful stop of every child (SIGTERM lets the Python stage run its cleanup), SIGKILL after 5 s; then local temp removal. */
+async function teardown() {
+  await Promise.all([...live].map((p) => stopChild(p)));
+  killAll();
+  if (work) {
+    try { rmSync(work, { recursive: true, force: true }); } catch (e) { summary.cleanup.errors.push(`work_dir_not_removed:${e?.code ?? "error"}`); }
+  }
+  if (existsSync(STAGING_DIR)) { // the Python stage removes it; this is the fallback (e.g. after SIGKILL)
+    try { rmSync(STAGING_DIR, { recursive: true, force: true }); } catch (e) { summary.cleanup.errors.push(`staging_dir_not_removed:${e?.code ?? "error"}`); }
+  }
+  summary.cleanup.staging_dir_removed = !existsSync(STAGING_DIR);
+  if (!summary.cleanup.staging_dir_removed && !summary.cleanup.errors.some((x) => x.startsWith("staging_dir"))) summary.cleanup.errors.push("staging_dir_not_removed");
+  cleanWranglerTmp();
+}
+let stopping = false;
+for (const sig of ["SIGINT", "SIGTERM"]) {
+  process.on(sig, async () => {
+    if (stopping) return;
+    stopping = true;
+    summary.aborted = { stage: "interrupted", reason: `${sig} received; children stopped, temp files removed` };
+    summary.ok = false;
+    await teardown();
+    try { writeSummary(summary, summaryPath); } catch { /* best effort */ }
+    process.exit(EXIT_SIGNAL);
+  });
+}
 try {
   try { summaryPath = parseArgs(argv).summary; } catch { /* reported by main */ }
   work = mkdtempSync(join(tmpdir(), "vs-m30-"));
@@ -509,9 +635,12 @@ try {
   summary.ok = false;
   code = ab.code;
 } finally {
-  killAll();
-  if (work) rmSync(work, { recursive: true, force: true });
-  cleanWranglerTmp();
+  if (!stopping) await teardown();
+}
+if (stopping) await new Promise(() => {}); // the signal handler exits
+if (summary.cleanup.errors.length > 0) { // cleanup failure is visible and never a success
+  summary.ok = false;
+  if (code === 0) code = EXIT_CLEANUP; // precedence: any other failure code (1 failed check, 2, 3, 130) is kept
 }
 const text = writeSummary(summary, summaryPath);
 if (!summaryPath) process.stdout.write(text);

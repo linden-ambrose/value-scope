@@ -89,9 +89,9 @@ describe("wrangler.jsonc deployment readiness", () => {
     expect(dbs[0]!.migrations_dir).toBe("migrations");
   });
 
-  it("has exactly the four migration files, in order (M29 adds 0004_label_evidence, local only)", () => {
+  it("has exactly the five migration files, in order (M29 adds 0004_label_evidence, M31 0005_label_source_key, local only)", () => {
     const files = readdirSync("migrations").filter((f) => f.endsWith(".sql")).sort();
-    expect(files).toEqual(["0001_init.sql", "0002_job_failure_provider_disabled.sql", "0003_nutrition_nutrients.sql", "0004_label_evidence.sql"]);
+    expect(files).toEqual(["0001_init.sql", "0002_job_failure_provider_disabled.sql", "0003_nutrition_nutrients.sql", "0004_label_evidence.sql", "0005_label_source_key.sql"]);
   });
 });
 

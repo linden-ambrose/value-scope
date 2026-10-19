@@ -3,7 +3,7 @@
 // Pure and synchronous. Values are UNROUNDED; rounding happens only in displayValue. Verification is per operand.
 import type { EpochMs } from "@valuescope/contracts";
 import { amountForPackage, convertAmount, isValidPrice, NUTRIENT_IDS, NUTRIENT_REGISTRY, offerPriceMinor } from "./measures";
-import type { AmountUnit, DatumSource, DatumState, MeasurementBasis, NutrientDatum, NutrientId, PackageFormula, PackagingInput, PriceDatum, Verification } from "./measures";
+import type { AmountUnit, DatumSource, DatumState, MeasurementBasis, NutrientDatum, NutrientId, PackageFormula, PackagingInput, PriceDatum, ServingCount, Verification } from "./measures";
 import { weakest } from "./metrics";
 import type { Operand } from "./metrics";
 import { roundHalfUp } from "./number";
@@ -301,12 +301,19 @@ function candidates(data: readonly NutrientDatum[], nutrient: NutrientId): Nutri
     .map((x) => x.d);
 }
 
+const sameCount = (a: ServingCount | null, b: ServingCount | null): boolean =>
+  a !== null && b !== null && typeof a === "object" && typeof b === "object" && typeof a.count === "number" && Number.isFinite(a.count) &&
+  a.count > 0 && a.count === b.count && typeof a.form === "string" && a.form === b.form;
+
 function sameBasis(a: MeasurementBasis, b: MeasurementBasis): boolean {
   if (a.kind !== b.kind || a.kind === "unknown") return false;
   if (a.kind === "per_serving" && b.kind === "per_serving") {
     const g = a.servingG ?? null;
     const ml = a.servingMl ?? null;
-    return (g !== null || ml !== null) && g === (b.servingG ?? null) && ml === (b.servingMl ?? null);
+    if (g !== null || ml !== null) return g === (b.servingG ?? null) && ml === (b.servingMl ?? null);
+    // M31: no g/ml on either side => the same count serving ("2 capsules" and "2 capsules") is the same basis.
+    if ((b.servingG ?? null) !== null || (b.servingMl ?? null) !== null) return false;
+    return sameCount(a.servingCount ?? null, b.servingCount ?? null);
   }
   return true;
 }

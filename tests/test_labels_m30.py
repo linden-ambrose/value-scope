@@ -103,14 +103,13 @@ def test_manifest_rejects_bad_asin(tmp_path, asin):
     assert "asin" in _err(tmp_path, [{"asin": asin, "images": ["a.png"]}])
 
 
-def test_manifest_rejects_duplicates_missing_oversized_and_escaping_images(tmp_path):
+def test_manifest_rejects_duplicates_and_escaping_images(tmp_path):
     Image.new("RGB", (64, 64)).save(tmp_path / "a.png")
     (tmp_path / "empty.png").write_bytes(b"")
     ok = {"asin": "B0AAAAAAA1", "images": ["a.png"]}
     assert "duplicate" in _err(tmp_path, [ok, dict(ok)])
-    assert "missing" in _err(tmp_path, [{"asin": "B0AAAAAAA1", "images": ["nope.png"]}])
-    assert "size" in _err(tmp_path, [{"asin": "B0AAAAAAA1", "images": ["a.png"]}], max_bytes=10)
-    assert "size" in _err(tmp_path, [{"asin": "B0AAAAAAA1", "images": ["empty.png"]}])
+    # M31: a missing / empty / oversized image is no longer a manifest error but a per-product source_unavailable
+    # (tests/test_labels_m31_pipeline.py); structural errors still exit 2
     assert "relative" in _err(tmp_path, [{"asin": "B0AAAAAAA1", "images": [str(tmp_path / "a.png")]}])
     assert "inside" in _err(tmp_path, [{"asin": "B0AAAAAAA1", "images": ["../a.png"]}])
     assert "twice" in _err(tmp_path, [{"asin": "B0AAAAAAA1", "images": ["a.png", "./a.png"]}])
@@ -483,8 +482,9 @@ def test_one_command_end_to_end_with_replacement_idempotence_and_aborts(tmp_path
 
         # repeat: no D1 change at all
         code, s2 = _run(m, persist, tmp_path / "s2.json", "--test-ocr-stub", "--demo-controls", "--cache-dir", cache)
-        assert code == 0 and s2["ingest"] == {"products": 4, "written": 0, "unchanged": 4} and s2["d1"]["changed"] is False
-        assert s2["cache"]["hits"] == 4
+        # (M31: an unchanged product is reused from D1 by its source_key: not extracted, not exported, not imported)
+        assert code == 0 and s2["ingest"] == {"products": 0, "written": 0, "unchanged": 0} and s2["d1"]["changed"] is False
+        assert [p["outcome"] for p in s2["products"]] == ["reused_stored"] * 4 and s2["ocr"]["products_extracted"] == 0
 
         # infrastructure failures on the real (non-stub) path with eligible products already in D1: exit 3, D1 byte-unchanged
         fp = s2["d1"]["fingerprint_after"]
@@ -514,7 +514,7 @@ def test_one_command_end_to_end_with_replacement_idempotence_and_aborts(tmp_path
         o3 = {p["asin"]: p for p in s3["products"]}
         assert o3["B0M30TEST1"]["outcome"] == "no_label" and o3["B0M30TEST1"]["stored_nutrients"]["present"] == 0
         assert o3["B0M30TEST3"]["outcome"] == "label_unusable" and "multiple_panels_unsupported" in o3["B0M30TEST3"]["reasons"]
-        assert o3["B0M30TEST3"]["stored_nutrients"]["present"] == 0 and s3["ingest"]["written"] == 4  # a changed bundle re-writes every product in it (bundle-level hash)
+        assert o3["B0M30TEST3"]["stored_nutrients"]["present"] == 0 and s3["ingest"]["written"] == 2  # M31: only the changed products are exported
         for c in _check(s3, "nutrient_ratio"):
             assert c["ranked_asins"] == ["B0M30TEST2"]
         assert code == 0 and _check(s3, "ineligible_excluded")[0]["checked"] == 4

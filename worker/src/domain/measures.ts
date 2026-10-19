@@ -245,10 +245,43 @@ export function resolveNutrient(name: string): NutrientId | null {
 
 // ---------------------------------------------------------------- bases, datums
 
+/** M31 count serving: N discrete units of one dosage form (canonical singular form). */
+export interface ServingCount { readonly count: number; readonly form: CountForm }
+
+export const COUNT_FORMS = ["capsule", "tablet", "softgel", "gummy", "caplet", "lozenge", "chewable", "vegcap", "veggie capsule"] as const;
+export type CountForm = (typeof COUNT_FORMS)[number];
+const COUNT_FORM_ALIASES: Readonly<Record<string, CountForm>> = {
+  capsule: "capsule", capsules: "capsule", tablet: "tablet", tablets: "tablet", softgel: "softgel", softgels: "softgel",
+  gummy: "gummy", gummies: "gummy", caplet: "caplet", caplets: "caplet", lozenge: "lozenge", lozenges: "lozenge",
+  chewable: "chewable", chewables: "chewable", vegcap: "vegcap", vegcaps: "vegcap",
+  "veggie capsule": "veggie capsule", "veggie capsules": "veggie capsule",
+};
+const COUNT_SERVING_RE = /^([0-9]{1,3}(?:\.[0-9]{1,3})?) ([a-z]+(?: [a-z]+)?)$/;
+
+/**
+ * Strict household-text count serving: the WHOLE text (trimmed, case-insensitive, single spaces) must be `<number> <form>`, the
+ * number an integer or simple decimal with 0 < n <= 100 and the form one of COUNT_FORMS (or its plural). Anything else
+ * ("two tablets", "2-3 tablets", "1 scoop", "2 capsules (1.2 g)", "0 capsules") => null.
+ */
+export function parseCountServing(text: string | null | undefined): ServingCount | null {
+  if (typeof text !== "string") return null;
+  const m = COUNT_SERVING_RE.exec(text.trim().toLowerCase());
+  if (m === null) return null;
+  const n = Number(m[1]);
+  const form = COUNT_FORM_ALIASES[m[2] as string];
+  if (form === undefined || !Number.isFinite(n) || n <= 0 || n > 100) return null;
+  return { count: n, form };
+}
+
 export type MeasurementBasis =
   | { readonly kind: "per_100g" }
   | { readonly kind: "per_100ml" }
-  | { readonly kind: "per_serving"; readonly servingG?: number | null; readonly servingMl?: number | null; readonly servingsPerPackage?: number | null }
+  | {
+      readonly kind: "per_serving"; readonly servingG?: number | null; readonly servingMl?: number | null; readonly servingsPerPackage?: number | null;
+      /** M31 count identity of the serving ("2 capsules"): ONLY for same-basis nutrient ratios. Never converted to mass / volume,
+       * never used for servings, package totals or price. */
+      readonly servingCount?: ServingCount | null;
+    }
   | { readonly kind: "per_package" }
   | { readonly kind: "unknown" };
 
