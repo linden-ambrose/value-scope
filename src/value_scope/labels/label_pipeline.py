@@ -14,6 +14,18 @@ whose recorded pids are all dead are swept. A product whose images cannot all be
 ``max_bytes`` / over the staging disk cap ``--staging-cap-bytes``, default 512 MiB) is ``source_unavailable``: no OCR, not
 exported (stored evidence untouched), no source_key reported. Cleanup failures are listed in ``cleanup.errors`` and exit 5.
 
+M32 (docs/m32-plan.md): manifest ``valuescope.label_pipeline_manifest.v2`` adds ``{"url": https URL}`` image refs (``acquire.py``
+policy). URL images are downloaded by the acquisition adapter ONLY with ``--fetch`` and >= 1 ``--allow-host``, straight into the
+product's staging dir (same caps, cleanup and signal handling; hashes come from the staged bytes). They are fetched again on EVERY
+run (an unchanged URL is not unchanged bytes); a key match still skips OCR (``reused_stored``). Any image of a product failing to
+download => ``fetch_failed`` (reason code; no OCR, not exported, so D1 is untouched for it and stored evidence is
+``retained_not_reconfirmed``); this is a per-product outcome, NOT an infrastructure abort of the batch (nothing about the other
+products' extraction is incomplete). Without ``--fetch`` such products are ``fetch_disabled`` (no network); others proceed.
+Bounded retry: a deterministic ``extraction_limited`` result is recorded in a compact ledger (``<cache dir>/limited-ledger/``, or
+``--limited-ledger-dir``; keyed by product_id + source_key; no URLs or paths); after ``MAX_LIMITED_ATTEMPTS`` (3) attempts for the
+same key the product is ``limited_suppressed`` (still fetched + hashed to notice a key change, no OCR, never exported) until the key
+changes or ``--retry-limited``. ``--no-cache`` without ``--limited-ledger-dir`` disables the ledger (always retried).
+
 Steps (reuse only; no new extraction, nutrient, eligibility or ranking logic):
   1. strict validation of the ASIN manifest ``valuescope.label_pipeline_manifest.v1`` (docs/m30-plan.md);
   2. the product-CLI manifest (``product_id = asin:US:<ASIN>``, variant passthrough, images resolved relative to the manifest
@@ -65,9 +77,11 @@ import subprocess
 import sys
 import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from . import acquire as A
 from . import ingest_export as X
 from . import paddle_ocr
 from . import product as M
@@ -75,6 +89,7 @@ from .inputs import DEFAULT_MAX_BYTES, InputError
 from .ocr import OcrError, tesseract_path
 
 MANIFEST_SCHEMA = "valuescope.label_pipeline_manifest.v1"
+MANIFEST_SCHEMA_V2 = "valuescope.label_pipeline_manifest.v2"  # M32: {"url"} | {"path"} image refs
 EXTRACT_SCHEMA = "valuescope.label_pipeline_extract.v1"
 CACHE_SCHEMA = "m30.ocr_cache.v1"
 MAX_PRODUCTS = 200
@@ -106,7 +121,10 @@ def _scrub(s: str) -> str:
 # ---------------------------------------------------------------- manifest
 
 def validate_manifest(path: Path, *, max_bytes: int = DEFAULT_MAX_BYTES) -> list[dict]:
-    """Strict v1 validation. Returns [{asin, title, variant, paths}] (paths resolved). Raises PipelineError(2)."""
+    """Strict v1 / v2 validation. Returns [{asin, title, variant, sources, paths, urls}] (paths resolved; ``sources`` = ordered
+    ("path", Path) | ("url", str)). v2 (M32): images are {"url": https URL} | {"path": relative path}; optional per-product
+    ``marketplace`` ("US") and ``source`` {provider, acquired_at?}. Associations are taken as given, never inferred. Messages never
+    contain a URL or an absolute path. Raises PipelineError(2)."""
     def bad(msg: str):
         raise PipelineError(EXIT_MANIFEST, f"manifest invalid: {msg}")
     try:
@@ -115,8 +133,9 @@ def validate_manifest(path: Path, *, max_bytes: int = DEFAULT_MAX_BYTES) -> list
         bad(f"unreadable JSON ({exc.__class__.__name__})")
     if not isinstance(doc, dict) or set(doc) != {"schema", "marketplace", "products"}:
         bad("top level must have exactly schema, marketplace, products")
-    if doc["schema"] != MANIFEST_SCHEMA:
-        bad(f"schema must be {MANIFEST_SCHEMA}")
+    if doc["schema"] not in (MANIFEST_SCHEMA, MANIFEST_SCHEMA_V2):
+        bad(f"schema must be {MANIFEST_SCHEMA} or {MANIFEST_SCHEMA_V2}")
+    v2 = doc["schema"] == MANIFEST_SCHEMA_V2
     if doc["marketplace"] != "US":
         bad("marketplace must be US")
     items = doc["products"]
@@ -125,15 +144,20 @@ def validate_manifest(path: Path, *, max_bytes: int = DEFAULT_MAX_BYTES) -> list
     base = path.resolve().parent
     seen: set[str] = set()
     out: list[dict] = []
+    keys = {"asin", "title", "variant", "images"} | ({"marketplace", "source"} if v2 else set())
     for i, it in enumerate(items):
-        if not isinstance(it, dict) or set(it) - {"asin", "title", "variant", "images"} or not {"asin", "images"} <= set(it):
-            bad(f"products[{i}] must have asin, images and optional title, variant only")
+        if not isinstance(it, dict) or set(it) - keys or not {"asin", "images"} <= set(it):
+            bad(f"products[{i}] must have asin, images and optional {', '.join(sorted(keys - {'asin', 'images'}))} only")
         asin = it["asin"]
         if not isinstance(asin, str) or not ASIN_RE.fullmatch(asin):
             bad(f"products[{i}].asin must match ^[A-Z0-9]{{10}}$")
         if asin in seen:
             bad(f"products[{i}].asin duplicate {asin}")
         seen.add(asin)
+        if v2 and "marketplace" in it and it["marketplace"] != "US":
+            bad(f"{asin}: marketplace must be US")
+        if v2 and "source" in it:
+            _check_source(it["source"], asin, bad)
         title = it.get("title")
         if title is not None and (not isinstance(title, str) or not 0 < len(title.strip()) <= 200):
             bad(f"{asin}: title must be a non-empty string of at most 200 characters")
@@ -145,19 +169,49 @@ def validate_manifest(path: Path, *, max_bytes: int = DEFAULT_MAX_BYTES) -> list
                 bad(f"{asin}: variant.{k} must be a short string or a positive number")
         imgs = it["images"]
         if not isinstance(imgs, list) or not 1 <= len(imgs) <= MAX_IMAGES:
-            bad(f"{asin}: images must be a list of 1..{MAX_IMAGES} paths")
-        paths: list[Path] = []
+            bad(f"{asin}: images must be a list of 1..{MAX_IMAGES} {'image refs' if v2 else 'paths'}")
+        sources: list[tuple[str, Any]] = []
         for j, x in enumerate(imgs):
+            if v2:
+                if not isinstance(x, dict) or len(x) != 1 or not set(x) <= {"url", "path"}:
+                    bad(f"{asin}: images[{j}] must be exactly one of {{\"url\": ...}} or {{\"path\": ...}}")
+                if "url" in x:
+                    try:
+                        A.parse_url(x["url"])
+                    except ValueError as exc:
+                        bad(f"{asin}: images[{j}] {exc}")
+                    if ("url", x["url"]) in sources:
+                        bad(f"{asin}: images[{j}] listed twice for the same product")
+                    sources.append(("url", x["url"]))
+                    continue
+                x = x["path"]
             if not isinstance(x, str) or not x or Path(x).is_absolute() or "\\" in x:
                 bad(f"{asin}: images[{j}] must be a relative path")
             p = (base / x).resolve()
             if base not in p.parents:
                 bad(f"{asin}: images[{j}] must stay inside the manifest folder")
-            if p in paths:
+            if ("path", p) in sources:
                 bad(f"{asin}: images[{j}] listed twice for the same product")
-            paths.append(p)  # M31: existence / size are checked per product at staging time (source_unavailable)
-        out.append({"asin": asin, "title": title.strip() if isinstance(title, str) else None, "variant": dict(var), "paths": paths})
+            sources.append(("path", p))  # M31: existence / size are checked per product at staging time (source_unavailable)
+        out.append({"asin": asin, "title": title.strip() if isinstance(title, str) else None, "variant": dict(var), "sources": sources,
+                    "paths": [v for k, v in sources if k == "path"], "urls": [v for k, v in sources if k == "url"]})
     return out
+
+
+def _check_source(src: Any, asin: str, bad) -> None:
+    if not isinstance(src, dict) or not src or set(src) - {"provider", "acquired_at"} or "provider" not in src:
+        bad(f"{asin}: source must be {{provider, acquired_at?}}")
+    prov = src["provider"]
+    if not isinstance(prov, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}", prov):
+        bad(f"{asin}: source.provider must be a short identifier (<= 40 characters)")
+    at = src.get("acquired_at")
+    if at is not None:
+        try:
+            ok = isinstance(at, str) and len(at) <= 40 and bool(re.match(r"^\d{4}-\d{2}-\d{2}", at)) and datetime.fromisoformat(at) is not None
+        except ValueError:
+            ok = False
+        if not ok:
+            bad(f"{asin}: source.acquired_at must be an ISO-8601 date / time")
 
 
 def product_manifest(items: list[dict], work: Path) -> Path:
@@ -411,6 +465,14 @@ class SourceUnavailable(Exception):
     pass
 
 
+class FetchFailed(Exception):
+    """M32: a URL image of the product could not be acquired safely (reason code from ``acquire.REASONS``)."""
+
+    def __init__(self, reason: str, ref: str):
+        super().__init__(reason)
+        self.reason, self.ref = reason, ref
+
+
 def _pid_alive(pid: Any) -> bool:
     if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
         return False
@@ -467,9 +529,15 @@ class Staging:
         (self.dir / STAGE_MARKER).write_text(json.dumps({"owner": "value-scope-label-pipeline", "run_id": self.run_id, "pid": self.owner_pid,
                                                          "python_pid": os.getpid(), "created": int(time.time())}), encoding="utf-8")
 
-    def stage(self, index: int, sources: list[Path]) -> tuple[list[Path], int]:
+    def stage(self, index: int, sources: list, fetcher: A.Fetcher | None = None, acq: dict | None = None) -> tuple[list[Path], int]:
+        """Stage ``sources`` (``Path`` | ("path", Path) | ("url", str)) into ``p<index>/``. Local paths are copied; URLs (M32) are
+        downloaded by ``fetcher`` straight into the staging dir (same byte / disk caps; ``acq`` collects redacted per-image stats).
+        Raises SourceUnavailable (local) or FetchFailed (URL); the product's staged files are removed on ANY failure."""
+        refs = [x if isinstance(x, tuple) else ("path", x) for x in sources]
         sizes = []
-        for j, src in enumerate(sources):
+        for j, (kind, src) in enumerate(refs):
+            if kind != "path":
+                continue
             try:
                 if not src.is_file():
                     raise SourceUnavailable(f"source_missing:image_{j}")
@@ -486,23 +554,49 @@ class Staging:
         staged: list[Path] = []
         total = 0
         try:
-            for j, src in enumerate(sources):
-                dst = d / f"{j}{src.suffix.lower()[:8]}"
-                try:
-                    shutil.copyfile(src, dst)
-                except OSError:
-                    raise SourceUnavailable(f"source_unreadable:image_{j}") from None
+            for j, (kind, src) in enumerate(refs):
+                if kind == "url":
+                    dst = self._fetch(j, src, d, fetcher, acq)
+                else:
+                    dst = d / f"{j}{src.suffix.lower()[:8]}"
+                    try:
+                        shutil.copyfile(src, dst)
+                    except OSError:
+                        raise SourceUnavailable(f"source_unreadable:image_{j}") from None
                 n = dst.stat().st_size
                 total += n
                 self.current += n
                 self.peak = max(self.peak, self.current)
                 if n > self.max_bytes or self.current > self.cap:  # the source grew while copying
+                    if kind == "url":
+                        raise FetchFailed("staging_cap", A.url_ref(src))
                     raise SourceUnavailable(f"source_size:image_{j}" if n > self.max_bytes else "staging_cap")
                 staged.append(dst)
-        except SourceUnavailable:
+        except BaseException:  # also signals: the product's partial downloads never outlive it
             self.release(index, total)
             raise
         return staged, total
+
+    def _fetch(self, j: int, url: str, d: Path, fetcher: A.Fetcher | None, acq: dict | None) -> Path:
+        ref = A.url_ref(url)
+        if fetcher is None:
+            raise FetchFailed("fetch_disabled", ref)
+        room = self.cap - self.current
+        if room <= 0:
+            raise FetchFailed("staging_cap", ref)
+        part = d / f"{j}.part"
+        try:
+            got = fetcher.fetch(url, part, max_bytes=min(self.max_bytes, room))
+        except A.FetchError as exc:
+            reason = "staging_cap" if exc.reason == "too_large" and room < min(self.max_bytes, fetcher.limits.max_bytes) else exc.reason
+            raise FetchFailed(reason, ref) from None
+        dst = d / f"{j}{got['ext']}"
+        part.replace(dst)
+        if acq is not None:
+            acq["images"] += 1
+            acq["bytes_downloaded"] += got["bytes"]
+            acq["fetch_ms"] += got["ms"]
+        return dst
 
     def release(self, index: int, nbytes: int) -> str:
         d = self.dir / f"p{index}"
@@ -524,6 +618,71 @@ class Staging:
             self.errors.append(f"staging_dir_not_removed:{exc.__class__.__name__}")
 
 
+# ---------------------------------------------------------------- M32 bounded retry of deterministic extraction_limited
+
+LEDGER_SCHEMA = "m32.limited_ledger.v1"
+LEDGER_FILE = "limited-ledger.json"
+MAX_LIMITED_ATTEMPTS = 3  # attempted on the first 3 runs for a (product, source_key), then limited_suppressed
+MAX_LEDGER_ENTRIES = 5000
+
+
+class LimitedLedger:
+    """Compact local JSON (git-ignored; no URLs, paths or OCR text): {product_id: {source_key, attempts, last_reason, first_at,
+    last_at}}. One entry per product; a different source_key restarts the count. Unreadable / corrupt => empty (retry: the safe
+    direction). ``dir is None`` => disabled (every limited product is retried, M31 behaviour)."""
+
+    def __init__(self, d: Path | None):
+        self.path = d / LEDGER_FILE if d is not None else None
+        self.entries: dict[str, dict] = {}
+        self.write_errors = 0
+        if self.path is not None:
+            try:
+                doc = json.loads(self.path.read_text(encoding="utf-8"))
+                if isinstance(doc, dict) and doc.get("schema") == LEDGER_SCHEMA and isinstance(doc.get("entries"), dict):
+                    self.entries = {k: v for k, v in doc["entries"].items() if isinstance(v, dict)}
+            except (OSError, ValueError):
+                pass
+
+    def attempts(self, pid: str, skey: str) -> int:
+        e = self.entries.get(pid)
+        n = e.get("attempts") if isinstance(e, dict) and e.get("source_key") == skey else 0
+        return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else 0
+
+    def last_reason(self, pid: str) -> str | None:
+        r = (self.entries.get(pid) or {}).get("last_reason")
+        return r if isinstance(r, str) else None
+
+    def record(self, pid: str, skey: str, reason: str) -> int:
+        now = int(time.time())
+        n = self.attempts(pid, skey) + 1
+        first = self.entries[pid].get("first_at", now) if n > 1 else now
+        self.entries[pid] = {"source_key": skey, "attempts": n, "last_reason": reason[:80], "first_at": first, "last_at": now}
+        self._save()
+        return n
+
+    def clear(self, pid: str) -> None:
+        if self.entries.pop(pid, None) is not None:
+            self._save()
+
+    def _save(self) -> None:
+        if self.path is None:
+            return
+        if len(self.entries) > MAX_LEDGER_ENTRIES:  # bounded: oldest entries go first
+            keep = sorted(self.entries.items(), key=lambda kv: kv[1].get("last_at", 0))[-MAX_LEDGER_ENTRIES:]
+            self.entries = dict(keep)
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            tmp = self.path.parent / f".{LEDGER_FILE}.{os.getpid()}.tmp"
+            tmp.write_text(json.dumps({"schema": LEDGER_SCHEMA, "entries": self.entries}, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+            tmp.replace(self.path)
+        except OSError:
+            self.write_errors += 1
+
+
+def _acq() -> dict:
+    return {"images": 0, "bytes_downloaded": 0, "fetch_ms": 0, "failures": []}
+
+
 def _rows_summary(res: dict) -> dict:
     rows = res.get("rows") or []
     return {"total": len(rows), "trusted": sum(bool(r.get("trusted")) for r in rows),
@@ -533,7 +692,7 @@ def _rows_summary(res: dict) -> dict:
 def _row(asin: str, n_images: int, **kw) -> dict:
     base = {"asin": asin, "product_id": f"asin:US:{asin}", "state": None, "outcome": None, "reasons": [], "warnings": [], "ocr": None,
             "images": n_images, "image_errors": [], "rows": None, "cache": "skip", "ocr_ran": False, "source_key": None,
-            "staging_bytes": 0, "cleanup": "not_staged", "duration_s": 0.0}
+            "staging_bytes": 0, "cleanup": "not_staged", "duration_s": 0.0, "acquisition": _acq()}
     base.update(kw)
     return base
 
@@ -542,7 +701,8 @@ def run(manifest: Path, work: Path, *, cache_dir: Path | None, reader=None, stub
         max_bytes: int = DEFAULT_MAX_BYTES, startup_timeout_s: float | None = None, stored_keys: dict | None = None,
         stage_root: Path | None = None, run_id: str | None = None, owner_pid: int | None = None,
         staging_cap_bytes: int = DEFAULT_STAGING_CAP_BYTES, importer_fingerprint: str | None = None,
-        test_max_variant_pixels: int | None = None) -> dict:
+        test_max_variant_pixels: int | None = None, fetcher: A.Fetcher | None = None, ledger_dir: Path | None = None,
+        retry_limited: bool = False) -> dict:
     t0 = time.monotonic()
     dur: dict[str, float] = {}
     items = validate_manifest(manifest, max_bytes=max_bytes)
@@ -578,6 +738,8 @@ def run(manifest: Path, work: Path, *, cache_dir: Path | None, reader=None, stub
     rows: list[dict] = []
     hits = stored = extracted = 0
     warm = False
+    ledger = LimitedLedger(ledger_dir)
+    suppressed = 0
     try:
         stage.open()
     except OSError as exc:
@@ -586,16 +748,33 @@ def run(manifest: Path, work: Path, *, cache_dir: Path | None, reader=None, stub
         for idx, it in enumerate(items):
             ts = time.monotonic()
             pid = f"asin:US:{it['asin']}"
+            n_img = len(it["sources"])
+            acq = _acq()
+            if it["urls"] and fetcher is None:  # M32: URL images without --fetch: no network, stored evidence untouched
+                rows.append(_row(it["asin"], n_img, outcome="fetch_disabled", reasons=["fetch_disabled"], acquisition=acq))
+                continue
             try:
-                staged, nbytes = stage.stage(idx, it["paths"])
+                staged, nbytes = stage.stage(idx, it["sources"], fetcher, acq)
             except SourceUnavailable as exc:
-                rows.append(_row(it["asin"], len(it["paths"]), outcome="source_unavailable", reasons=[str(exc)], cleanup="removed"))
+                rows.append(_row(it["asin"], n_img, outcome="source_unavailable", reasons=[str(exc)], cleanup="removed", acquisition=acq))
+                continue
+            except FetchFailed as exc:  # no OCR, not exported (D1 untouched for this product); the batch goes on
+                acq["failures"].append({"ref": exc.ref, "reason": exc.reason})
+                rows.append(_row(it["asin"], n_img, outcome="fetch_failed", reasons=[exc.reason], cleanup="removed", acquisition=acq,
+                                 duration_s=round(time.monotonic() - ts, 3)))
                 continue
             try:
                 key = cache_key(code=code, engine=engine, options=opts, variant=it["variant"], image_sha256=[_sha(p) for p in staged])
                 skey = source_key_of(key, importer_fingerprint)
                 if stored_keys.get(pid) == skey:  # D1 already holds this exact extraction + import: no OCR, no export, no import
                     rows.append(_row(it["asin"], len(staged), outcome="reused_stored", source_key=skey, staging_bytes=nbytes,
+                                     acquisition=acq, duration_s=round(time.monotonic() - ts, 3)))
+                    continue
+                tries = ledger.attempts(pid, skey)
+                if tries >= MAX_LIMITED_ATTEMPTS and not retry_limited:  # deterministic limit seen 3x for these exact bytes: skip OCR
+                    suppressed += 1
+                    rows.append(_row(it["asin"], len(staged), outcome="limited_suppressed", reasons=[ledger.last_reason(pid) or "limited"],
+                                     staging_bytes=nbytes, acquisition=acq, limited_attempts=tries,
                                      duration_s=round(time.monotonic() - ts, 3)))
                     continue
                 pm = product_manifest([dict(it, paths=staged)], work)
@@ -621,10 +800,13 @@ def run(manifest: Path, work: Path, *, cache_dir: Path | None, reader=None, stub
                     if _cacheable(res, opts["paddle_reads_n"]) and _cache_put(cache_dir, key, res):
                         stored += 1
                 lim = limited(res, opts["paddle_reads_n"])
-                if lim is not None:  # not exported / imported / cached; stored evidence untouched; retried next run
+                if lim is not None:  # not exported / imported / cached; stored evidence untouched; retried (bounded, M32 ledger)
+                    n_lim = ledger.record(pid, skey, lim)
                     rows.append(_row(it["asin"], len(staged), state=res["state"], outcome="extraction_limited", reasons=[lim], cache=state,
-                                     ocr_ran=ran, staging_bytes=nbytes, duration_s=round(time.monotonic() - ts, 3)))
+                                     ocr_ran=ran, staging_bytes=nbytes, acquisition=acq, limited_attempts=n_lim,
+                                     duration_s=round(time.monotonic() - ts, 3)))
                     continue
+                ledger.clear(pid)
                 if stub and isinstance(res.get("ocr"), dict) and isinstance(res["ocr"].get("provenance"), dict):
                     res["ocr"]["provenance"].update(STUB_MODELS)
                 try:  # exported while the staged copies exist: the chosen image sha256 is hashed from the staged copy
@@ -636,7 +818,7 @@ def run(manifest: Path, work: Path, *, cache_dir: Path | None, reader=None, stub
                                  warnings=bp["warnings"], ocr=bp["ocr"], rows=_rows_summary(res), cache=state, ocr_ran=ran, source_key=skey,
                                  staging_bytes=nbytes, image_errors=sorted({(im.get("error") or {}).get("code") or "error"
                                                                             for im in res.get("images") or [] if im.get("status") != "ok"}),
-                                 duration_s=round(time.monotonic() - ts, 3)))
+                                 acquisition=acq, duration_s=round(time.monotonic() - ts, 3)))
             finally:
                 status = stage.release(idx, nbytes)
                 if rows and rows[-1]["product_id"] == pid:
@@ -661,12 +843,47 @@ def run(manifest: Path, work: Path, *, cache_dir: Path | None, reader=None, stub
         "titles": {it["asin"]: it["title"] for it in items if it["title"] is not None},
         "cache": {"enabled": cache_dir is not None, "hits": hits, "misses": extracted, "stored": stored},
         "ocr": {"products_extracted": extracted, "engine_started": warm, "reader_calls": calls["reader"], "paddle_reads": paddle_reads},
+        "acquisition": {"enabled": fetcher is not None, "replay": bool(fetcher is not None and fetcher.replay),
+                        "allow_hosts": sorted(fetcher.allow) if fetcher is not None else [],
+                        "products_with_urls": sum(bool(it["urls"]) for it in items), "requests": fetcher.requests if fetcher is not None else 0,
+                        "images": sum(r["acquisition"]["images"] for r in rows),
+                        "bytes_downloaded": sum(r["acquisition"]["bytes_downloaded"] for r in rows),
+                        "fetch_ms": sum(r["acquisition"]["fetch_ms"] for r in rows),
+                        "failures": sum(len(r["acquisition"]["failures"]) for r in rows),
+                        "fetch_failed": sum(r["outcome"] == "fetch_failed" for r in rows),
+                        "fetch_disabled": sum(r["outcome"] == "fetch_disabled" for r in rows)},
+        "limited_retry": {"enabled": ledger.path is not None, "max_attempts": MAX_LIMITED_ATTEMPTS, "retry_limited": retry_limited,
+                          "suppressed": suppressed, "write_errors": ledger.write_errors},
         "staging": {"peak_bytes": stage.peak, "cap_bytes": staging_cap_bytes, "stale_removed": swept["removed"]},
         "cleanup": {"errors": stage.errors + swept["errors"], "staging_dir_removed": not stage.dir.exists()},
         "durations": dur, "limits": {"max_images_per_product": MAX_IMAGES, "max_bytes": max_bytes, **{k: v for k, v in opts.items() if k != "max_bytes"}},
     }
     (work / "extract.json").write_text(json.dumps(summary, sort_keys=True, indent=2) + "\n", encoding="utf-8")
     return summary
+
+
+def _under(p: Path, root: Path) -> bool:
+    return p == root or root in p.parents
+
+
+def fetch_config(fetch: bool, allow_hosts: list[str], replay: str | None) -> A.Fetcher | None:
+    """M32: None (no network) unless ``--fetch`` AND >= 1 ``--allow-host``; the hidden replay dir must resolve under the OS temp dir
+    or the repo ``.cache/``. Misuse is a usage error (exit 2) before anything runs."""
+    if not fetch:
+        if allow_hosts or replay:
+            raise PipelineError(EXIT_MANIFEST, "--allow-host / --fetch-replay require --fetch")
+        return None
+    try:
+        hosts = A.validate_allow_hosts(allow_hosts)
+    except ValueError as exc:
+        raise PipelineError(EXIT_MANIFEST, f"--fetch: {exc}") from None
+    if replay is None:
+        return A.Fetcher(hosts)
+    d = Path(replay).resolve()
+    roots = [Path(tempfile.gettempdir()).resolve(), (_REPO / ".cache").resolve()]
+    if not d.is_dir() or not any(_under(d, r) and d != r for r in roots):
+        raise PipelineError(EXIT_MANIFEST, "--fetch-replay must be an existing dir under the OS temp dir or the repo .cache/")
+    return A.replay_fetcher(d, hosts)
 
 
 class _Signalled(BaseException):
@@ -698,10 +915,16 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--test-ocr-stub", action="store_true", help=argparse.SUPPRESS)  # synthetic fixtures only: Tesseract stand-in
     ap.add_argument("--max-product-paddle-s", type=float, help=argparse.SUPPRESS)  # tests: per-product extraction budget
     ap.add_argument("--paddle-startup-timeout-s", type=float, help=argparse.SUPPRESS)  # tests: shorter warm-start wait (capped by the adapter)
+    ap.add_argument("--fetch", action="store_true", help="M32: download URL images (needs >= 1 --allow-host); off by default")
+    ap.add_argument("--allow-host", action="append", default=[], help="exact lowercase hostname URL images may be fetched from (repeatable)")
+    ap.add_argument("--retry-limited", action="store_true", help="re-attempt limited_suppressed products once more this run")
+    ap.add_argument("--limited-ledger-dir", help="bounded-retry ledger dir (default: <cache dir>/limited-ledger; none with --no-cache)")
+    ap.add_argument("--fetch-replay", help=argparse.SUPPRESS)  # smoke / tests only: captured responses under the OS temp dir or .cache/
     a = ap.parse_args(argv)
     for sig in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sig, _on_signal)
     try:
+        fetcher = fetch_config(a.fetch, a.allow_host, a.fetch_replay)
         if a.validate_only:  # strict manifest structure + environment preflight (no warm start), before the caller touches D1
             items = validate_manifest(Path(a.manifest))
             preflight(a.test_ocr_stub, warm=False)
@@ -713,11 +936,12 @@ def main(argv: list[str] | None = None) -> int:
         if a.staging_cap_bytes <= 0:
             raise PipelineError(EXIT_MANIFEST, "--staging-cap-bytes must be positive")
         cache = None if a.no_cache else Path(a.cache_dir) if a.cache_dir else DEFAULT_CACHE_DIR
+        ledger = Path(a.limited_ledger_dir) if a.limited_ledger_dir else cache / "limited-ledger" if cache is not None else None
         opts = {"max_paddle_s": a.max_product_paddle_s} if a.max_product_paddle_s is not None else None
         s = run(Path(a.manifest), Path(a.work_dir), cache_dir=cache, stub=a.test_ocr_stub, options=opts, startup_timeout_s=a.paddle_startup_timeout_s,
                 stored_keys=stored, stage_root=Path(a.stage_root) if a.stage_root else None, run_id=a.run_id, owner_pid=a.owner_pid,
                 staging_cap_bytes=a.staging_cap_bytes, importer_fingerprint=a.importer_fingerprint,
-                test_max_variant_pixels=a.test_max_variant_pixels)
+                test_max_variant_pixels=a.test_max_variant_pixels, fetcher=fetcher, ledger_dir=ledger, retry_limited=a.retry_limited)
     except PipelineError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return exc.code

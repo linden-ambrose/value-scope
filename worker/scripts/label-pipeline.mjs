@@ -7,6 +7,16 @@
 //
 //   node worker/scripts/label-pipeline.mjs --manifest <file> [--persist-to <dir>] [--dry-run] [--summary <out.json>]
 //        [--keep-server] [--demo-controls] [--cache-dir <dir> | --no-cache] [--ratio <numerator>/<denominator> ...]
+//        [--fetch --allow-host <exact.host> ...] [--retry-limited] [--limited-ledger-dir <dir>]
+//
+// M32 (docs/m32-plan.md): manifest v2 may list {"url": "https://..."} images. They are downloaded ONLY with --fetch and >= 1
+// --allow-host, by the Python acquisition adapter (value_scope/labels/acquire.py: allow-listed host, every resolved address
+// globally routable, pinned IP + verified TLS, <= 3 re-validated redirects, byte / time / pixel caps, JPEG/PNG/WebP content
+// checks), straight into the staging dir, on every run (re-hashed; OCR skipped on a key match). A failed download makes that
+// product `fetch_failed` (not exported: D1 untouched for it); without --fetch it is `fetch_disabled` (no network). Deterministic
+// extraction_limited results are retried on 3 runs per key, then `limited_suppressed` until the key changes or --retry-limited.
+// URLs appear in the summary only as `<host>#<sha256(url)[:12]>`. The hidden --fetch-replay <dir> (tests / smoke only) swaps the
+// socket/TLS layer for captured responses; all validation still runs. This script itself never opens a non-loopback connection.
 //
 // Flow (M31): Python `value_scope.labels.label_pipeline --validate-only` (strict manifest + environment preflight; exit 2 / 3,
 // nothing touched) -> `wrangler d1 migrations apply DB --local --persist-to <dir>` -> stored source_keys read via getPlatformProxy
@@ -81,7 +91,7 @@ class Abort extends Error {
 function parseArgs(a) {
   const o = { manifest: null, persistTo: DEFAULT_PERSIST, dryRun: false, summary: null, keepServer: false, demoControls: false, cacheDir: null,
     noCache: false, ratios: [], testOcrStub: false, maxProductPaddleS: null, paddleStartupTimeoutS: null, stagingCapBytes: DEFAULT_STAGING_CAP,
-    ingestSrc: null, testMaxVariantPixels: null };
+    ingestSrc: null, testMaxVariantPixels: null, fetch: false, allowHosts: [], retryLimited: false, limitedLedgerDir: null, fetchReplay: null };
   const val = (i, f) => { if (i + 1 >= a.length || a[i + 1].startsWith("--")) throw new Abort(EXIT_INPUT, "args", `${f} needs a value`); return a[i + 1]; };
   for (let i = 0; i < a.length; i++) {
     const f = a[i];
@@ -104,6 +114,11 @@ function parseArgs(a) {
       }
       case "--ingest-src": o.ingestSrc = resolve(val(i, f)); i++; break; // tests only: a temp copy of worker/src (importer change)
       case "--test-max-variant-pixels": o.testMaxVariantPixels = val(i, f); i++; break; // tests only: force limited extractions
+      case "--allow-host": o.allowHosts.push(val(i, f)); i++; break; // M32: exact lowercase hostname (validated by the Python stage)
+      case "--limited-ledger-dir": o.limitedLedgerDir = resolve(val(i, f)); i++; break;
+      case "--fetch-replay": o.fetchReplay = resolve(val(i, f)); i++; break; // smoke / tests only: captured responses, no network
+      case "--fetch": o.fetch = true; break;
+      case "--retry-limited": o.retryLimited = true; break;
       case "--dry-run": o.dryRun = true; break;
       case "--keep-server": o.keepServer = true; break;
       case "--demo-controls": o.demoControls = true; break;
@@ -127,6 +142,13 @@ function parseArgs(a) {
   if (!roots.some((r) => inside(o.persistTo, r))) {
     throw new Abort(EXIT_INPUT, "args", "--persist-to must be under the repo .cache/ or the OS temp dir");
   }
+  if (o.limitedLedgerDir !== null) {
+    o.limitedLedgerDir = realish(o.limitedLedgerDir);
+    if (!roots.some((r) => inside(o.limitedLedgerDir, r))) throw new Abort(EXIT_INPUT, "args", "--limited-ledger-dir must be under the repo .cache/ or the OS temp dir");
+  }
+  // M32: network only with --fetch AND >= 1 --allow-host (the Python stage re-validates every rule, exit 2 on misuse)
+  if (o.fetch && o.allowHosts.length === 0) throw new Abort(EXIT_INPUT, "args", "--fetch needs at least one --allow-host");
+  if (!o.fetch && (o.allowHosts.length > 0 || o.fetchReplay !== null)) throw new Abort(EXIT_INPUT, "args", "--allow-host / --fetch-replay require --fetch");
   return o;
 }
 
@@ -421,6 +443,19 @@ async function startDev(persist, port, envFile) {
   throw new Error("wrangler dev not ready within timeout");
 }
 
+// ---- M32 acquisition passthrough -----------------------------------------------------------------------------------
+/** Outcomes that never reach the bundle: no source_key is reported and stored D1 evidence is left as it was. */
+const NOT_PROCESSED = new Set(["source_unavailable", "extraction_limited", "fetch_failed", "fetch_disabled", "limited_suppressed"]);
+const fetchArgs = (o) => (o.fetch ? ["--fetch", ...o.allowHosts.flatMap((h) => ["--allow-host", h]),
+  ...(o.fetchReplay !== null ? ["--fetch-replay", o.fetchReplay] : [])] : []);
+const REF_RE = /^[a-z0-9.-]{1,253}#[0-9a-f]{12}$/;
+/** Per-product acquisition stats; refs are already `<host>#<sha256(url)[:12]>`, anything else is replaced (never a URL / query). */
+function redactAcq(a) {
+  if (a === null || typeof a !== "object") return { images: 0, bytes_downloaded: 0, fetch_ms: 0, failures: [] };
+  return { images: a.images ?? 0, bytes_downloaded: a.bytes_downloaded ?? 0, fetch_ms: a.fetch_ms ?? 0,
+    failures: (a.failures ?? []).map((x) => ({ ref: REF_RE.test(String(x?.ref)) ? x.ref : "<redacted>", reason: /^[a-z_]{1,32}$/.test(String(x?.reason)) ? x.reason : "other" })) };
+}
+
 // ---- main ------------------------------------------------------------------------------------------------------
 const pyBase = (work) => ["run", "--no-sync", "--offline", "python", "-m", "value_scope.labels.label_pipeline", "--work-dir", work];
 function pyAbort(r, what) {
@@ -451,7 +486,8 @@ async function main(summary, work) {
 
   // 1. strict manifest structure (exit 2) + environment preflight (exit 3) before anything touches D1
   let t = Date.now();
-  const v = await runChild("uv", [...pyBase(work), "--manifest", o.manifest, "--validate-only", ...(o.testOcrStub ? ["--test-ocr-stub"] : [])], REPO, 120_000);
+  const v = await runChild("uv", [...pyBase(work), "--manifest", o.manifest, "--validate-only", ...(o.testOcrStub ? ["--test-ocr-stub"] : []), ...fetchArgs(o)],
+    REPO, 120_000);
   if (v.code !== 0) throw pyAbort(v, "validation");
   const asins = JSON.parse(readFileSync(join(work, "validated.json"), "utf8")).asins;
   const pids = asins.map((a) => `asin:US:${a}`);
@@ -489,6 +525,9 @@ async function main(summary, work) {
   if (o.noCache) py.push("--no-cache"); else if (o.cacheDir) py.push("--cache-dir", o.cacheDir);
   if (o.testOcrStub) py.push("--test-ocr-stub");
   if (o.maxProductPaddleS !== null) py.push("--max-product-paddle-s", o.maxProductPaddleS);
+  py.push(...fetchArgs(o));
+  if (o.retryLimited) py.push("--retry-limited");
+  if (o.limitedLedgerDir !== null) py.push("--limited-ledger-dir", o.limitedLedgerDir);
   if (o.paddleStartupTimeoutS !== null) py.push("--paddle-startup-timeout-s", o.paddleStartupTimeoutS);
   const r = await runChild("uv", py, REPO, 300_000 + 200 * 600_000);
   lap("extract_total_s", t);
@@ -499,7 +538,7 @@ async function main(summary, work) {
   const ex = JSON.parse(readFileSync(join(work, "extract.json"), "utf8"));
   const bundleText = readFileSync(join(work, "bundle.json"), "utf8");
   Object.assign(summary, { ocr_mode: ex.ocr_mode, pipeline_version: ex.pipeline_version, bundle_sha256: sha256(bundleText), cache: ex.cache,
-    limits: ex.limits, ocr: ex.ocr, staging: ex.staging });
+    limits: ex.limits, ocr: ex.ocr, staging: ex.staging, acquisition: ex.acquisition ?? null, limited_retry: ex.limited_retry ?? null });
   summary.cleanup.errors.push(...ex.cleanup.errors);
   Object.assign(summary.durations, ex.durations);
 
@@ -524,9 +563,9 @@ async function main(summary, work) {
     const state = st?.state ?? plan?.state ?? null;
     let outcome = p.outcome;
     if (plan !== null) outcome = state === "label_usable" ? "label_usable" : p.outcome === "label_usable" ? "label_unusable" : p.outcome;
-    const out = { ...p, outcome, stored_state: st?.state ?? null, reasons: st && plan ? st.reasons : plan ? plan.reasons : p.reasons,
+    const out = { ...p, acquisition: redactAcq(p.acquisition), outcome, stored_state: st?.state ?? null, reasons: st && plan ? st.reasons : plan ? plan.reasons : p.reasons,
       warnings: plan ? plan.warnings : p.warnings, stored_nutrients: st ? countStates(st.rows) : plan ? countStates(plan.rows) : null };
-    if (p.outcome === "source_unavailable" || p.outcome === "extraction_limited") {
+    if (NOT_PROCESSED.has(p.outcome)) {
       out.source_key = null; // never a guessed hash
       out.stored_evidence = had ? "retained_not_reconfirmed" : "none";
     }
@@ -593,7 +632,7 @@ function writeSummary(summary, path) {
 }
 
 const summary = { schema: SUMMARY_SCHEMA, ok: false, mode: null, aborted: null, ocr_mode: null, pipeline_version: null, bundle_sha256: null,
-  search_id: null, products: [], controls: [], cache: null, ocr: null, staging: null, ingest: null, d1: { persist: null, changed: null },
+  search_id: null, products: [], controls: [], cache: null, ocr: null, staging: null, acquisition: null, limited_retry: null, ingest: null, d1: { persist: null, changed: null },
   api: { checks: [] }, cleanup: { errors: [], staging_dir_removed: null }, durations: {} };
 let work = null;
 let code = EXIT_FAIL;
