@@ -14,6 +14,7 @@ Contact mail arrives in a Gmail mailbox. Threads are identified only by the user
   - Missing labels: BOTH labels are required. If either does not exist the run records status `error` and throws, rather than risk ignoring a hold.
   - `DRY_RUN = true` by default. Everything is read first (no mutation, so label pagination is stable), then trashed in batches of 100 via `GmailApp.moveThreadsToTrash`. A failing batch is retried at most 2 times (1 s, 2 s backoff), then counted as failed.
   - Time budget 4.5 min (limit 6 min). On reaching it the run stops with status `incomplete`; the next run continues safely because already-trashed threads are skipped.
+  - Read-phase failures (label lookup, `getThreads`, or any thread accessor such as `getLastMessageDate`/`getLabels` throwing) abort the WHOLE run before any trashing: status `error`, `phase: "read"`, counts so far, no error text. Decision: abort rather than skip the unreadable thread, because a partial read could hide a legal hold. Code.gs resolves `planRun`/`summarise` lazily inside functions, so file order in the Apps Script project does not matter.
   - Status `error` or `incomplete` makes the run throw at the end so the execution is marked failed and the standard failure notification is sent. Summary (time, status, counts, dryRun) is stored in script property `lastRunSummary`. Logs hold counts and status only, never subjects, addresses, names or error text.
   - No permanent-delete path: no `Gmail.Users.Threads.remove`, no Advanced Service (a test checks the source).
 
@@ -26,7 +27,7 @@ Contact mail arrives in a Gmail mailbox. Threads are identified only by the user
 
 ## Testing
 Command (from the repo root; Node 22 needs the glob, a bare directory path fails): `node --test "tools/gmail-retention/*.test.js"`
-Result: 20 tests, 20 pass, 0 fail. Coverage: month ends, Feb 28/29, leap years, exact boundary instant, UTC note, reply restarts clock, legal hold, ambiguous/invalid/missing inputs, unrelated, trash and spam, dry run never calls trash, batching at 100, time-budget stop, retry then error, transient recovery, interrupted run idempotency, log redaction with sentinel subject/sender/name, missing labels. A local `package.json` (`commonjs`) is needed because the repo root is ESM. No Gmail was contacted.
+Result: 26 tests, 26 pass, 0 fail. Coverage includes read-phase failures, load order in a vm context, partial-batch failure; month ends, Feb 28/29, leap years, exact boundary instant, UTC note, reply restarts clock, legal hold, ambiguous/invalid/missing inputs, unrelated, trash and spam, dry run never calls trash, batching at 100, time-budget stop, retry then error, transient recovery, interrupted run idempotency, log redaction with sentinel subject/sender/name, missing labels. A local `package.json` (`commonjs`) is needed because the repo root is ESM. No Gmail was contacted.
 
 ## Gmail setup (owner)
 1. Create labels `ValueScope/Contact` and `ValueScope/Legal-Hold` (both must exist).
@@ -41,7 +42,12 @@ Result: 20 tests, 20 pass, 0 fail. Coverage: month ends, Feb 28/29, leap years, 
 4. Run `installMonthlyTrigger` once (monthly, day 1, about 03:00 in the project timezone).
 
 ## Monitoring
-Script property `lastRunSummary` (time, status, counts, dryRun); the Apps Script Executions list; failure emails (sent because error/incomplete runs throw). A missing monthly execution means the trigger is gone.
+
+- **A repeated `phase: "read"` error** usually means one contact thread cannot be read. The run aborts on purpose, so
+  that a hidden legal hold is never skipped. Find the thread in `ValueScope/Contact`, then repair it, move it to
+  `ValueScope/Legal-Hold`, or remove the contact label from it if it is not a contact thread. Until then no clean-up
+  happens.
+Script property `lastRunSummary` (time, status, phase, counts, dryRun; written at the end of every run that reaches the summary step, including read and trash failures, but not if the script is killed by a quota or timeout, or the property write itself fails); the Apps Script Executions list; failure emails (sent because error/incomplete runs throw). A missing monthly execution means the trigger is gone.
 
 ## Rollback
 Delete the trigger in the Triggers page, set `DRY_RUN = true`, restore wanted threads from Trash within 30 days.

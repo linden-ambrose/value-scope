@@ -65,7 +65,7 @@
 **Jurisdiction** (unchanged from M37):
 - NC § 75-64 (disposal) likely applies once the contact form is live. The monthly Gmail clean-up plus Trash expiry is the
   disposal procedure.
-- NC § 75-65 and VA § 18.2-186.6 likely do not cover name + email.
+- NC § 75-65 and the other state breach statute in the register (L15) likely do not cover name + email.
 - VCDPA: below its thresholds.
 - SB 1022: not law.
 - CalOPPA: the prudent baseline.

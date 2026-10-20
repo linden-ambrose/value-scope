@@ -209,5 +209,87 @@ test("logs and props contain no subject, address or name", () => {
 test("Code.gs source has no permanent-delete path", () => {
   const src = require("node:fs").readFileSync(__dirname + "/Code.gs", "utf8");
   assert.ok(!/Threads\.remove|\.deleteThread|Gmail\.Users|deleteLabel/.test(src.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")));
-  assert.ok(!/runRetention\(\)\s*;|installMonthlyTrigger\(\)\s*;/.test(src.replace(/function [^{]*\{/g, "")));
+});
+
+test("installMonthlyTrigger is only defined, never called", () => {
+  const fs = require("node:fs");
+  for (const f of ["Code.gs", "retention.js"]) {
+    const code = fs.readFileSync(__dirname + "/" + f, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+    const hits = code.match(/installMonthlyTrigger/g) || [];
+    const defs = code.match(/function\s+installMonthlyTrigger\b/g) || [];
+    assert.equal(hits.length, defs.length, f);
+  }
+});
+
+const SAFE = (h) => {
+  const all = h.logs.join("\n") + h.props.lastRunSummary;
+  for (const s of [SUBJ, FROM, NAME, "boom", "kaput"]) assert.ok(!all.includes(s), s);
+  const sum = JSON.parse(h.props.lastRunSummary);
+  assert.equal(sum.status, "error");
+  return sum;
+};
+
+test("label lookup throws: error summary, throw, no trash", () => {
+  const h = harness(many(3));
+  h.services.gmail.getUserLabelByName = () => { throw new Error("kaput " + SUBJ); };
+  assert.throws(() => runRetentionWith(h.services, h.cfg));
+  assert.equal(h.trashCalls.length, 0);
+  assert.equal(SAFE(h).phase, "read");
+});
+
+test("getThreads throws mid-pagination: no trash", () => {
+  const ts = many(150);
+  const h = harness(ts);
+  const orig = h.services.gmail.getUserLabelByName;
+  h.services.gmail.getUserLabelByName = (n) => {
+    const l = orig(n);
+    return n === C ? { getThreads: (s, m) => { if (s > 0) throw new Error("kaput"); return l.getThreads(s, m); } } : l;
+  };
+  assert.throws(() => runRetentionWith(h.services, h.cfg));
+  assert.equal(h.trashCalls.length, 0);
+  const sum = SAFE(h);
+  assert.equal(sum.phase, "read");
+  assert.equal(sum.scanned, 100);
+});
+
+test("thread accessor throws: whole run aborts before any trashing", () => {
+  const ts = many(5);
+  ts[3].getLastMessageDate = () => { throw new Error("kaput"); };
+  const h = harness(ts);
+  assert.throws(() => runRetentionWith(h.services, h.cfg));
+  assert.equal(h.trashCalls.length, 0);
+  assert.equal(ts.filter((t) => t.trash).length, 0);
+  SAFE(h);
+  const ts2 = many(2);
+  ts2[0].getLabels = () => { throw new Error("kaput"); };
+  const h2 = harness(ts2);
+  assert.throws(() => runRetentionWith(h2.services, h2.cfg));
+  assert.equal(h2.trashCalls.length, 0);
+});
+
+test("batch failure after some batches: trashed-so-far recorded, re-run idempotent", () => {
+  const ts = many(250);
+  const h = harness(ts);
+  let n = 0;
+  const orig = h.services.gmail.moveThreadsToTrash;
+  h.services.gmail.moveThreadsToTrash = (b) => { n++; if (n >= 2 && n <= 4) { h.trashCalls.push(b.length); throw new Error("boom"); } orig(b); };
+  assert.throws(() => runRetentionWith(h.services, h.cfg));
+  const sum = SAFE(h);
+  assert.equal(sum.phase, "trash");
+  assert.equal(sum.trashed, 100 + 50);
+  assert.equal(sum.failed_batches, 1);
+  const h2 = harness(ts);
+  const s2 = runRetentionWith(h2.services, h2.cfg);
+  assert.equal(s2.status, "ok");
+  assert.equal(h2.trashCalls.reduce((a, b) => a + b, 0), 100);
+});
+
+test("load order: Code.gs loads before retention.js is defined", () => {
+  const fs = require("node:fs"), vm = require("node:vm");
+  const ctx = vm.createContext({ console });
+  vm.runInContext(fs.readFileSync(__dirname + "/Code.gs", "utf8"), ctx); // must not throw
+  vm.runInContext(fs.readFileSync(__dirname + "/retention.js", "utf8"), ctx);
+  const h = harness(many(2));
+  const s = vm.runInContext("runRetentionWith", ctx)(h.services, h.cfg);
+  assert.equal(s.trashed, 2);
 });

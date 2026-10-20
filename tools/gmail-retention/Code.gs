@@ -14,10 +14,13 @@ var TIME_BUDGET_MS = 4.5 * 60 * 1000; // under the 6 min execution limit
 var MAX_RETRIES = 2;
 var PROPERTY_KEY = "lastRunSummary";
 
-// In Node (tests) pull the pure logic in; in Apps Script it is a global.
-var RET_ = (typeof module !== "undefined" && typeof require === "function")
-  ? require("./retention.js")
-  : { planRun: planRun, summarise: summarise };
+// Resolve pure logic lazily (no top-level dependency on file load order).
+function ret_() {
+  if (typeof planRun === "function" && typeof summarise === "function") {
+    return { planRun: planRun, summarise: summarise };
+  }
+  return require("./retention.js"); // Node only
+}
 
 function defaultCfg_() {
   return { dryRun: DRY_RUN, contactLabel: CONTACT_LABEL, legalHoldLabel: LEGAL_HOLD_LABEL,
@@ -45,8 +48,10 @@ function runRetentionWith(services, cfg) {
     skip_ambiguous: 0, skip_not_contact: 0, failed_batches: 0 };
   var status = "ok";
 
+  var phase = "read";
   function finish() {
-    var summary = RET_.summarise(counts, status, cfg.dryRun);
+    var summary = ret_().summarise(counts, status, cfg.dryRun);
+    summary.phase = phase;
     summary.time = new Date(services.nowMs()).toISOString();
     try { services.props.setProperty(PROPERTY_KEY, JSON.stringify(summary)); } catch (e) { /* log only */ }
     services.log("retention " + JSON.stringify(summary));
@@ -55,41 +60,47 @@ function runRetentionWith(services, cfg) {
   }
   function overBudget() { return services.nowMs() - startMs >= cfg.timeBudgetMs; }
 
-  var contact = services.gmail.getUserLabelByName(cfg.contactLabel);
-  var hold = services.gmail.getUserLabelByName(cfg.legalHoldLabel);
+  var contact, hold, threadObjs = [], facts = [];
+  try {
+    contact = services.gmail.getUserLabelByName(cfg.contactLabel);
+    hold = services.gmail.getUserLabelByName(cfg.legalHoldLabel);
+    if (contact && hold) readAll_();
+  } catch (e) {
+    status = "error";
+    services.log("read phase failed");
+  }
   if (!contact || !hold) {
     status = "error";
-    services.log("required label missing: " + (!contact ? "contact" : "legal-hold"));
-    return finish();
+    services.log("required label missing or unreadable");
   }
-
-  // Phase 1: read everything (no mutation, so pagination is stable).
-  var threadObjs = [], facts = [];
-  var start = 0;
-  while (true) {
-    if (overBudget()) { status = "incomplete"; break; }
-    var page = contact.getThreads(start, cfg.batch);
-    if (!page || page.length === 0) break;
-    for (var i = 0; i < page.length; i++) {
-      var t = page[i], f;
-      try {
+  if (status === "error") { counts.scanned = facts.length; return finish(); }
+  function readAll_() {
+    // Phase 1: read everything (no mutation, so pagination is stable).
+    var start = 0;
+    while (true) {
+      if (overBudget()) { status = "incomplete"; break; }
+      var page = contact.getThreads(start, cfg.batch);
+      if (!page || page.length === 0) break;
+      for (var i = 0; i < page.length; i++) {
+        var t = page[i], f;
         f = {
-          labels: t.getLabels().map(function (l) { return l.getName(); }),
-          lastMessageDate: t.getLastMessageDate(),
-          inTrash: typeof t.isInTrash === "function" ? t.isInTrash() : undefined,
-          inSpam: typeof t.isInSpam === "function" ? t.isInSpam() : undefined
+            labels: t.getLabels().map(function (l) { return l.getName(); }),
+            lastMessageDate: t.getLastMessageDate(),
+            inTrash: typeof t.isInTrash === "function" ? t.isInTrash() : undefined,
+            inSpam: typeof t.isInSpam === "function" ? t.isInSpam() : undefined
         };
-      } catch (e) { f = null; } // unreadable -> classified ambiguous, skipped
-      threadObjs.push(t); facts.push(f);
+        threadObjs.push(t); facts.push(f);
+      }
+      if (page.length < cfg.batch) break;
+      start += page.length;
     }
-    if (page.length < cfg.batch) break;
-    start += page.length;
   }
 
-  var plan = RET_.planRun(facts, now, cfg);
+  var plan = ret_().planRun(facts, now, cfg);
   var k = Object.keys(plan.counts);
   for (var c = 0; c < k.length; c++) counts[k[c]] = plan.counts[k[c]];
 
+  phase = "trash";
   // Phase 2: act (trash only, never delete).
   if (!cfg.dryRun) {
     for (var b = 0; b < plan.trashIndexes.length; b += cfg.batch) {

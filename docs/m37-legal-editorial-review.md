@@ -11,7 +11,7 @@
 PASS does not authorise publication.
 
 **Privacy rule for this repo:** the operator's street address is never written in any file, log or artifact. Only the
-state level (Virginia) may appear, as the owner stated.
+state level may appear in internal analysis only (superseded; see the final owner decision).
 
 ## Plan
 1. **R-legal (general-purpose, opus; web research, read-only).**
@@ -66,7 +66,7 @@ state level (Virginia) may appear, as the owner stated.
   Properties and the Services" (as returned), covering IP addresses and traffic data.
 
 ## Jurisdiction analysis (summary; detail and citations in m37-legal-sources §2-§4)
-- **The operator is an individual with a Virginia mailing address.** North Carolina is NOT assumed to be the domicile or
+- **The operator is an individual (home state withheld).** North Carolina is NOT assumed to be the domicile or
   the governing law. NC law reaches the site mainly through NC visitors' data.
 - **Enacted law that likely applies once the contact form is live:**
   - **N.C.G.S. § 75-64** (disposal of personal information; L6). There is no size threshold. A sole proprietorship
@@ -89,13 +89,13 @@ state level (Virginia) may appear, as the owner stated.
     its elements as a prudent choice.
 - **Uncertain or needs counsel:**
   - NC § 75-1.1 reach (N1, N2).
-  - Virginia assumed-name certificate for "ValueScope" (§ 59.1-69; N4; an owner action with the SCC, not a website item).
+  - Assumed/fictitious-name filing for "ValueScope" in the operator's home state (N4; an owner action with the relevant state filing office or counsel, not a website item).
   - Governing law and browsewrap enforceability (N5).
   - ADA Title III (N6; WCAG 2.1 AA is the voluntary target, and the site already tests contrast and keyboard access).
   - Trademark and copyright edge cases (N7).
 - **Postal address:** no verified source requires a postal address on this website (m37-legal-sources §4(a)). Residual
   status: UNVERIFIED / NEEDS COUNSEL.
-  - Recommendation: publish the operator's name and state only, "Virginia, United States". Never the street address.
+  - Recommendation: publish the operator's name and state only, "[state withheld]". Never the street address.
   - If counsel later requires a postal address, use a non-residential mailing address (e.g. a PO box or mail service);
     that would be an owner blocker.
 
@@ -168,13 +168,13 @@ publishes.
 
 | # | Clause | Finding | Proposed public wording | Marker |
 |---|---|---|---|---|
-| C1 | Privacy: operator and rights | CalOPPA elements apply as a prudent baseline (L32). VCDPA rights do not apply (L13). FTC § 5 requires accuracy. | "ValueScope is operated by the operator, an individual based in Virginia, United States, who decides how the information described on this page is used. To ask what we hold about you, or to correct or delete a message you sent, use the contact form." Plus the CalOPPA items: categories collected; third parties (Cloudflare for hosting and email delivery); changes ("We will post any change on this page and update the effective date"); effective date (PUBLICATION_DATE); Do Not Track: "ValueScope does not track visitors across other websites, so it does not change its behaviour in response to Do Not Track signals." | Keep `[LEGAL REVIEW]` (N1, N3). Owner confirms the state-level location. |
+| C1 | Privacy: operator and rights | CalOPPA elements apply as a prudent baseline (L32). VCDPA rights do not apply (L13). FTC § 5 requires accuracy. | "ValueScope is operated by the operator, an individual based in [state withheld], who decides how the information described on this page is used. To ask what we hold about you, or to correct or delete a message you sent, use the contact form." Plus the CalOPPA items: categories collected; third parties (Cloudflare for hosting and email delivery); changes ("We will post any change on this page and update the effective date"); effective date (PUBLICATION_DATE); Do Not Track: "ValueScope does not track visitors across other websites, so it does not change its behaviour in response to Do Not Track signals." | Keep `[LEGAL REVIEW]` (N1, N3). Owner confirms the state-level location. |
 | C2 | Contact retention | B4 is approved. NC § 75-64 likely applies (L6). No automatic deletion. | "When the contact form is active, messages you send through it are delivered by email to the operator's mailbox; the ValueScope website itself does not store them. We keep a message and our replies for three months after the last substantive message in that conversation, then delete them, unless we must keep them longer to meet a legal obligation or to establish or defend a legal claim. Deleted messages may remain for a limited time in our email provider's deleted-items or backup systems under that provider's policies. Please do not include health or other sensitive information in your message." | Keep `[LEGAL REVIEW]` (N8). Owner marker resolved. |
 | C3 | Future search retention | B6 audit: nothing stored now. Future periods are not approved. | Keep the existing conditional block, worded as: "This release does not store your searches. If a future release stores search data, this page will state what is kept and for how long before that release goes live." | Keep `[OWNER REVIEW]` and `[LEGAL REVIEW]`. |
 | C4 | Not medical advice | No specific statute. FTC § 5 net impression (L19). | "ValueScope provides general information about nutrition labels for comparison only. It is not medical, nutritional or dietary advice and is not a substitute for advice from a qualified health professional. A ratio is arithmetic on label values, not a recommendation." | Keep `[LEGAL REVIEW]` (browsewrap; N5). |
 | C5 | OCR accuracy and warranties | No statute. Disclaimers do not cure false claims. Liability limits need counsel (N5). | "Values are read automatically from images of product labels and may be incomplete or wrong. They are not independently verified. ValueScope does not promise that any value, ranking or comparison is accurate, complete or current; check the product's own label before relying on it." No "as is" or liability-cap language until counsel drafts it. | Keep `[LEGAL REVIEW]`. |
 | C6 | Trademarks and non-endorsement | Lanham § 1125(a) (L29). Nominative use is case law (N7). | "Product names, brands and trademarks belong to their owners and are used only to identify products. ValueScope is not affiliated with, endorsed by or sponsored by any manufacturer, brand or retailer, and showing a product is not an endorsement of it." | Keep `[LEGAL REVIEW]` (N7). |
-| C7 | Operator, acceptable use, liability, governing law | The operator identity is an owner decision. Liability and governing law need counsel (N5). | Operator: "These terms apply to the ValueScope website (valuescope.shop), operated by the operator, Virginia, United States." Acceptable use: "Please do not misuse the site, for example by trying to disrupt it or get around its limits, or by sending unlawful, abusive or automated messages through the contact form." Effective date: PUBLICATION_DATE. Liability and governing law: placeholder retained, NOT drafted. | Keep `[OWNER REVIEW]` and `[LEGAL REVIEW]` on liability and governing law. Operator line resolved. |
+| C7 | Operator, acceptable use, liability, governing law | The operator identity is an owner decision. Liability and governing law need counsel (N5). | Operator: "These terms apply to the ValueScope website (valuescope.shop), operated by the operator, [state withheld]." Acceptable use: "Please do not misuse the site, for example by trying to disrupt it or get around its limits, or by sending unlawful, abusive or automated messages through the contact form." Effective date: PUBLICATION_DATE. Liability and governing law: placeholder retained, NOT drafted. | Keep `[OWNER REVIEW]` and `[LEGAL REVIEW]` on liability and governing law. Operator line resolved. |
 | C8 | Affiliate disclosures | Not yet applicable. When live: 16 CFR 255.5 "clearly and conspicuously", close to the link (L20-L22). Amazon contractual terms not reviewed (U8). | Current: "ValueScope does not take part in any affiliate program and earns nothing from links on this site." Future commitment (B7): "Before any affiliate link appears, this page will be updated and a clear disclosure will appear next to the links themselves." The Amazon template stays inactive. | Keep `[LEGAL REVIEW]` on the template and future wording. B7 owner marker resolved. B8 stays inactive. |
 
 **Approved B3 text** (Privacy, hosting; factual): "ValueScope is hosted using Cloudflare Workers. Cloudflare may process
@@ -212,7 +212,7 @@ on every page.
 
 | Line | Page and item | Marker | What resolves it |
 |---|---|---|---|
-| ~72 | About: state-level location | Owner | Owner confirms publishing "Virginia, United States" (no street address). |
+| ~72 | About: state-level location | Owner | Owner confirms publishing "[state withheld]" (no street address). |
 | ~130 | Privacy: contact retention (C2) | Legal | Counsel reviews the wording. Owner marker resolved (B4 approved). |
 | ~139 | Privacy: future IP hashing (B5) | Owner | B5 is approved. The owner may drop the marker. It describes a future mode only. |
 | ~142 | Privacy: future retention (C3/B6) | Owner + Legal | Future retention periods are approved later (B6 audit first). |
@@ -234,7 +234,7 @@ These are N1-N9 in `docs/m37-legal-sources.md` §5:
 - NC "business" status and reach.
 - "In or affecting commerce".
 - CalOPPA "commercial".
-- The Virginia assumed-name certificate.
+- The assumed-name filing in the operator's home state (N4).
 - Governing law and browsewrap enforceability.
 - ADA Title III.
 - Trademark and copyright (including label photographs).
@@ -247,8 +247,8 @@ policy laws.
 ## Owner approval checklist (in order)
 1. **Legal review.** Have counsel review the 10 `[LEGAL REVIEW]` clauses and N1-N9. Counsel drafts the C7 liability and
    governing-law text.
-2. **Location disclosure.** Confirm publishing "Virginia, United States". Decide on the Virginia assumed-name question
-   (N4) with the SCC or counsel.
+2. **Location disclosure.** Confirm publishing "[state withheld]". Decide on the home-state assumed-name question
+   (N4) with the relevant state filing office or counsel.
 3. **Articles.** Read and approve each of the 10 articles (m37-editorial-verification §6 checklist). Then remove the
    draft banners deliberately (`web/src/site/editorial.tsx`).
 4. **Retention procedure.** Before activating contact delivery, set up the mailbox folder, filter and monthly deletion
@@ -281,10 +281,10 @@ policy laws.
 - **Superseded, not to be published:** the earlier proposals to publish the operator's state or location are withdrawn.
   - ~l.14: the repo rule that the state "may appear" now applies to internal analysis only, never public text.
   - ~l.98: the recommendation to publish name and state.
-  - ~l.171: the C1 operator wording, "based in Virginia, United States".
-  - ~l.177: the C7 operator line, "Virginia, United States".
+  - ~l.171: the C1 operator wording, "based in [state withheld]".
+  - ~l.177: the C7 operator line, "[state withheld]".
   - ~l.215: the About "state-level location" `[OWNER REVIEW]` row, now resolved with no location published.
-  - ~l.250: checklist item 2, "Confirm publishing 'Virginia, United States'". Only the assumed-name question (N4)
+  - ~l.250: checklist item 2, "Confirm publishing '[state withheld]'". Only the assumed-name question (N4)
     remains.
   - Mentions of Virginia law in the jurisdiction analysis stay. They are internal legal analysis, not publication
     wording.

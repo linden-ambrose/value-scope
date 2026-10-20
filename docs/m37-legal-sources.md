@@ -1,7 +1,7 @@
-# M37 Legal Sources Register (North Carolina, Virginia, federal, visitor-location)
+# M37 Legal Sources Register (North Carolina, other states, federal, visitor-location)
 
 **Purpose:** a primary-source register for the owner's request to check ValueScope (https://valuescope.shop)
-against North Carolina law. It also covers Virginia (the operator's mailing-address state), federal law and
+against North Carolina law. It also covers Virginia (within the M37 research scope; statute research only), federal law and
 laws keyed to where visitors live. It feeds the M37 legal/editorial review (`docs/m37-legal-editorial-review.md`).
 
 **Date checked:** 2026-10-20 (every entry below, unless noted).
@@ -13,7 +13,7 @@ NEEDS COUNSEL requires a licensed attorney.
 
 **Site facts assumed (first release):**
 - Operator and audience: a free, ad-free site run by an individual (the operator; name withheld) under the brand
-  "ValueScope", with a Virginia mailing address. It is open to US visitors, including NC and CA residents,
+  "ValueScope" (home state withheld). It is open to US visitors, including NC and CA residents,
   and is not directed to children.
 - Content and data: it ranks products by nutrient ratios read (OCR) from label images. The public catalog is
   empty. There are no accounts, cookies or analytics, and no server-side storage of searches. Local storage
@@ -97,14 +97,14 @@ Quotes are verbatim from the official page unless marked "(as returned)". All ch
 
 | Law | Conclusion | Reason (thresholds) |
 |---|---|---|
-| NC UDTPA § 75-1.1 (L1) | **Uncertain** | No size threshold. It turns on "in or affecting commerce" ("all business activities"). A free, ad-free site may fall outside. An affiliate link would make commerce more likely. Either way, accuracy of claims is the prudent baseline. NEEDS COUNSEL on reach to a VA-based operator. |
+| NC UDTPA § 75-1.1 (L1) | **Uncertain** | No size threshold. It turns on "in or affecting commerce" ("all business activities"). A free, ad-free site may fall outside. An affiliate link would make commerce more likely. Either way, accuracy of claims is the prudent baseline. NEEDS COUNSEL on reach to an operator based outside NC. |
 | NC disposal § 75-64 (L6) | **Likely applies once the contact form is live** | "Business" includes a sole proprietorship "whether or not organized to operate at a profit" (L2). An NC visitor's name + email is "personal information" (L3+L4), and the § 75-65 email carve-out does not extend to § 75-64. With no size threshold, it is triggered by *possessing* an NC resident's PI. Before the form is live there is no PI. **Uncertain:** whether an individual hobby operator is a "sole proprietorship" (NEEDS COUNSEL). Treat it as applying. |
 | NC breach § 75-65 (L7-L8) | **Likely does not apply to contact-form data** | Name + email is excluded "for the purposes of this section" unless it gives access to financial accounts. The form collects nothing in L4's other categories. It would apply if future data included e.g. passwords that give financial access, or account numbers. |
 | NC SB 1022 / Ch. 75F (L9-L12) | **Does not apply (not law)** | Proposed bill, in Senate Appropriations since 5/5/2026, not ratified. Even if enacted, the $25M revenue threshold excludes ValueScope. |
 | VCDPA § 59.1-575 et seq. (L13-L14) | **Does not apply** | Requires 100,000+ VA consumers per year, or 25,000+ with >50% of revenue from data sales. ValueScope has neither. Re-check if hashed IP counters or search logs push it near 100,000 VA consumers (IP-derived data may be "reasonably linkable"). |
 | VA breach § 18.2-186.6 (L15) | **Likely does not apply to contact-form data** | It covers individuals ("natural person") too, but PI is name + SSN, licence, financial account, passport or military ID. Email is not listed. |
 | VCPA § 59.1-200 (L16-L17) | **Likely does not apply now** | Requires a "supplier" in a "consumer transaction". There are no sales today. **Uncertain** once affiliate links exist (NEEDS COUNSEL). |
-| VA assumed name § 59.1-69 (L18) | **Uncertain; owner action** | Using "ValueScope" rather than the owner's own name may be an "assumed or fictitious name". Whether a free site is "conduct[ing] or transact[ing] business" is unclear. Filing is with the SCC clerk. Not a website publication item. NEEDS COUNSEL / SCC confirmation. |
+| VA assumed name § 59.1-69 (L18) | **Research only** | Statute research: under this statute, trading under a brand rather than one's own name may be an "assumed or fictitious name"; whether a free site is "conduct[ing] or transact[ing] business" is unclear. It is not a website publication item. Whether any home-state filing applies to the operator is N4 (counsel). |
 | FTC Act § 5 (L19) | **Applies in substance; jurisdiction uncertain** | No threshold. A free site may be outside "commerce", but the FTC standard (no deceptive claims, no unfair data practices) is the governing benchmark for accuracy claims, OCR caveats and privacy statements. Treat it as applying. |
 | Endorsement Guides 255.5 (L20-L22) | **Not yet; applies when affiliate links go live** | There is no material connection today. |
 | COPPA (L23-L24) | **Likely does not apply** | The site is not directed to children (under 13) and has no actual knowledge. It would apply if the operator learns a contact message is from a child under 13 (delete it, do not reply with data collection). The 2025 amendments were not reviewed. |
@@ -127,12 +127,12 @@ Quotes are verbatim from the official page unless marked "(as returned)". All ch
   - *Likely not:* § 75-65 breach notice for contact data, because of the email carve-out.
   - *Not law:* SB 1022 / SB 757 / HB 462 are proposed only. SB 1022's threshold would exclude this site; no threshold
     was recorded for SB 757 or HB 462 (L11).
-  - NC is **not** the operator's domicile (VA mailing address). NC law reaches the site only through NC
+  - NC is **not** assumed to be the operator's domicile. NC law reaches the site mainly through NC
     visitors' data or NC-affecting conduct.
-- **Virginia** (operator's state):
+- **Virginia** (within the M37 research scope; statute research only):
   - *Does not apply:* VCDPA (thresholds).
   - *Likely not:* breach statute (email is not PI); VCPA (no consumer transaction yet).
-  - *Uncertain owner action:* the assumed-name certificate for "ValueScope" (SCC).
+  - *Research only:* the state's assumed-name statute (L18); applicability to the operator is N4.
   - *No VA records-disposal statute for private operators was found* (UNVERIFIED U5).
 - **Federal:**
   - *Benchmark:* FTC § 5 truthfulness and privacy-promise accuracy.
@@ -154,7 +154,7 @@ No source verified here requires a postal address *on the website*.
   *commercial* email. Replies to contact messages are not commercial (L25).
 - **CalOPPA**'s required elements (L32) contain **no address requirement**. Contact details are not among
   (b)(1)-(7).
-- **Virginia § 59.1-69** (L18) is a filing with the SCC, not a website disclosure.
+- **Assumed-name statutes** (e.g. L18) concern state filings, not website disclosure.
 - **VCDPA** (which would require contact methods in its notice) does not apply (L13).
 - **Federal law** may require address disclosure in specific commercial contexts not present here.
   - The FTC Mail Order Rule was not checked.
@@ -210,7 +210,7 @@ So the residual answer is **UNVERIFIED / NEEDS COUNSEL**, not "never".
     applicability.
 
 **(e) Governing-law choice.** **NEEDS COUNSEL. No state is selected here.** Relevant facts for counsel:
-- the operator is an individual with a VA mailing address;
+- the operator is an individual (home state withheld; give it to counsel privately);
 - the owner asked about NC;
 - visitors are nationwide;
 - browsewrap terms may not bind visitors at all (§2), so a choice-of-law clause in browsewrap terms may
@@ -248,12 +248,12 @@ So the residual answer is **UNVERIFIED / NEEDS COUNSEL**, not "never".
 
 **NEEDS COUNSEL:**
 - N1. Whether an unpaid individual hobby operator is a "business"/"sole proprietorship" under N.C.G.S.
-  § 75-61(1), and whether NC law reaches a VA-based operator (personal jurisdiction, extraterritoriality).
+  § 75-61(1), and whether NC law reaches an operator based outside NC (personal jurisdiction, extraterritoriality).
 - N2. Whether a free, ad-free site is "in or affecting commerce" (NC § 75-1.1; FTC Act § 5), and whether
   affiliate links change that.
 - N3. Whether ValueScope is a "commercial Web site" under CalOPPA before monetisation.
-- N4. Whether using "ValueScope" requires a Virginia assumed-name certificate (§ 59.1-69) at this stage
-  (owner action, with the SCC).
+- N4. Whether using "ValueScope" requires an assumed-name filing in the operator's home state at this stage
+  (owner action, with the relevant state filing office or counsel).
 - N5. Governing-law and venue clause, and browsewrap enforceability of the Terms.
 - N6. ADA Title III exposure for a website-only operator in the relevant federal circuit.
 - N7. Nominative fair use and non-endorsement wording for brand names and label images (Lanham Act
