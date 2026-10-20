@@ -125,7 +125,8 @@ Quotes are verbatim from the official page unless marked "(as returned)". All ch
     is live).
   - *Uncertain:* UDTPA § 75-1.1 reach (commerce; operator outside NC).
   - *Likely not:* § 75-65 breach notice for contact data, because of the email carve-out.
-  - *Not law:* SB 1022 / SB 757 / HB 462 are proposed only, and their thresholds exclude this site anyway.
+  - *Not law:* SB 1022 / SB 757 / HB 462 are proposed only. SB 1022's threshold would exclude this site; no threshold
+    was recorded for SB 757 or HB 462 (L11).
   - NC is **not** the operator's domicile (VA mailing address). NC law reaches the site only through NC
     visitors' data or NC-affecting conduct.
 - **Virginia** (operator's state):

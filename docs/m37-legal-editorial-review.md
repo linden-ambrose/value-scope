@@ -81,8 +81,8 @@ state level (Virginia) may appear, as the owner stated.
   - VCPA: no consumer transaction.
   - COPPA: not child-directed.
   - CAN-SPAM: replies are not commercial.
-- **Not law:** NC SB 1022 (and SB 757 and HB 462) are proposed bills only, not ratified as of 2026-10-20. Their revenue
-  threshold would exclude ValueScope anyway.
+- **Not law:** NC SB 1022 (and SB 757 and HB 462) are proposed bills only, not ratified as of 2026-10-20. SB 1022's
+  $25M revenue threshold would exclude ValueScope anyway. No threshold was recorded for SB 757 or HB 462 (L11).
 - **Applies in substance (benchmark):**
   - FTC Act § 5: every public statement, including privacy promises, must be true.
   - CalOPPA has no threshold. Whether a free site counts as "commercial" is uncertain (N3), so the policy is drafted to

@@ -15,7 +15,7 @@ export function DraftStatus(props: { updated: string; label?: string }) {
   return (
     <p class="draft-status">
       <span class="draft-badge">{props.label ?? DRAFT_LABEL}</span>
-      <span class="muted"> Last updated <time dateTime={props.updated}>{longDate(props.updated)}</time></span>
+      <span class="muted"> Draft last revised <time dateTime={props.updated}>{longDate(props.updated)}</time></span>
     </p>
   );
 }

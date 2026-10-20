@@ -1,5 +1,13 @@
 # M34 Verified Source Fact Sheet
 
+> **Erratum (M38, 2026-10-20; source: docs/m37-editorial-verification.md §3-§4):**
+> - "21 CFR 101.105" (A8.3, A9.x) should read **21 CFR 101.7**. The current Title 21 eCFR structure has no §101.105.
+> - A2.3 and A2.6 are paraphrases, not verbatim. The real text is in m37-editorial-verification §3.
+> - A1.6 is superseded by 21 CFR 101.9(f)(5): the simplified format does not require the footnote.
+> - A6.7 should say the statement is "required when the line is omitted".
+> - A8.2 is now verified (21 CFR 101.36).
+> - The original entries below are kept unchanged for the record.
+
 **Purpose.** The only factual basis for the M34 educational articles and the launch checklist. Writers must not add facts that are not here.
 **Access date for every entry:** 2026-10-20.
 **Verification statement.** Each "Verified" claim was checked against the quote shown beside it, retrieved from the cited page on the access date. Quotes were read from page text returned by the fetch tool (WebFetch pages are converted and summarised by a small model, so wording of those quotes is as returned; re-check wording before using any quote verbatim in published text). The FDA Food Labeling Guide quotes were read directly from the downloaded PDF text. Anything not checked this way is under "UNVERIFIED" in its section. No USDA, Open Food Facts or Amazon API endpoint was called.
