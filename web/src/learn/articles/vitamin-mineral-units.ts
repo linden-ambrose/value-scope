@@ -33,7 +33,6 @@ export const vitaminMineralUnits: Article = {
       blocks: [
         { kind: "p", text: "Units such as mcg RAE, mcg DFE and mg NE express an amount as an equivalent of a reference form of the vitamin. They look like micrograms or milligrams, but they are not simply the weight of what is in the product. Two labels can only be compared directly on these lines when both use the same equivalent unit." },
         { kind: "p", text: "International units (IU) are a different kind of measure again, listed separately in FDA's key. Do not compare an IU figure with a figure in mcg or mg without a conversion you have checked." },
-        { kind: "review", text: "How IU converts to mcg (including whether one factor applies to every vitamin), specific factors such as for vitamin D, and any statement about IU on older labels are UNVERIFIED (ODS blocked; m34-sources A7 and UNVERIFIED item 2). They are deliberately omitted." },
       ],
     },
     {

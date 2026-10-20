@@ -370,3 +370,18 @@ th[aria-sort="ascending"] .th-btn, th[aria-sort="descending"] .th-btn { text-dec
 .article .breadcrumbs ol { padding-left: 0; }
 .article .breadcrumbs li { margin: 0; }
 .article .toc-title, .toc-title { margin-top: 0; }
+
+/* M36 contact form */
+.contact-form-wrap { max-width: 40rem; margin: 1.5rem 0; }
+.contact-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; position: relative; }
+.contact-form .form-row { display: block; margin: 0 0 1rem; }
+.contact-form label { display: block; font-weight: 600; margin-bottom: 0.3rem; }
+.contact-form label .hint { font-weight: 400; }
+.contact-form textarea.text-input { min-height: 10rem; resize: vertical; line-height: 1.5; }
+.contact-form .text-input[aria-invalid="true"] { border-color: var(--danger); border-width: 2px; }
+.contact-form fieldset:disabled .text-input { background: var(--surface-2); cursor: not-allowed; }
+.char-count { margin: 0.3rem 0 0; }
+.char-count-over { color: var(--danger); font-weight: 600; }
+.error-summary h3 { margin: 0 0 0.4rem; font-size: 1rem; }
+.error-summary a { color: var(--danger); font-weight: 600; }
+.hp-field { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }

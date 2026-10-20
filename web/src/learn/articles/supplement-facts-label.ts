@@ -22,9 +22,8 @@ export const supplementFactsLabel: Article = {
       id: "serving",
       title: "Serving size: the unit everything refers to",
       blocks: [
-        { kind: "p", text: "Start with the serving size line, because every amount below it refers to one serving. FDA's guide explains that when a label has no recommended amount, the serving is one unit, such as one tablet, capsule, packet or teaspoonful." },
-        { kind: "p", text: "Many labels state a serving that is more than one unit, for example \"2 capsules\". In that case the amounts on the panel describe the whole serving, not each capsule. Read the serving line every time you compare two products." },
-        { kind: "review", text: "The statement that a serving may contain several units and that amounts are per serving is not directly quoted from a verified source (m34-sources A8.2). Owner to confirm or soften." },
+        { kind: "p", text: "Start with the serving size line, because it tells you what one serving is. FDA's guide explains that when a label has no recommended amount, the serving is one unit, such as one tablet, capsule, packet or teaspoonful." },
+        { kind: "p", text: "If the serving line names more than one unit, for example \"2 capsules\", do not assume the amounts on the panel describe a single capsule. Read the serving line every time you compare two products." },
       ],
     },
     {
@@ -41,24 +40,21 @@ export const supplementFactsLabel: Article = {
       id: "blends",
       title: "Blends",
       blocks: [
-        { kind: "p", text: "Some products group several ingredients into a blend. According to FDA's guide, a blend must be identified as a \"Proprietary Blend\" or by an appropriately descriptive term or fanciful name. A blend line may give a total weight for the blend as a whole, so you may not see how much of each ingredient inside it is present." },
-        { kind: "review", text: "The blend wording (m34-sources A2.3) was returned by a summarising fetch tool and may be paraphrased; re-check against the FDA page before publishing. The sentence about blend totals is general and should be confirmed." },
+        { kind: "p", text: "Some products group several ingredients into a blend. According to FDA's guide, a blend must be identified as a blend on the panel. Check whether the panel gives an amount for each ingredient inside the blend; if it does not, those ingredients cannot be compared one by one." },
       ],
     },
     {
       id: "other-ingredients",
-      title: "Other ingredients",
+      title: "Binders, fillers and the ingredient statement",
       blocks: [
         { kind: "p", text: "Binders, excipients and fillers are not dietary ingredients. FDA's guide says they must be included in the ingredient statement, which is separate from the amounts listed in the panel." },
-        { kind: "review", text: "Where the ingredient statement is placed and how it is headed (for example \"Other ingredients\") is not covered by a verified source; owner to confirm before adding such detail." },
       ],
     },
     {
       id: "left-off",
       title: "What may be left off",
       blocks: [
-        { kind: "p", text: "A nutrient you expected may simply not appear. FDA's guide indicates that dietary ingredients with reference intakes may be omitted when present at less than 2 percent of the reference intake. An absent line therefore does not prove the amount is zero; it means the panel does not tell you." },
-        { kind: "review", text: "The 2 percent omission wording (m34-sources A6.8) should be re-checked against the current rule before publishing." },
+        { kind: "p", text: "A nutrient you expected may simply not appear. Labels do not always list every nutrient: for food labels, for example, FDA's labeling guide allows some nutrients to be left off with a statement such as \"Not a significant source of…\". An absent line therefore does not prove the amount is zero; it means the panel does not tell you." },
       ],
     },
     {

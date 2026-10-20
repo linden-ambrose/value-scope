@@ -35,8 +35,7 @@ export const missingData: Article = {
       id: "absent",
       title: "When a line is simply absent",
       blocks: [
-        { kind: "p", text: "Some nutrients may be left off a label in certain cases. FDA's guide allows statements such as \"Not a significant source of…\" for some nutrients, and its supplement guide indicates that dietary ingredients present at less than 2 percent of the reference intake may not be listed. An absent line therefore does not by itself prove the amount is zero. It means the label does not tell you." },
-        { kind: "review", text: "The supplement 2 percent omission wording (m34-sources A6.8) should be re-checked against the current rule." },
+        { kind: "p", text: "Some nutrients may be left off a label in certain cases. FDA's guide allows statements such as \"Not a significant source of…\" for some nutrients. An absent line therefore does not by itself prove the amount is zero. It means the label does not tell you." },
         { kind: "p", text: "There is a third case as well: the line is on the package, but it could not be read from the photo. A blurred digit is not a zero either." },
       ],
     },

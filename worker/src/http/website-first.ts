@@ -10,6 +10,7 @@ import { WORKER_VERSION } from "./app-deps";
 import type { HandlerResult } from "./contracts";
 import { handleMetricRegistry } from "./handlers-metrics";
 import { errorResult, jsonResult, safeRequestId, toResponse } from "./headers";
+import { contactSenderFrom, handleContact, type ContactSender } from "./contact";
 import { withAdminHeaders } from "./index";
 
 /** True when VALUESCOPE_MODE is "website_first" or the DB binding is absent (fail closed). */
@@ -22,6 +23,8 @@ export function isWebsiteFirst(env: { readonly VALUESCOPE_MODE?: string; readonl
   }
   return env.VALUESCOPE_MODE === "website_first" || db === undefined || db === null;
 }
+
+export const WEBSITE_FIRST_CAPACITY_MESSAGE = "New searches are switched off in this release; there are no saved results to show.";
 
 function methodNotAllowed(requestId: string, allow: readonly string[]): HandlerResult {
   return errorResult("method_not_allowed", { requestId, allow });
@@ -39,12 +42,15 @@ async function createSearch(request: Request, requestId: string, now: number): P
   if (!pagesAllowedForPublic(false, false, val.value.pages)) {
     return errorResult("invalid_request", { requestId, details: [{ field: "pages", problem: "first_query_single_page" }] });
   }
-  return errorResult("search_capacity_reached", {
+  const r = errorResult("search_capacity_reached", {
     requestId, nowMs: now, capacity: { reason: "scraping_disabled", resetsAt: null, suggestions: [] },
   });
+  // Website-first only: there is no saved data, so the full-mode "saved results can still be viewed" wording would be false.
+  const b = r.body as { error: { message: string } };
+  return { ...r, body: { ...b, error: { ...b.error, message: WEBSITE_FIRST_CAPACITY_MESSAGE } } };
 }
 
-async function route(request: Request, requestId: string, now: number): Promise<HandlerResult> {
+async function route(request: Request, requestId: string, now: number, contact: ContactSender | undefined): Promise<HandlerResult> {
   const path = new URL(request.url).pathname;
   const m = request.method;
   const notFound = (): HandlerResult => errorResult("not_found", { requestId });
@@ -52,6 +58,7 @@ async function route(request: Request, requestId: string, now: number): Promise<
   if (path === "/api/health") {
     return m === "GET" ? jsonResult(200, { ok: true, time: new Date(now).toISOString(), version: WORKER_VERSION }) : methodNotAllowed(requestId, ["GET"]);
   }
+  if (path === "/api/contact") return handleContact(request, requestId, contact);
   if (path === "/api/searches") return m === "POST" ? createSearch(request, requestId, now) : methodNotAllowed(requestId, ["POST"]);
   if (path === "/api/metrics/registry") {
     return m === "GET" ? handleMetricRegistry({ requestId, now: now as never }, request) : methodNotAllowed(requestId, ["GET"]);
@@ -64,8 +71,9 @@ async function route(request: Request, requestId: string, now: number): Promise<
   return notFound();
 }
 
-export async function handleWebsiteFirst(request: Request): Promise<Response> {
+/** `contact` is ONLY the CONTACT_EMAIL binding (or undefined): env itself never reaches this handler. */
+export async function handleWebsiteFirst(request: Request, contact?: unknown): Promise<Response> {
   const requestId = safeRequestId(crypto.randomUUID());
-  const r = await route(request, requestId, SYSTEM_CLOCK.now() as number);
+  const r = await route(request, requestId, SYSTEM_CLOCK.now() as number, contactSenderFrom(contact));
   return withAdminHeaders(request, toResponse(r, requestId));
 }

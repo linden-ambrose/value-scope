@@ -258,6 +258,7 @@ Base: `https://valuescope.shop`. Expected results match the local rehearsal belo
 - **Expected cost:** $0 plus the domain renewal. Set a billing notification and stay on the Free plan.
 
 ### M. Owner, editorial and legal launch blockers (gate: separate from technical readiness)
+> **Superseded by `docs/m36-owner-actions.md` (M36).** The table below reflects the M35 tree.
 These markers render visibly on the public site today. Launching before they are resolved would publish
 "[OWNER REVIEW]" text. Every row blocks launch unless the owner explicitly accepts publishing it as a visible draft.
 
@@ -272,7 +273,7 @@ These markers render visibly on the public site today. Launching before they are
 | Privacy: controller | Data controller, legal basis, applicable law, privacy request route | Owner and lawyer to supply |
 | Terms: not-advice, accuracy, trademarks (~l.144, 146, 148; 3 `<Legal/>`) | Legal review of the not-advice disclaimer, the data-accuracy clause and the trademark clause | Lawyer to review the existing text |
 | Terms: operator | Operator identity, liability limit, governing law, acceptable use, effective date | Owner and lawyer to supply |
-| Contact (~l.152) | Contact email or form | A domain mailbox, e.g. `hello@valuescope.shop`, once it exists (an email-routing decision) |
+| Contact (~l.158) | Contact email or form | A domain mailbox, e.g. `hello@valuescope.shop`, once it exists (an email-routing decision) |
 | Affiliate: rankings and future update | Confirm the "no payment affects ranking" statement and the future-update promise | Keep as written if true |
 | Affiliate: inactive template | Use only after Associates approval | Leave inactive |
 

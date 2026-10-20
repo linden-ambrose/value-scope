@@ -22,12 +22,14 @@ export interface Env {
   IP_HASH_SALT?: string;
   /** Daily retention prune applies deletes only when exactly "true"; anything else (or unset) is a dry run. */
   PRUNE_APPLY?: string;
+  /** Optional Email Service send binding (M36); absent => the contact form is unavailable (fail closed). */
+  CONTACT_EMAIL?: { send(message: unknown): Promise<unknown> };
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
-      if (isWebsiteFirst(env)) return await handleWebsiteFirst(request);
+      if (isWebsiteFirst(env)) return await handleWebsiteFirst(request, env.CONTACT_EMAIL);
       return await handleHttp(request, env);
     } catch {
       return lastResortResponse(request);

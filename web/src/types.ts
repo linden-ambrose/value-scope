@@ -1,11 +1,11 @@
 // M7 frozen seam types (Overseer-owned). Public API shapes come from @valuescope/contracts (type-only imports).
 import type {
-  ApiError, CreateSearchResponse, GetProductResponse, GetSearchResponse, MetricRankingQuery, MetricRankingResponse,
-  MetricRegistryResponse, SearchNutrientsResponse,
+  ApiError, ContactAcceptedResponse, ContactRequest, ContactStatusResponse, CreateSearchResponse, GetProductResponse,
+  GetSearchResponse, MetricRankingQuery, MetricRankingResponse, MetricRegistryResponse, SearchNutrientsResponse,
 } from "@valuescope/contracts";
 
 export type {
-  ApiError, CreateSearchResponse, GetProductResponse, GetSearchResponse, MetricRankingQuery, MetricRankingResponse,
+  ApiError, ContactAcceptedResponse, ContactRequest, ContactStatusResponse, CreateSearchResponse, GetProductResponse, GetSearchResponse, MetricRankingQuery, MetricRankingResponse,
   MetricRegistryResponse, SearchNutrientsResponse,
 };
 
@@ -32,4 +32,8 @@ export interface ApiClient {
   getMetricRanking?(searchId: string, query: MetricRankingQuery, signal?: AbortSignal): Promise<ApiOutcome<MetricRankingResponse>>;
   /** M33 (additive): label-gated nutrient availability for a search; a selector hint only, never a ranking. */
   getSearchNutrients?(searchId: string, signal?: AbortSignal): Promise<ApiOutcome<SearchNutrientsResponse>>;
+  /** M36 (additive): whether the contact form can deliver. Absent or failing means unavailable. */
+  getContactStatus?(signal?: AbortSignal): Promise<ApiOutcome<ContactStatusResponse>>;
+  /** M36 (additive): send a contact message. Only a 202 with accepted:true means it was sent. */
+  sendContact?(body: ContactRequest, signal?: AbortSignal): Promise<ApiOutcome<ContactAcceptedResponse>>;
 }

@@ -237,10 +237,14 @@ describe("trust pages (B3)", () => {
     expect(outside.textContent).not.toMatch(/approved|partner(ed)? with amazon|live prices are/i);
   });
   it("owner and legal markers are present on the trust pages", async () => {
-    for (const p of ["/about", "/privacy", "/terms", "/contact", "/affiliate-disclosure"]) {
+    for (const p of ["/about", "/privacy", "/terms", "/affiliate-disclosure"]) {
       const { container } = await at(p);
       expect(container.querySelector("main")?.textContent, p).toContain("[OWNER REVIEW]");
     }
+    // M36: the Contact placeholder was resolved by the form; the page still carries its draft banner.
+    const c = await at("/contact");
+    expect(c.container.querySelector("main")?.textContent).not.toContain("[OWNER REVIEW]");
+    expect(c.container.querySelector("main .draft-status")?.textContent).toMatch(/editorial draft, pending owner review/i);
     for (const p of ["/privacy", "/terms", "/affiliate-disclosure"]) {
       const { container } = await at(p);
       expect(container.querySelectorAll("main .legal-review").length, p).toBeGreaterThanOrEqual(1);

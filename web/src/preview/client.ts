@@ -188,6 +188,10 @@ export function createPreviewClient(now: () => number = () => Date.now()): ApiCl
       };
       return ok(body);
     },
+    /** The preview never delivers messages: the contact form shows its unavailable state. */
+    async getContactStatus() {
+      return ok({ available: false });
+    },
     async getMetricRegistry() {
       return ok(buildMetricRegistry());
     },

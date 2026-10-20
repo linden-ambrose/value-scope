@@ -15,8 +15,7 @@ export const supplementForms: Article = {
       title: "What one serving is",
       blocks: [
         { kind: "p", text: "On a supplement panel, the serving size is the unit every amount refers to. FDA's supplement labeling guide says that when there is no recommended amount, the serving is one unit, such as a tablet, capsule, packet or teaspoonful." },
-        { kind: "p", text: "In practice, many labels state servings such as \"2 capsules\" or \"1 scoop (30 g)\". Read the serving line before comparing anything: the amounts on the panel describe that whole serving." },
-        { kind: "review", text: "\"A serving may be more than one unit and amounts are per serving\" is not a verified regulatory quote (m34-sources A8.2); it is presented as a reading tip. Owner to confirm." },
+        { kind: "p", text: "If the serving line names more than one unit, for example \"2 capsules\" or \"1 scoop (30 g)\", do not assume the amounts on the panel describe a single capsule or a single gram. Read the serving line before comparing anything." },
       ],
     },
     {

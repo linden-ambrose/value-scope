@@ -5,6 +5,7 @@ import type { ComponentChildren } from "preact";
 import type { MetricReasonCode } from "@valuescope/contracts";
 import { Link } from "../site/router";
 import { Breadcrumbs, DraftStatus } from "../site/editorial";
+import { ContactForm } from "./ContactForm";
 
 export const TRUST_UPDATED = "2026-10-20";
 
@@ -115,10 +116,19 @@ export function PrivacyPage() {
       <p>The nutrients you chose recently are kept only in this browser's local storage, so they can be listed first in the nutrient selector. They are not sent to ValueScope's server, and you can remove them by clearing this site's data in your browser.</p>
       <h2 id="servers">On ValueScope's server</h2>
       <ul>
-        <li>ValueScope has no accounts and asks for no name or email.</li>
+        <li>ValueScope has no accounts. It asks for an email address only if you send a message with the <Link href="/contact">contact form</Link> (see below).</li>
         <li>In the current release the search text you submit is sent to the server only to answer that request. It is not stored, because this release has no database.</li>
         <li>There are no rate-limit counters and no IP address hashes in the current release.</li>
-        <li>Ordinary request logs may be created by the hosting provider. <Owner /> Hosting provider details and log retention to be confirmed.</li>
+        <li>The site is hosted on Cloudflare (Workers). Ordinary request logs may be created by the hosting provider. <Owner /> Log retention details to be confirmed.</li>
+      </ul>
+      <h2 id="contact-form">Contact form</h2>
+      <ul>
+        <li>If you use the <Link href="/contact">contact form</Link>, it collects your name (optional), your email address, a subject and your message.</li>
+        <li>When the form is available, your message is delivered by email to the site operator through Cloudflare's email service. Until then, the form is switched off and nothing is sent.</li>
+        <li>ValueScope's server does not store your message and does not log its contents.</li>
+        <li>The message is kept in the operator's mailbox. <Owner /> <Legal /> How long it is kept there is to be confirmed.</li>
+        <li>Any reply is sent to the email address you give.</li>
+        <li>Your message is not saved in your browser's storage.</li>
       </ul>
       <h2 id="future">If search processing is enabled in a future release</h2>
       <p>This section does not describe the current release. This page will be updated before search processing is enabled. As the code is written today, enabling it would work as follows.</p>
@@ -154,8 +164,9 @@ export function TermsPage() {
 
 export function ContactPage() {
   return (
-    <Page title="Contact" lead="Questions, corrections or a label that was read wrongly? This page will list how to reach ValueScope.">
-      <p><Owner /> A contact email or form is to be added by the owner. No contact address is published yet.</p>
+    <Page title="Contact" lead="Questions, corrections or a label that was read wrongly? Use the form below to send a message to ValueScope.">
+      <ContactForm />
+      <p class="hint">How the form handles your message is explained in the <Link href="/privacy#contact-form">privacy notice</Link>.</p>
       <h2 id="reporting">When reporting a wrong value</h2>
       <ul>
         <li>The product page link.</li>
@@ -177,7 +188,7 @@ export function AffiliatePage() {
       <p>Product pages may link to the retailer's listing so you can check details yourself. These links carry no affiliate tag, and ValueScope earns no commission or other payment from them or from any brand.</p>
       <p>ValueScope is not affiliated with, endorsed by or sponsored by Amazon, any other retailer or any brand shown. It does not display live prices and does not use any retailer's product API.</p>
       <h2 id="rankings">Rankings are not for sale</h2>
-      <p>Rankings are calculated only from label values. No payment, link or relationship affects which product ranks where. <Owner /></p>
+      <p>Rankings are calculated only from label values. No payment, link or relationship affects which product ranks where.</p>
       <h2 id="future">If this changes</h2>
       <p>If ValueScope applies to and is accepted into an affiliate programme in the future, this page will be updated before any affiliate link goes live, and the required disclosure will be shown on the site. <Owner /> <Legal /></p>
       <section class="inactive-template" aria-labelledby="template-title" data-active="false">

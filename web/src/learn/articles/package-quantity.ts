@@ -58,7 +58,6 @@ export const packageQuantity: Article = {
           "Prices change. A price is only meaningful together with the time it was observed.",
           "Servings per container follow the manufacturer's serving size and, for packages with variable contents, may be listed as \"varied\".",
         ] },
-        { kind: "review", text: "No primary source was found for unit pricing in general terms (m34-sources UNVERIFIED item 4). This article explains the arithmetic only and makes no claim about shelf unit-price rules." },
       ],
     },
     {

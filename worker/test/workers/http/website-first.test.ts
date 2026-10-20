@@ -73,6 +73,7 @@ describe("website-first mode", () => {
     const b = (await res.json()) as { error: { code: string; capacity: unknown } };
     expect(b.error.code).toBe("search_capacity_reached");
     expect(b.error.capacity).toEqual({ reason: "scraping_disabled", resetsAt: null, suggestions: [] });
+    expect((b.error as unknown as { message: string }).message).toBe("New searches are switched off in this release; there are no saved results to show.");
   });
 
   it("POST validation errors: 400 / 413", async () => {
@@ -156,5 +157,9 @@ describe("explicit website_first with a DB binding present", () => {
       expect((await call(path, undefined, env())).status).toBe(404);
     }
     await expect(worker.scheduled!({ cron: "0 * * * *", scheduledTime: 0 } as never, env(), {} as ExecutionContext)).resolves.toBeUndefined();
+    const acked = vi.fn();
+    const batch = { queue: "vs-search", messages: [{ ack: acked, retry: acked, body: {} }], ackAll: acked, retryAll: acked };
+    await expect(worker.queue!(batch as never, env(), {} as ExecutionContext)).resolves.toBeUndefined();
+    expect(acked).not.toHaveBeenCalled();
   });
 });

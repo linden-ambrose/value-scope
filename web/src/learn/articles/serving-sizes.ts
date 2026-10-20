@@ -15,8 +15,7 @@ export const servingSizes: Article = {
       title: "What a serving size is (and is not)",
       blocks: [
         { kind: "p", text: "FDA explains that serving sizes must be based on the amount of food people typically consume, not on how much anyone should eat. A serving size on a label is a reference point for the numbers on that label. It is not a portion recommendation." },
-        { kind: "p", text: "For packaged foods, FDA's labeling guide tells manufacturers to determine the serving size for a multi-serving product using a reference amount for the product category, abbreviated RACC. Products in the same category therefore tend to have similar serving sizes, but different categories can differ a lot, and two products can still list different serving sizes." },
-        { kind: "review", text: "The RACC definition text itself was not read from a verified source (m34-sources UNVERIFIED item 5). The article avoids expanding the acronym; owner to confirm." },
+        { kind: "p", text: "For packaged foods, FDA's labeling guide tells manufacturers to determine the serving size for a multi-serving product using the RACC for the product. Even so, two products can list different serving sizes, so check the serving line on each label before you compare them." },
       ],
     },
     {

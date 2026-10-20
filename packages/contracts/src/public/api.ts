@@ -173,3 +173,26 @@ export interface ApiError {
     details?: { field: string; problem: string }[]; // validation errors only
   };
 }
+
+/** M36. POST /api/contact (application/json, body <= 8 KiB). Delivered by email to the operator; never stored or shown publicly. */
+export interface ContactRequest {
+  name?: string; // optional, <= 100 chars after trim
+  email: string; // required (for replies), <= 254 chars, single address, no whitespace or CR/LF
+  subject: string; // required, 1..150 chars after trim, no CR/LF
+  message: string; // required, 10..5000 chars after trim
+  /** Honeypot: must be absent or empty. A filled value is rejected (400 invalid_request). */
+  website?: string;
+  /** Client-measured ms between form render and submit; < 3000 is rejected (400 invalid_request). Low-cost bot filter only. */
+  elapsedMs?: number;
+}
+/** 202 response: sent ONLY after the delivery transport confirmed acceptance. Errors use ApiError:
+ *  400 invalid_request (details: field/problem), 413 payload_too_large, 405 method_not_allowed,
+ *  503 service_unavailable (no transport configured, or the transport refused or failed: nothing was delivered). */
+export interface ContactAcceptedResponse {
+  accepted: true;
+  requestId: string;
+}
+/** GET /api/contact: whether a delivery transport is configured. No other detail is exposed. */
+export interface ContactStatusResponse {
+  available: boolean;
+}

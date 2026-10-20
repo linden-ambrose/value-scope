@@ -66,14 +66,13 @@ export const nutrientRatios: Article = {
       id: "epa-dha",
       title: "EPA and DHA on fish and algae oil labels",
       blocks: [
-        { kind: "p", text: "Some fish oil and algae oil supplement labels list EPA and DHA as separate lines, usually in milligrams per serving. Dividing one by the other gives an EPA-per-DHA ratio in mg per mg. Dividing either by the total fat line gives a share of the fat listed, but only after converting both to the same unit, because total fat is usually listed in grams." },
+        { kind: "p", text: "When a fish oil or algae oil supplement label lists EPA and DHA as separate lines, dividing one by the other gives an EPA-per-DHA ratio, in mg per mg when both are given in milligrams. Dividing either by the total fat line gives a share of the fat listed, but only after converting both to the same unit, for example when total fat is given in grams and EPA in milligrams." },
         { kind: "example", title: "EPA per DHA", steps: [
           "Hypothetical label: EPA 650 mg and DHA 450 mg per serving of 2 softgels.",
           "650 mg ÷ 450 mg = about 1.44 mg of EPA per mg of DHA.",
           "Reversed, DHA per EPA is 450 mg ÷ 650 mg = about 0.69 mg per mg.",
           "If the same label lists total fat as 2 g, convert it first: 2 g = 2,000 mg. Then EPA per total fat is 650 mg ÷ 2,000 mg = 0.325, or about 33% of the fat listed.",
         ], result: "The ratio describes the label's proportions. It says nothing about how much of either anyone needs." },
-        { kind: "review", text: "No verified source was available for omega-3 definitions, reference amounts or how EPA/DHA content varies between products (the ODS fact sheets returned HTTP 403; m34-sources UNVERIFIED item 2). This section deliberately makes no such claims; owner may add sourced context later." },
       ],
     },
     {

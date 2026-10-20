@@ -1,7 +1,7 @@
 // Typed public-API client (M7). Never throws: every call resolves to an ApiOutcome. No credentials, no cookies,
 // no custom auth headers. ETag cache is in-memory, per client instance, keyed by the exact request URL.
 import type {
-  ApiClient, ApiError, ApiOutcome, CreateSearchResponse, GetProductResponse, GetSearchOptions, GetSearchResponse,
+  ApiClient, ApiError, ApiOutcome, ContactAcceptedResponse, ContactStatusResponse, CreateSearchResponse, GetProductResponse, GetSearchOptions, GetSearchResponse,
   MetricRankingQuery, MetricRankingResponse, MetricRegistryResponse, SearchNutrientsResponse,
 } from "../types";
 
@@ -160,6 +160,10 @@ function isLabelView(l: unknown): boolean {
     isNullOr(s, (x) => isObj(x) && isNullOrFinite(x.amount) && isNullOr(x.unit, isStr) && isNullOr(x.householdText, isStr) && isNullOrFinite(x.servingsPerContainer)) &&
     Array.isArray(l.nutrients) && l.nutrients.every(isNutrientView);
 }
+
+/** M36 contact: GET /api/contact exposes only a boolean; POST success must say accepted:true with a request id. */
+export const isContactStatusBody = (v: unknown): boolean => isObj(v) && isBool(v.available);
+export const isContactAcceptedBody = (v: unknown): boolean => isObj(v) && v.accepted === true && isStr(v.requestId);
 
 function stripWeak(etag: string): string {
   return etag.startsWith("W/") ? etag.slice(2) : etag;
@@ -322,6 +326,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       return plain<SearchNutrientsResponse>(
         "GET", `/api/searches/${encodeURIComponent(searchId)}/nutrients`, undefined, isSearchNutrientsBody, signal,
       );
+    },
+    getContactStatus(signal) {
+      return plain<ContactStatusResponse>("GET", "/api/contact", undefined, isContactStatusBody, signal);
+    },
+    sendContact(body, signal) {
+      return plain<ContactAcceptedResponse>("POST", "/api/contact", body, isContactAcceptedBody, signal);
     },
   };
 }

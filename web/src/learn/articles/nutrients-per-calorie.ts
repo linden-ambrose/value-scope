@@ -55,8 +55,7 @@ export const nutrientsPerCalorie: Article = {
       id: "where-calories-come-from",
       title: "Where calories come from",
       blocks: [
-        { kind: "p", text: "FDA's labeling guide mentions an optional label footnote stating that fat, carbohydrate and protein furnish 9, 4 and 4 calories per gram respectively, and it cites a specific factor of 7.07 calories per gram for alcohol. These are general conversion factors. They are not values declared for a particular product, and the calorie figure on a label is not necessarily the sum of those factors times the grams shown." },
-        { kind: "review", text: "The exact current calorie calculation methods in 21 CFR 101.9 were not read from a verified source (m34-sources UNVERIFIED item 1). Owner to confirm before adding any detail about how manufacturers calculate calories." },
+        { kind: "p", text: "FDA's labeling guide mentions an optional label footnote stating that fat, carbohydrate and protein furnish 9, 4 and 4 calories per gram respectively, and it cites a specific factor of 7.07 calories per gram for alcohol. These are general conversion factors. They are not values declared for a particular product, and because label figures are rounded, the calorie figure on a label may not equal those factors times the grams shown. This article does not describe how manufacturers calculate calories." },
         { kind: "p", text: "Because both the calories and the gram amounts are rounded, you cannot reliably work backwards from a label's calories to exact grams of fat, carbohydrate or protein." },
       ],
     },
