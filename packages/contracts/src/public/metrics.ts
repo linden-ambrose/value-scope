@@ -102,3 +102,36 @@ export interface ProductNutrientView {
   readonly approximate: boolean;
   readonly reason: string | null;
 }
+
+/** M33 (additive). GET /api/searches/{id}/nutrients: registry nutrients obtainable for this search's products AFTER the M29
+ *  label gate (only label-eligible products count; USDA/OFF-only records never count). Selector hint only; ranking stays
+ *  with GET /api/searches/{id}/metrics. */
+export interface SearchNutrientAvailability {
+  readonly key: string; // registry nutrient id (MetricRegistryNutrient.key)
+  readonly products: number; // label-eligible products with a trusted present/zero value for this nutrient
+}
+export interface SearchNutrientsResponse {
+  readonly searchId: SearchId;
+  readonly totalProducts: number; // products in the search
+  readonly eligibleProducts: number; // of those, label-eligible (label_usable passing the gate)
+  readonly nutrients: readonly SearchNutrientAvailability[]; // products > 0 only; sorted by products desc, then key asc
+}
+
+/** M33 (additive, optional on GetProductResponse): the product's label evidence and label-derived nutrients. OCR-derived;
+ *  never verified; never linked to an offer. Absent when the product has no label_evidence row. */
+export interface ProductLabelView {
+  readonly state: "label_usable" | "label_unusable" | "no_label" | "extraction_unavailable";
+  readonly eligible: boolean; // the M29 gate verdict (same as the metrics route)
+  readonly reasons: readonly string[];
+  readonly warnings: readonly string[]; // e.g. variant_discrepancy:flavor (non-blocking)
+  readonly verified: false;
+  readonly offerLink: "not_linked";
+  readonly serving: {
+    readonly amount: number | null;
+    readonly unit: string | null; // e.g. 'g', 'ml', 'piece' (count servings)
+    readonly householdText: string | null;
+    readonly servingsPerContainer: number | null;
+  } | null;
+  readonly basis: "per_serving" | "per_100g" | "per_100ml" | null;
+  readonly nutrients: readonly ProductNutrientView[]; // label record rows only; empty when none
+}

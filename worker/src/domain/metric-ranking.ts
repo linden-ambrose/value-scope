@@ -183,7 +183,7 @@ const rowShapeOk = (r: unknown): r is NutrientRow =>
  * Rows of ONE record: the reader's rows (else facts.nutrients), then the legacy seven amounts for keys without a row (as the
  * reader merges them). Rows naming another record are dropped (cross-wired input).
  */
-function recordRows(facts: NutritionFacts, read: MetricRankingItemInput["rows"]): NutrientRow[] {
+export function recordRows(facts: NutritionFacts, read: MetricRankingItemInput["rows"]): NutrientRow[] {
   const id = facts.nutritionId;
   let base: NutrientRow[] = [];
   if (read !== null && read !== undefined && Array.isArray(read.rows)) {
@@ -216,7 +216,7 @@ function countIdentity(q: Quantity | null, householdText: string | null): Servin
 }
 
 /** Record basis -> M13 basis. per_serving carries the serving size (same-basis ratios) or the resolved servings (package metrics). */
-function measurementBasis(facts: NutritionFacts, servings: number | null, forPackage: boolean): MeasurementBasis {
+export function measurementBasis(facts: NutritionFacts, servings: number | null, forPackage: boolean): MeasurementBasis {
   const b: NutrientBasis | null = facts.basisIssue === null ? facts.basis : null;
   if (b === null || !isObj(b)) return { kind: "unknown" };
   switch (b.kind) {
@@ -238,7 +238,7 @@ function measurementBasis(facts: NutritionFacts, servings: number | null, forPac
 }
 
 /** Plausibility (ranking.ts protein rules, generalised to every mass nutrient; energy capped at 900 kcal per 100 g/ml). */
-function plausible(d: NutrientDatum, servingG: number | null): NutrientDatum {
+export function plausible(d: NutrientDatum, servingG: number | null): NutrientDatum {
   if ((d.state !== "present" && d.state !== "zero") || typeof d.value !== "number") return d;
   const info = NUTRIENT_REGISTRY[d.nutrient];
   let bad = false;

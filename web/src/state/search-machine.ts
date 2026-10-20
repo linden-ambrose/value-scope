@@ -104,7 +104,7 @@ function applyBody(s: SearchState, body: SearchBody, at: number, retryAfterMs: n
   if (body.poll === null) {
     return errorState(base, {
       code: "no_poll_hint", retryable: true,
-      message: "The search is still in progress but the server gave no polling hint. Please start the search again.",
+      message: "The search is still in progress but we could not tell when to check again. Please start the search again.",
     }, null);
   }
   const giveUpAt = parseTime(body.poll.giveUpAfter);
@@ -131,8 +131,8 @@ function applyOutcome(s: SearchState, outcome: ApiOutcome<SearchBody>, at: numbe
     case "network_error": {
       const attempts = s.attempts + 1;
       const message = outcome.reason === "bad_response"
-        ? "The server sent a response we could not understand."
-        : "We could not reach the server.";
+        ? "We received a response we could not understand."
+        : "We could not reach ValueScope.";
       const info: SearchErrorInfo = { code: outcome.reason === "bad_response" ? "bad_response" : "network_error", message, retryable: true };
       // A POST is never auto-retried; a poll is retried with exponential backoff until the failure budget is spent.
       if (isCreate || attempts >= MAX_CONSECUTIVE_FAILURES) return { ...errorState(s, info, null), attempts };

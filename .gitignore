@@ -30,6 +30,7 @@ node_modules/
 .dev.vars
 worker/.dev.vars
 dist/
+web/dist-preview/
 # staging: the owner's private config copy and its build output are never committed
 worker/wrangler.staging.jsonc
 worker/dist-staging/

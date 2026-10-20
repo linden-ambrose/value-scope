@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
-import { createDemoClient, sampleRanked, sampleResults, sampleSummary } from "../../src/fixtures/sample";
-import { NOW, doneState, fakeClient, fakeController, mount, st } from "./helpers";
+import { sampleRanked, sampleResults, sampleSummary } from "../../src/fixtures/sample";
+import { NOW, doneState, fakeClient, fakeController, mount, mountSections, st } from "./helpers";
 
 let unmounters: Array<() => Promise<void>> = [];
 async function m(...a: Parameters<typeof mount>) {
   const r = await mount(...a);
+  unmounters.push(r.unmount);
+  return r;
+}
+async function ms(...a: Parameters<typeof mountSections>) {
+  const r = await mountSections(...a);
   unmounters.push(r.unmount);
   return r;
 }
@@ -20,24 +25,7 @@ const text = (c: HTMLElement) => c.textContent ?? "";
 const moreBtn = (c: HTMLElement) =>
   qa(c, ".section-ranked button").find((b) => (b.textContent ?? "").startsWith("Show") || (b.textContent ?? "").startsWith("Loading")) as HTMLButtonElement | undefined;
 
-describe("fix 1: demo data never links out", () => {
-  it("demo mode renders no item link, no amazon href, no image; banner is inside the header landmark", async () => {
-    vi.useFakeTimers();
-    const { container } = await m({ client: createDemoClient(), demo: true, now: () => Date.now() });
-    const input = q(container, "#query-input") as HTMLInputElement;
-    input.value = "whey";
-    await act(async () => { input.dispatchEvent(new Event("input", { bubbles: true })); });
-    await act(async () => { (q(container, "form") as HTMLFormElement).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
-    expect(qa(container, ".item").length).toBeGreaterThan(0);
-    expect(qa(container, "a.item-link").length).toBe(0);
-    expect(qa(container, "a[href*='amazon.com']").length).toBe(0);
-    expect(qa(container, "img").length).toBe(0);
-    const banner = q(container, ".demo-banner") as HTMLElement;
-    expect(banner.closest("header")).not.toBeNull();
-    expect(q(container, "header")!.className).toContain("site-header-demo");
-  });
-});
+// fix 1 (demo data never links out) moved to test/preview/preview.test.tsx: the ?demo=1 mode was retired in M33.
 
 describe("fix 2: list identity resets load-more state", () => {
   it("extras are dropped when a different list (computedAt/sourceSearchId) arrives", async () => {
@@ -49,7 +37,7 @@ describe("fix 2: list identity resets load-more state", () => {
     const first = sampleResults("s1", { computedAt: "2026-06-01T12:00:00.000Z" });
     const ctl = fakeController(st({ phase: "polling", query: "whey", search: sampleSummary("s1", "whey", { status: "enriching" }), results: first,
       poll: { intervalMs: 1000 } as any }));
-    const { container } = await m({ controller: ctl, client: fakeClient({ getSearch }) });
+    const { container } = await ms({ controller: ctl, client: fakeClient({ getSearch }) });
     await act(async () => { moreBtn(container)!.click(); });
     expect(qa(container, ".section-ranked .item").length).toBe(3);
     const second = sampleResults("s1", { computedAt: "2026-06-01T12:00:05.000Z", ranked: [sampleRanked(1, "other1"), sampleRanked(2)] });
@@ -119,7 +107,7 @@ describe("fix 6: Show more stays mounted while loading and manages focus", () =>
     const getSearch = vi.fn()
       .mockReturnValueOnce(pending)
       .mockResolvedValueOnce(body([sampleRanked(3), sampleRanked(4)], null));
-    const { container } = await m({ controller: fakeController(doneState({ results: base6 })), client: fakeClient({ getSearch }) });
+    const { container } = await ms({ controller: fakeController(doneState({ results: base6 })), client: fakeClient({ getSearch }) });
     const btn = moreBtn(container)!;
     btn.focus();
     await act(async () => { btn.click(); });
@@ -142,7 +130,7 @@ describe("fix 8: labels follow the item's currency", () => {
     const it = sampleRanked(1) as any;
     const eur = { ...it, price: { ...it.price, currency: "EUR" } };
     const ctl = fakeController(doneState({ results: sampleResults("s1", { ranked: [eur], rankedUnverified: [], unrankable: [], counts: { ranked: 1, rankedUnverified: 0, unrankable: 0, total: 1 } }) }));
-    const { container } = await m({ controller: ctl });
+    const { container } = await ms({ controller: ctl });
     const t = text(container);
     expect(t).not.toContain("g/$");
     expect(t).not.toContain("per $");

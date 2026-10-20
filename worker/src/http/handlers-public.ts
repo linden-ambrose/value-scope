@@ -18,6 +18,8 @@ import { DbError } from "../db/core";
 import { readNutrientRows, type ReadNutrientRows } from "../db/nutrient-rows";
 import { getProductDetail, type ProductDetail } from "../db/ingest";
 import { readLabelUsableIds } from "../db/label-evidence";
+import { readProductLabel } from "../db/label-view-read";
+import { toProductLabelView } from "./label-view";
 import { readMaterialisedResult } from "../db/nutrition";
 import { gateMaterialisedResult } from "../domain/label-eligibility";
 import {
@@ -589,7 +591,15 @@ export async function handleGetProduct(ctx: Ctx, productId: string): Promise<Han
       rows = null;
     }
   }
-  return jsonResult(200, toProductResponse(d, ctx.now, ctx.deps, rows));
+  const body = toProductResponse(d, ctx.now, ctx.deps, rows);
+  // M33 additive `label`: only when a label_evidence row exists. A read failure degrades to omitting it (never fabricated).
+  try {
+    const lr = await readProductLabel(ctx.deps.db, productId);
+    if (lr !== null) body.label = toProductLabelView(lr);
+  } catch (e) {
+    ctx.deps.logger.log("http_product_label_read_failed", e instanceof DbError ? { route: "get_product", code: e.code } : { route: "get_product" });
+  }
+  return jsonResult(200, body);
 }
 
 // ------------------------------------------------------------------------------------------------ recent queries, health

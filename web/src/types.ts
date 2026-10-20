@@ -1,12 +1,12 @@
 // M7 frozen seam types (Overseer-owned). Public API shapes come from @valuescope/contracts (type-only imports).
 import type {
   ApiError, CreateSearchResponse, GetProductResponse, GetSearchResponse, MetricRankingQuery, MetricRankingResponse,
-  MetricRegistryResponse, RecentQueriesResponse,
+  MetricRegistryResponse, RecentQueriesResponse, SearchNutrientsResponse,
 } from "@valuescope/contracts";
 
 export type {
   ApiError, CreateSearchResponse, GetProductResponse, GetSearchResponse, MetricRankingQuery, MetricRankingResponse,
-  MetricRegistryResponse, RecentQueriesResponse,
+  MetricRegistryResponse, RecentQueriesResponse, SearchNutrientsResponse,
 };
 
 /** Every client call resolves (never throws) to one of these. */
@@ -31,4 +31,6 @@ export interface ApiClient {
   /** M15 metric ranking. Optional so clients that predate it keep working; the metric panel is hidden when absent. */
   getMetricRegistry?(signal?: AbortSignal): Promise<ApiOutcome<MetricRegistryResponse>>;
   getMetricRanking?(searchId: string, query: MetricRankingQuery, signal?: AbortSignal): Promise<ApiOutcome<MetricRankingResponse>>;
+  /** M33 (additive): label-gated nutrient availability for a search; a selector hint only, never a ranking. */
+  getSearchNutrients?(searchId: string, signal?: AbortSignal): Promise<ApiOutcome<SearchNutrientsResponse>>;
 }

@@ -6,7 +6,7 @@ import type {
 } from "../shared/index";
 import type { ApiErrorCode, SearchNoticeCode } from "./enums";
 import type { FreshnessInfo, NutritionView, PriceView, ProductSummary, RankedSearchResult } from "./ranking";
-import type { ProductNutrientView } from "./metrics";
+import type { ProductLabelView, ProductNutrientView } from "./metrics";
 
 export interface CreateSearchRequest {
   query: string; // 2..100 chars after normalisation
@@ -138,6 +138,8 @@ export interface GetProductResponse {
   priceHistory: PriceHistoryPoint[]; // newest first, max 30
   /** M15 (additive, optional): all observed nutrients on the record's basis; absent for legacy records. */
   nutrients?: ProductNutrientView[];
+  /** M33 (additive, optional): label evidence; see ProductLabelView. */
+  label?: ProductLabelView;
 }
 
 export interface RecentQueriesResponse { queries: RecentQuery[] } // max 20

@@ -1,20 +1,7 @@
-import { render } from "preact";
-import { App, isDemoMode } from "./App";
-import { createApiClient } from "./api/client";
+// Entry. "@boot" resolves to src/boot-public.tsx in the public build and to src/preview/boot.tsx ONLY in
+// `vite build --mode preview` (see vite.config.ts), so the public bundle never contains preview code or fixture data.
+import { boot } from "@boot";
 import "./styles.css";
 
-async function boot(): Promise<void> {
-  const root = document.getElementById("app");
-  if (root === null) return;
-  const demo = isDemoMode(window.location.search);
-  let client;
-  if (demo) {
-    const { createDemoClient } = await import("./fixtures/sample");
-    client = createDemoClient();
-  } else {
-    client = createApiClient();
-  }
-  render(<App client={client} demo={demo} />, root);
-}
-
-void boot();
+const root = document.getElementById("app");
+if (root !== null) boot(root);

@@ -4,7 +4,7 @@
 import { parseProductId, parseSearchId } from "../api/validate";
 import type { HandlerResult } from "./contracts";
 import { handleAdmin } from "./handlers-admin";
-import { handleMetricRegistry, handleSearchMetrics } from "./handlers-metrics";
+import { handleMetricRegistry, handleSearchMetrics, handleSearchNutrients } from "./handlers-metrics";
 import { handleCreateSearch, handleGetProduct, handleGetSearch, handleHealth, handleRecentQueries, type Ctx } from "./handlers-public";
 import { errorResult } from "./headers";
 
@@ -44,6 +44,14 @@ export async function route(request: Request, ctx: Ctx): Promise<Routed> {
     const raw = decodeSegment(metrics[1] as string);
     const id = raw === null ? null : parseSearchId(raw);
     return id === null ? notFound() : result(await handleSearchMetrics(ctx, request, id, url));
+  }
+
+  const nutrients = /^\/api\/searches\/([^/]+)\/nutrients$/.exec(path);
+  if (nutrients !== null) {
+    if (m !== "GET") return methodNotAllowed(ctx, ["GET"]);
+    const raw = decodeSegment(nutrients[1] as string);
+    const id = raw === null ? null : parseSearchId(raw);
+    return id === null ? notFound() : result(await handleSearchNutrients(ctx, request, id));
   }
 
   const search = /^\/api\/searches\/([^/]+)$/.exec(path);

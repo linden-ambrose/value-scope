@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const webRoot = join(import.meta.dirname, "../..");
 let out = "";
+let outPreview = "";
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n: string) => {
@@ -19,11 +20,17 @@ beforeAll(async () => {
   out = mkdtempSync(join(tmpdir(), "vs-web-build-"));
   // The REAL vite.config.ts; only the output directory is redirected.
   await build({ root: webRoot, logLevel: "silent", configFile: join(webRoot, "vite.config.ts"), build: { outDir: out, emptyOutDir: true } });
+  outPreview = mkdtempSync(join(tmpdir(), "vs-web-preview-"));
+  await build({ root: webRoot, logLevel: "silent", mode: "preview", configFile: join(webRoot, "vite.config.ts"), build: { outDir: outPreview, emptyOutDir: true } });
 }, 120_000);
-afterAll(() => { if (out) rmSync(out, { recursive: true, force: true }); });
+afterAll(() => {
+  if (out) rmSync(out, { recursive: true, force: true });
+  if (outPreview) rmSync(outPreview, { recursive: true, force: true });
+});
 
-const texts = (): Array<[string, string]> =>
-  walk(out).filter((f) => /\.(js|css|html)$/.test(f)).map((f) => [f, readFileSync(f, "utf8")]);
+const textsOf = (dir: string): Array<[string, string]> =>
+  walk(dir).filter((f) => /\.(js|css|html|txt|svg)$/.test(f)).map((f) => [f, readFileSync(f, "utf8")]);
+const texts = (): Array<[string, string]> => textsOf(out).filter(([f]) => /\.(js|css|html)$/.test(f));
 
 // Case-insensitive: secrets / provider names must never ship in the bundle.
 const FORBIDDEN_CI = [
@@ -80,5 +87,49 @@ describe("production bundle (real vite.config.ts)", () => {
     for (const s of scripts) expect(s[1]!.trim()).toBe("");
     expect(html).not.toMatch(/\son[a-z]+\s*=/i);
     expect(html).not.toMatch(/<style\b/i);
+  });
+});
+
+// M33: the public bundle carries no fixture or preview data, no invented prices and no affiliate claims.
+const FIXTURE_STRINGS = [
+  "Synthetic sample", "Synthetic Preview Co", "Synthetic preview data", "SYNTH000", "srch_PREVIEW", "Preview locked",
+  "Sample whey protein", "Sample magnesium blend", "Sample Brand", "Spinach", "real-profiles", "demo=1", "Demo mode",
+  "label_extraction:SYNTH", "buildLabelGatedMetricRanking",
+];
+describe("public bundle has no fixtures, prices or affiliate claims (A8)", () => {
+  it("contains no fixture or preview strings", () => {
+    for (const [f, s] of textsOf(out)) for (const tok of FIXTURE_STRINGS) expect(s.includes(tok), `${tok} in ${f}`).toBe(false);
+  });
+  it("contains no price amounts and no Amazon Associates / API claims", () => {
+    for (const [f, s] of textsOf(out)) {
+      // Currency amounts ("$12.99", "$30", "USD 5"); a bare "$1" is a regex back-reference in Preact, not a price.
+      expect(s, f).not.toMatch(/\$\s?\d+\.\d{2}\b|\$\s?\d{2,}\b|\bUSD\s?\d|\d+\.\d{2}\s?(?:USD|dollars)/);
+      expect(s, f).not.toMatch(/as an amazon associate|associates program|product advertising api|paapi/i);
+    }
+  });
+  it("ships robots.txt (disallow /api/), the favicon and a canonical link; no PNG", () => {
+    expect(readFileSync(join(out, "robots.txt"), "utf8")).toMatch(/Disallow: \/api\//);
+    expect(readFileSync(join(out, "favicon.svg"), "utf8")).toContain("#1D9E75");
+    const html = readFileSync(join(out, "index.html"), "utf8");
+    expect(html).toContain('<link rel="canonical" href="https://valuescope.shop/"');
+    expect(html).not.toMatch(/noindex/);
+    expect(walk(out).filter((f) => f.endsWith(".png"))).toEqual([]);
+  });
+  it("keeps the CSP unchanged (images: Amazon hosts only, connect: self)", () => {
+    const html = readFileSync(join(out, "index.html"), "utf8");
+    expect(html).toContain("img-src 'self' https://m.media-amazon.com https://images-na.ssl-images-amazon.com; connect-src 'self'");
+  });
+});
+
+describe("preview build (vite build --mode preview)", () => {
+  it("is noindex everywhere, has no canonical and bundles the synthetic data and fail-closed gate", () => {
+    const html = readFileSync(join(outPreview, "index.html"), "utf8");
+    expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
+    expect(html).not.toContain("canonical");
+    expect(readFileSync(join(outPreview, "robots.txt"), "utf8")).toBe("User-agent: *\nDisallow: /\n");
+    const js = textsOf(outPreview).filter(([f]) => f.endsWith(".js")).map(([, s]) => s).join("\n");
+    expect(js).toContain("Synthetic preview data");
+    expect(js).toContain("Preview locked");
+    expect(js).toContain("Synthetic sample");
   });
 });

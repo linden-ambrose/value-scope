@@ -2,7 +2,7 @@
 // no custom auth headers. ETag cache is in-memory, per client instance, keyed by the exact request URL.
 import type {
   ApiClient, ApiError, ApiOutcome, CreateSearchResponse, GetProductResponse, GetSearchOptions, GetSearchResponse,
-  MetricRankingQuery, MetricRankingResponse, MetricRegistryResponse, RecentQueriesResponse,
+  MetricRankingQuery, MetricRankingResponse, MetricRegistryResponse, RecentQueriesResponse, SearchNutrientsResponse,
 } from "../types";
 
 export interface ApiClientOptions {
@@ -18,6 +18,9 @@ export const ETAG_CACHE_LIMIT = 50;
 const SEARCH_ID_RE = /^srch_[0-9A-Za-z_-]{20}$/;
 const PRODUCT_ID_RE =
   /^(?:asin:[A-Z]{2,5}:[A-Z0-9]{10}|(?:url|raw):[A-Z]{2,5}:[0-9a-f]{64}|unidentified:[A-Z]{2,5}:srch_[0-9A-Za-z_-]{20}:[0-9]{1,9})$/;
+/** Route-level id checks (the same patterns the client enforces before any request). */
+export const isSearchId = (s: string): boolean => SEARCH_ID_RE.test(s);
+export const isProductId = (s: string): boolean => s.length <= 160 && PRODUCT_ID_RE.test(s);
 const SEARCH_STATUSES = ["queued", "fetching", "enriching", "complete", "partial", "failed"];
 
 type Json = Record<string, unknown>;
@@ -81,7 +84,9 @@ function isSearchBody(v: unknown): boolean {
 }
 function isProductBody(v: unknown): boolean {
   return isObj(v) && isObj(v.product) && isObj(v.price) && isNullOr(v.nutrition, isObj) && isNullOr(v.nutritionFacts, isObj) &&
-    Array.isArray(v.priceHistory);
+    Array.isArray(v.priceHistory) &&
+    (v.nutrients === undefined || (Array.isArray(v.nutrients) && v.nutrients.every(isNutrientView))) &&
+    (v.label === undefined || isLabelView(v.label));
 }
 function isRecentBody(v: unknown): boolean {
   return isObj(v) && Array.isArray(v.queries) && v.queries.every((q) => isObj(q) && isStr(q.query));
@@ -135,6 +140,25 @@ function isMetricRankingBody(v: unknown): boolean {
     Array.isArray(v.ranked) && v.ranked.every((i) => isMetricItem(i, "ranked")) &&
     Array.isArray(v.unrankable) && v.unrankable.every((i) => isMetricItem(i, "unrankable")) &&
     Array.isArray(v.notices) && v.notices.every((n) => isObj(n) && isStr(n.code) && isStr(n.message));
+}
+
+function isSearchNutrientsBody(v: unknown): boolean {
+  return isObj(v) && isStr(v.searchId) && isNum(v.totalProducts) && isNum(v.eligibleProducts) &&
+    Array.isArray(v.nutrients) && v.nutrients.every((n) => isObj(n) && isStr(n.key) && OPERAND_KEY_RE.test(n.key) && isNum(n.products));
+}
+const NUTRIENT_STATES = ["present", "zero", "trace", "unavailable", "invalid", "unmapped"];
+function isNutrientView(n: unknown): boolean {
+  return isObj(n) && isStr(n.key) && isStr(n.state) && NUTRIENT_STATES.includes(n.state) && isNullOrFinite(n.amount) &&
+    isNullOr(n.unit, isStr) && isBool(n.approximate);
+}
+const LABEL_STATES = ["label_usable", "label_unusable", "no_label", "extraction_unavailable"];
+function isLabelView(l: unknown): boolean {
+  if (!isObj(l)) return false;
+  const s = l.serving;
+  return isStr(l.state) && LABEL_STATES.includes(l.state) && isBool(l.eligible) && isStrArray(l.reasons) && isStrArray(l.warnings) &&
+    l.verified === false && isNullOr(l.basis, isStr) &&
+    isNullOr(s, (x) => isObj(x) && isNullOrFinite(x.amount) && isNullOr(x.unit, isStr) && isNullOr(x.householdText, isStr) && isNullOrFinite(x.servingsPerContainer)) &&
+    Array.isArray(l.nutrients) && l.nutrients.every(isNutrientView);
 }
 
 function stripWeak(etag: string): string {
@@ -294,6 +318,12 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       if (query.limit !== undefined) qs.set("limit", String(query.limit));
       return plain<MetricRankingResponse>(
         "GET", `/api/searches/${encodeURIComponent(searchId)}/metrics?${qs.toString()}`, undefined, isMetricRankingBody, signal,
+      );
+    },
+    async getSearchNutrients(searchId: string, signal) {
+      if (!SEARCH_ID_RE.test(searchId)) return { kind: "network_error", reason: "bad_response" };
+      return plain<SearchNutrientsResponse>(
+        "GET", `/api/searches/${encodeURIComponent(searchId)}/nutrients`, undefined, isSearchNutrientsBody, signal,
       );
     },
   };

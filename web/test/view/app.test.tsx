@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
-import { isDemoMode } from "../../src/App";
 import { createSearchController } from "../../src/state/search-machine";
-import { sampleEstimate, sampleRanked, sampleResults, sampleSummary, sampleUnrankable, createDemoClient } from "../../src/fixtures/sample";
-import { NOW, doneState, fakeClient, fakeController, mount, st } from "./helpers";
+import { sampleEstimate, sampleRanked, sampleResults, sampleSummary, sampleUnrankable } from "../../src/fixtures/sample";
+import { NOW, doneState, fakeClient, fakeController, mount, mountSections, st } from "./helpers";
 
+// Search lifecycle on the /search route of the site (M33). E2 item rendering (ResultSections/ItemCard, retained for
+// offer-linked rankings) is exercised through mountSections; the site itself ranks only via E1 (see search-page.test.tsx).
 let unmounters: Array<() => Promise<void>> = [];
 async function m(...a: Parameters<typeof mount>) {
   const r = await mount(...a);
+  unmounters.push(r.unmount);
+  return r;
+}
+async function ms(...a: Parameters<typeof mountSections>) {
+  const r = await mountSections(...a);
   unmounters.push(r.unmount);
   return r;
 }
@@ -24,7 +30,7 @@ const text = (c: HTMLElement) => c.textContent ?? "";
 describe("form", () => {
   it("is labelled, submits on form submit, ignores while submitting", async () => {
     const ctl = fakeController();
-    const { container } = await m({ controller: ctl });
+    const { container } = await m({ controller: ctl, path: "/search" });
     const input = q(container, "#query-input") as HTMLInputElement;
     const label = q(container, 'label[for="query-input"]');
     expect(label?.textContent).toMatch(/search/i);
@@ -33,6 +39,7 @@ describe("form", () => {
     const form = q(container, "form") as HTMLFormElement;
     await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
     expect(ctl.start).toHaveBeenCalledWith("whey protein");
+    expect(window.location.search).toBe("?q=whey+protein");
     await ctl.set(st({ phase: "submitting", query: "whey protein" }));
     expect((q(container, 'button[type="submit"]') as HTMLButtonElement).disabled).toBe(true);
     await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
@@ -41,7 +48,7 @@ describe("form", () => {
 
   it("shows inline validation text for too short / too long with the real controller", async () => {
     const controller = createSearchController({ client: fakeClient() });
-    const { container } = await m({ controller });
+    const { container } = await m({ controller, path: "/search" });
     const input = q(container, "#query-input") as HTMLInputElement;
     input.value = "a";
     await act(async () => { input.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -54,18 +61,18 @@ describe("form", () => {
     expect(text(container)).toContain("Enter at most 100 characters");
   });
 
-  it("recent queries fill the form", async () => {
-    const client = fakeClient({
-      recentQueries: vi.fn(async () => ({
-        kind: "ok", status: 200, etag: null, retryAfterMs: null,
-        body: { queries: [{ query: "greek yogurt", marketplace: "US", lastRequestedAt: "2026-01-01T00:00:00Z", requestCount: 2 }] },
-      })) as any,
-    });
-    const { container } = await m({ client, controller: fakeController() });
-    const chip = q(container, ".chip") as HTMLButtonElement;
-    expect(chip.textContent).toBe("greek yogurt");
-    await act(async () => { chip.click(); });
-    expect((q(container, "#query-input") as HTMLInputElement).value).toBe("greek yogurt");
+  it("has no autocomplete affordances: no suggestion list, datalist or aria-autocomplete on the query", async () => {
+    const { container } = await m({ controller: fakeController(), path: "/search" });
+    const input = q(container, "#query-input") as HTMLInputElement;
+    expect(input.getAttribute("autocomplete")).toBe("off");
+    expect(input.hasAttribute("list")).toBe(false);
+    expect(input.hasAttribute("aria-autocomplete")).toBe(false);
+    expect(input.getAttribute("role")).toBeNull();
+    expect(qa(container, "datalist").length).toBe(0);
+    input.value = "whe";
+    await act(async () => { input.dispatchEvent(new Event("input", { bubbles: true })); });
+    expect(qa(container, '[role="listbox"]').length).toBe(0);
+    expect(qa(container, '[role="option"]').length).toBe(0);
   });
 });
 
@@ -141,7 +148,7 @@ describe("phases", () => {
 
   it("recoverable error offers Try again; non-recoverable does not", async () => {
     const ctl = fakeController(st({
-      phase: "error", query: "whey", error: { code: "network_error", message: "We could not reach the server.", retryable: true },
+      phase: "error", query: "whey", error: { code: "network_error", message: "We could not reach ValueScope.", retryable: true },
     }));
     const { container } = await m({ controller: ctl });
     const btn = qa(container, "button").find((b) => b.textContent === "Try again") as HTMLButtonElement;
@@ -157,7 +164,7 @@ describe("phases", () => {
     await ctl.set(st({ phase: "error", error: { code: "network_error", message: "x", retryable: true } }));
     expect(document.activeElement).toBe(q(container, ".panel-error"));
     await ctl.set(doneState());
-    expect(document.activeElement).toBe(q(container, ".results-heading"));
+    expect(document.activeElement).toBe(q(container, "#metric-controls-title"));
   });
 });
 
@@ -205,7 +212,7 @@ describe("items", () => {
     const ctl = fakeController(doneState({
       results: sampleResults("s1", { ranked: [ranked], rankedUnverified: [], unrankable: [], counts: { ranked: 1, rankedUnverified: 0, unrankable: 0, total: 1 } }),
     }));
-    const a = await m({ controller: ctl });
+    const a = await ms({ controller: ctl });
     expect(verifiedBadges(a.container).length).toBe(1);
     expect((text(a.container).match(/Nutrition, quantity and price inputs verified/g) ?? []).length).toBe(1);
     expect(/\bVerified\b/.test(text(a.container))).toBe(false);
@@ -221,7 +228,7 @@ describe("items", () => {
     const ctl = fakeController(doneState({
       results: sampleResults("s1", { ranked: [], rankedUnverified: [sampleEstimate(1)], unrankable: [], counts: { ranked: 0, rankedUnverified: 1, unrankable: 0, total: 1 } }),
     }));
-    const { container } = await m({ controller: ctl });
+    const { container } = await ms({ controller: ctl });
     const t = text(container);
     expect(t).not.toMatch(/\bVerified\b/);
     expect(t).not.toMatch(/Rank \d/);
@@ -235,7 +242,7 @@ describe("items", () => {
     const ctl = fakeController(doneState({
       results: sampleResults("s1", { ranked: [], rankedUnverified: [], unrankable: [sampleUnrankable(1)], counts: { ranked: 0, rankedUnverified: 0, unrankable: 1, total: 1 } }),
     }));
-    const { container } = await m({ controller: ctl });
+    const { container } = await ms({ controller: ctl });
     expect(text(container)).toContain("No nutrition data was found for this product.");
     expect(text(container)).toMatch(/Not rankable/);
     expect(text(container)).not.toMatch(/g\/\$/);
@@ -252,7 +259,7 @@ describe("items", () => {
     const ctl = fakeController(doneState({
       results: sampleResults("s1", { ranked: [evil], rankedUnverified: [], unrankable: [], counts: { ranked: 1, rankedUnverified: 0, unrankable: 0, total: 1 } }),
     }));
-    const { container } = await m({ controller: ctl });
+    const { container } = await ms({ controller: ctl });
     expect(q(container, ".item script")).toBeNull();
     expect(q(container, ".item b")).toBeNull();
     expect(qa(container, "img").length).toBe(0);
@@ -268,7 +275,7 @@ describe("items", () => {
     const ctl = fakeController(doneState({
       results: sampleResults("s1", { ranked: [good], rankedUnverified: [], unrankable: [], counts: { ranked: 1, rankedUnverified: 0, unrankable: 0, total: 1 } }),
     }));
-    const { container } = await m({ controller: ctl });
+    const { container } = await ms({ controller: ctl });
     const a = q(container, "a.item-link") as HTMLAnchorElement;
     expect(a.getAttribute("href")).toBe("https://www.amazon.com/dp/B012345678");
     expect(a.getAttribute("rel")).toBe("noopener noreferrer nofollow");
@@ -287,7 +294,7 @@ describe("items", () => {
     const ctl = fakeController(doneState({
       results: sampleResults("s1", { ranked: [noPrice], rankedUnverified: [], unrankable: [], counts: { ranked: 1, rankedUnverified: 0, unrankable: 0, total: 1 } }),
     }));
-    const { container } = await m({ controller: ctl });
+    const { container } = await ms({ controller: ctl });
     expect(text(container)).toContain("Price not available");
     expect(text(container)).toContain("price age not available");
     expect(text(container)).toContain("Protein not available");
@@ -308,7 +315,7 @@ describe("load more", () => {
           results: sampleResults("s1", { ranked: [sampleRanked(3), sampleRanked(4)] }) },
       });
     const ctl = fakeController(doneState());
-    const { container } = await m({ controller: ctl, client: fakeClient({ getSearch }) });
+    const { container } = await ms({ controller: ctl, client: fakeClient({ getSearch }) });
     const more = () => qa(container, ".section-ranked button").find((b) => (b.textContent ?? "").startsWith("Show more")) as HTMLButtonElement | undefined;
     expect(qa(container, ".section-ranked .item").length).toBe(2);
     await act(async () => { more()!.click(); });
@@ -324,7 +331,7 @@ describe("load more", () => {
 
   it("shows an error and keeps the button when loading fails", async () => {
     const getSearch = vi.fn().mockResolvedValue({ kind: "network_error", reason: "offline" });
-    const { container } = await m({ controller: fakeController(doneState()), client: fakeClient({ getSearch }) });
+    const { container } = await ms({ controller: fakeController(doneState()), client: fakeClient({ getSearch }) });
     const btn = qa(container, ".section-ranked button").find((b) => (b.textContent ?? "").startsWith("Show more")) as HTMLButtonElement;
     await act(async () => { btn.click(); });
     expect(text(container)).toMatch(/Could not load more results/);
@@ -332,12 +339,13 @@ describe("load more", () => {
   });
 });
 
-describe("structure and demo", () => {
-  it("has landmarks, one h1, labelled inputs, unique ids, safe links", async () => {
+describe("structure", () => {
+  it("has landmarks, one h1, labelled inputs, unique ids, safe external links", async () => {
     const { container } = await m({ controller: fakeController(doneState()) });
     expect(q(container, "header")).not.toBeNull();
     expect(q(container, "main")).not.toBeNull();
     expect(q(container, "footer")).not.toBeNull();
+    expect(q(container, "a.skip-link")?.getAttribute("href")).toBe("#main");
     expect(qa(container, "h1").length).toBe(1);
     expect(q(container, '[role="status"]')).not.toBeNull();
     for (const i of qa(container, "input")) {
@@ -346,31 +354,14 @@ describe("structure and demo", () => {
     }
     const ids = qa(container, "[id]").map((e) => e.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const a of qa(container, "a[href]")) expect(a.getAttribute("rel")).toMatch(/noopener/);
-    expect(text(container)).toContain("Prices and nutrition come from the sources shown on each item");
+    for (const a of qa(container, "a[href]")) {
+      const href = a.getAttribute("href") ?? "";
+      if (/^https?:/.test(href) || a.getAttribute("target") === "_blank") expect(a.getAttribute("rel")).toMatch(/noopener/);
+      else expect(href.startsWith("/") || href.startsWith("#")).toBe(true);
+    }
+    expect(text(container)).toContain("Label values are read from images and are unverified");
     expect(text(container)).not.toMatch(/Bright Data|USDA|Fastino/i);
     expect(qa(container, "div[onclick]").length).toBe(0);
-  });
-
-  it("demo banner appears only for demo mode flag", async () => {
-    expect(isDemoMode("?demo=1")).toBe(true);
-    expect(isDemoMode("?demo=true")).toBe(false);
-    expect(isDemoMode("")).toBe(false);
-    const off = await m({ controller: fakeController() });
-    expect(text(off.container)).not.toContain("Sample data, not live listings");
-    const on = await m({ controller: fakeController(), demo: true });
-    expect(text(on.container)).toContain("Sample data, not live listings");
-  });
-
-  it("demo client drives a full search to complete", async () => {
-    vi.useFakeTimers();
-    const { container } = await m({ client: createDemoClient(), demo: true, now: () => Date.now() });
-    const input = q(container, "#query-input") as HTMLInputElement;
-    input.value = "whey";
-    await act(async () => { input.dispatchEvent(new Event("input", { bubbles: true })); });
-    await act(async () => { (q(container, "form") as HTMLFormElement).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
-    expect(text(container)).toMatch(/Search complete/);
-    expect(qa(container, ".item").length).toBeGreaterThan(0);
+    expect(q(container, ".preview-banner")).toBeNull();
   });
 });

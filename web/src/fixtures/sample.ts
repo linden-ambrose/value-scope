@@ -1,4 +1,4 @@
-// Sample data for demo mode (`?demo=1`) and tests. Entirely fictional; never presented as live listings.
+// Synthetic sample data for TESTS ONLY. Entirely fictional; never imported by the public or preview entry.
 import type {
   AnyRankedItem, CreateSearchResponse, GetSearchResponse, MetricDirection, MetricItemResult, MetricOperandView,
   MetricRankingResponse, MetricRegistryResponse, RankedItem, RankedSearchResult, RankedUnverifiedItem,
@@ -174,62 +174,4 @@ export function sampleMetricRanking(searchId: string, numerator: string, denomin
     counts: { ranked: rankedItems.length, unrankable: unrankable.length, total: rankedItems.length + unrankable.length },
     ranked: rankedItems, unrankable, notices,
   };
-}
-
-/** Offline ApiClient for `?demo=1`: first poll is "enriching", the next is complete; no network. */
-export function createDemoClient(): ApiClient {
-  const ok = <T>(body: T): ApiOutcome<T> => ({ kind: "ok", status: 200, body, etag: null, retryAfterMs: null });
-  const polls = new Map<string, number>();
-  const recent = cast<RecentQuery[]>([
-    { query: "whey protein powder", marketplace: "US", lastRequestedAt: iso(Date.now() - 86_400_000), requestCount: 3 },
-    { query: "greek yogurt", marketplace: "US", lastRequestedAt: iso(Date.now() - 172_800_000), requestCount: 1 },
-  ]);
-  const extra = (section: string): AnyRankedItem[] =>
-    section === "ranked" ? [sampleRanked(3), sampleRanked(4)] : [];
-  return {
-    async createSearch(body) {
-      const id = `demo_${polls.size + 1}`;
-      polls.set(id, 0);
-      const search = sampleSummary(id, body.query, {
-        status: "enriching", completedAt: null, pageCoverage: null,
-        progress: { listing: "done", nutrition: "running", productsTotal: 6, nutritionResolved: 2 },
-      });
-      const poll = cast<CreateSearchResponse["poll"]>({ intervalMs: 1500, nextPollAfter: iso(Date.now() + 1500), giveUpAfter: iso(Date.now() + 120_000) });
-      return ok<CreateSearchResponse>({ search, results: null, poll });
-    },
-    async getSearch(searchId, opts: GetSearchOptions = {}) {
-      const n = (polls.get(searchId) ?? 0) + 1;
-      polls.set(searchId, n);
-      const search = sampleSummary(searchId, "sample search");
-      const results = sampleResults(searchId);
-      if (opts.section !== undefined) {
-        const key = opts.section;
-        const items = opts.cursor === undefined ? [...results[key], ...extra(key)] : extra(key);
-        const body = { search, results: { ...results, [key]: items }, nextCursor: null, poll: null };
-        return ok<GetSearchResponse>(cast<GetSearchResponse>(body));
-      }
-      return ok<GetSearchResponse>({ search, results, nextCursor: null, poll: null });
-    },
-    async getProduct() {
-      return { kind: "network_error", reason: "offline" };
-    },
-    async recentQueries() {
-      return ok({ queries: recent });
-    },
-    async getMetricRegistry() {
-      const demo = await import("./real-demo");
-      return ok(demo.demoRegistry());
-    },
-    async getMetricRanking(searchId, query) {
-      const demo = await import("./real-demo");
-      const body = demo.demoRanking(searchId, query.numerator, query.denominator, query.direction);
-      if (body === null) {
-        return { kind: "api_error", status: 404, error: cast<ApiError["error"]>({ code: "not_found", message: demo.DEMO_UNAVAILABLE_MESSAGE, retryable: false }), retryAfterMs: null };
-      }
-      return ok(body);
-    },
-    async getDemoProfiles() {
-      return (await import("./real-demo")).DEMO_PROFILES;
-    },
-  } as ApiClient & { getDemoProfiles(): Promise<readonly { id: string; title: string; basisNote: string; sourceLabel: string }[]> };
 }
