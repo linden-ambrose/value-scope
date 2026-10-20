@@ -182,7 +182,7 @@ describe("internal links resolve (B2)", () => {
     expect(hrefs.length).toBeGreaterThan(5);
     for (const h of hrefs) {
       if (h.startsWith("#")) { expect(container.querySelector(h), h).not.toBeNull(); continue; }
-      if (/^https?:\/\//.test(h)) { expect(ALLOWED_SOURCE_URLS.has(h), h).toBe(true); continue; }
+      if (/^https?:\/\//.test(h)) { expect(ALLOWED_SOURCE_URLS.has(h) || h === "https://www.cloudflare.com/privacypolicy/", h).toBe(true); continue; }
       expect(h.startsWith("/"), h).toBe(true);
       expect(matchRoute(new URL(h, "https://x").pathname).name, h).not.toBe("not_found");
     }
@@ -237,7 +237,7 @@ describe("trust pages (B3)", () => {
     expect(outside.textContent).not.toMatch(/approved|partner(ed)? with amazon|live prices are/i);
   });
   it("owner and legal markers are present on the trust pages", async () => {
-    for (const p of ["/about", "/privacy", "/terms", "/affiliate-disclosure"]) {
+    for (const p of ["/privacy", "/terms", "/affiliate-disclosure"]) {
       const { container } = await at(p);
       expect(container.querySelector("main")?.textContent, p).toContain("[OWNER REVIEW]");
     }

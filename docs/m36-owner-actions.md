@@ -1,5 +1,13 @@
 # ValueScope owner-action checklist (M36; supersedes `docs/m35-deployment-plan.md` §M)
 
+> **M37 update (2026-10-20):**
+> - B1, B2, B3, B4, B7 and the B9 mechanism are applied.
+> - The C1-C8 drafts are in the pages, with `[LEGAL REVIEW]` kept.
+> - The article flags are re-verified and corrected.
+> - The current marker table, the owner approval checklist and GO/NO-GO are in
+>   **`docs/m37-legal-editorial-review.md`**, which supersedes sections B and C below for status. The contact activation
+>   steps below remain valid.
+
 Status as of the M36 working tree. Line numbers refer to `web/src/pages/ContentPages.tsx` unless stated. Every proposed
 wording below is a DRAFT for the owner, and the legal items also need a lawyer. Nothing here is approved. Markers render
 publicly as "[OWNER REVIEW]" or "[LEGAL REVIEW]". The "Editorial draft, pending owner review" banner stays on every page

@@ -33,8 +33,8 @@ export const servingSizes: Article = {
         { kind: "p", text: "Servings per container tells you how many of those servings the package holds. A few cases are worth knowing:" },
         { kind: "ul", items: [
           "Single-serving containers may leave out the servings per container line entirely, according to FDA's guide.",
-          "Some packages with variable contents may list servings per container as \"varied\".",
-          "Servings per container and the net quantity of the package (its weight, volume or count) are separate declarations. One does not replace the other.",
+          "Random-weight products, such as some cheeses sold at varying weights, may list servings per container as \"varied\".",
+          "Servings per container counts servings; the net quantity states how much product is in the package (weight, volume or count). They are normally separate lines, although a label may state the number of servings within the net quantity declaration instead.",
         ] },
       ],
     },

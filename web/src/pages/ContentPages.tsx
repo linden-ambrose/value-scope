@@ -6,6 +6,7 @@ import type { MetricReasonCode } from "@valuescope/contracts";
 import { Link } from "../site/router";
 import { Breadcrumbs, DraftStatus } from "../site/editorial";
 import { ContactForm } from "./ContactForm";
+import { effectiveText } from "../site/publication";
 
 export const TRUST_UPDATED = "2026-10-20";
 
@@ -68,7 +69,7 @@ export function AboutPage() {
       </ul>
       <p>The public catalog may be empty until authorised product data exists.</p>
       <h2 id="who">Who runs ValueScope</h2>
-      <p><Owner /> Operator name, location and responsible contact to be added by the owner. No details are published yet.</p>
+      <p>ValueScope is an independent website operated by an individual under the ValueScope name. To reach the operator, use the <Link href="/contact">contact form</Link>.</p>
       <p>ValueScope is not affiliated with, endorsed by or sponsored by Amazon, any other retailer, or any brand shown.</p>
     </Page>
   );
@@ -119,19 +120,19 @@ export function PrivacyPage() {
         <li>ValueScope has no accounts. It asks for an email address only if you send a message with the <Link href="/contact">contact form</Link> (see below).</li>
         <li>In the current release the search text you submit is sent to the server only to answer that request. It is not stored, because this release has no database.</li>
         <li>There are no rate-limit counters and no IP address hashes in the current release.</li>
-        <li>The site is hosted on Cloudflare (Workers). Ordinary request logs may be created by the hosting provider. <Owner /> Log retention details to be confirmed.</li>
+        <li>ValueScope is hosted using Cloudflare Workers. Cloudflare may process technical information, including IP addresses, requested URLs, and security-related information, to deliver, operate, and protect the website. For details, see <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer">Cloudflare's Privacy Policy</a>.</li>
       </ul>
       <h2 id="contact-form">Contact form</h2>
       <ul>
         <li>If you use the <Link href="/contact">contact form</Link>, it collects your name (optional), your email address, a subject and your message.</li>
         <li>When the form is available, your message is delivered by email to the site operator through Cloudflare's email service. Until then, the form is switched off and nothing is sent.</li>
         <li>ValueScope's server does not store your message and does not log its contents.</li>
-        <li>The message is kept in the operator's mailbox. <Owner /> <Legal /> How long it is kept there is to be confirmed.</li>
+        <li>When the contact form is active, messages you send through it are delivered by email to the operator's mailbox; the ValueScope website itself does not store them. We keep a message and our replies for three months after the last substantive message in that conversation, then delete them, unless we must keep them longer to meet a legal obligation or to establish or defend a legal claim. Deleted messages may remain for a limited time in our email provider's deleted-items or backup systems under that provider's policies. Please do not include health or other sensitive information in your message. <Legal /></li>
         <li>Any reply is sent to the email address you give.</li>
         <li>Your message is not saved in your browser's storage.</li>
       </ul>
       <h2 id="future">If search processing is enabled in a future release</h2>
-      <p>This section does not describe the current release. This page will be updated before search processing is enabled. As the code is written today, enabling it would work as follows.</p>
+      <p>This release does not store your searches. If a future release stores search data, this page will state what is kept and for how long before that release goes live. This section does not describe the current release. This page will be updated before search processing is enabled. As the code is written today, enabling it would work as follows.</p>
       <ul>
         <li>The search text you submit would be stored without your identity: with the search and its results, and in a list of searched queries (the text as typed, a normalised form, request counts and timestamps). This would be used to avoid repeating the same search, to serve repeat searches from saved results and to manage search capacity.</li>
         <li>Stored search texts are not shown to other visitors. ValueScope does not suggest or display other visitors' searches.</li>
@@ -140,9 +141,15 @@ export function PrivacyPage() {
       <h2 id="retention">Retention</h2>
       <p>Not applicable to the current release, which stores no searches or counters. For a future release with search processing, retention rules for stored searches and rate-limit counters exist in the code, but they are not yet applied automatically: the scheduled clean-up currently runs in a report-only (dry-run) mode until the operator switches it on. Until then, such stored data may be kept indefinitely. <Owner /> <Legal /></p>
       <h2 id="no-tracking">No tracking</h2>
-      <p>The site sets no cookies and loads no analytics, advertising or other third-party scripts. Product images, when shown, load directly from the retailer's image server without sending this site as the referrer. Links to retailer listings open the retailer's own site, which has its own privacy policy.</p>
-      <h2 id="legal">Controller and your rights</h2>
-      <p><Owner /> <Legal /> Data controller identity, legal basis for processing, applicable law and how to make a privacy request are to be confirmed by the owner and reviewed before publication.</p>
+      <p>ValueScope's own code sets no cookies and loads no analytics, advertising or other third-party scripts. Product images, when shown, load directly from the retailer's image server without sending this site as the referrer. Links to retailer listings open the retailer's own site, which has its own privacy policy.</p>
+      <h2 id="legal">Who is responsible and your rights</h2>
+      <p>ValueScope is operated by an individual under the ValueScope name, who decides how the information described on this page is used. To ask what we hold about you, or to correct or delete a message you sent, use the <Link href="/contact">contact form</Link>. <Legal /></p>
+      <h2 id="categories">Information collected and third parties</h2>
+      <p>ValueScope can receive only the search text you submit (used to answer that request and not stored), what you type into the contact form (name if given, email address, subject and message) and the technical information that Cloudflare, which provides hosting and email delivery, processes as described above. Cloudflare handles this information. When the contact form is active, your message is also held by the email provider that hosts the operator's mailbox, under that provider's policies. If product images are shown in a future release, your browser loads them directly from the retailer's image server, which receives your IP address and the image request under its own privacy policy. <Legal /></p>
+      <h2 id="dnt">Do Not Track</h2>
+      <p>ValueScope does not track visitors across other websites, so it does not change its behaviour in response to Do Not Track signals.</p>
+      <h2 id="changes">Changes and effective date</h2>
+      <p>We will post any change on this page and update the effective date. {effectiveText("This policy")}</p>
     </Page>
   );
 }
@@ -151,13 +158,19 @@ export function TermsPage() {
   return (
     <Page title="Terms of use" lead="Please read these short draft terms before relying on ValueScope.">
       <h2 id="information">Information only</h2>
-      <p>ValueScope is for general information only. It is not medical, nutritional, dietary or purchasing advice. A ratio is arithmetic on label values, not a recommendation. <Legal /></p>
+      <p>ValueScope provides general information about nutrition labels for comparison only. It is not medical, nutritional or dietary advice and is not a substitute for advice from a qualified health professional. A ratio is arithmetic on label values, not a recommendation. <Legal /></p>
       <h2 id="accuracy">Accuracy</h2>
-      <p>Values are read automatically from label photos and may be wrong. Always check the product label and listing before relying on a number. Rankings depend on the data available at the time and may change or be incomplete. <Legal /></p>
+      <p>Values are read automatically from images of product labels and may be incomplete or wrong. They are not independently verified. ValueScope does not promise that any value, ranking or comparison is accurate, complete or current; check the product's own label before relying on it. <Legal /></p>
       <h2 id="trademarks">Names and trademarks</h2>
-      <p>Product names and trademarks belong to their owners. Listing a product on ValueScope implies no endorsement by or of its maker, and no relationship with any retailer. <Legal /></p>
+      <p>Product names, brands and trademarks belong to their owners and are used only to identify products. ValueScope is not affiliated with, endorsed by or sponsored by any manufacturer, brand or retailer, and showing a product is not an endorsement of it. <Legal /></p>
+      <h2 id="operator">Operator</h2>
+      <p>These terms apply to the ValueScope website (valuescope.shop), operated by an individual under the ValueScope name.</p>
+      <h2 id="acceptable-use">Acceptable use</h2>
+      <p>Please do not misuse the site, for example by trying to disrupt it or get around its limits, or by sending unlawful, abusive or automated messages through the contact form.</p>
+      <h2 id="effective">Effective date</h2>
+      <p>{effectiveText("These terms")}</p>
       <h2 id="liability">Liability and governing law</h2>
-      <p><Owner /> <Legal /> Operator identity, limitation of liability, governing law, acceptable use and effective date to be provided by the owner and reviewed before publication.</p>
+      <p><Owner /> <Legal /> Limitation of liability and governing law are to be provided by the owner and reviewed by counsel before publication.</p>
     </Page>
   );
 }
@@ -186,11 +199,12 @@ export function AffiliatePage() {
     <Page title="Affiliate disclosure" lead="ValueScope does not currently participate in any affiliate programme.">
       <h2 id="today">How links work today</h2>
       <p>Product pages may link to the retailer's listing so you can check details yourself. These links carry no affiliate tag, and ValueScope earns no commission or other payment from them or from any brand.</p>
+      <p>ValueScope does not take part in any affiliate program and earns nothing from links on this site.</p>
       <p>ValueScope is not affiliated with, endorsed by or sponsored by Amazon, any other retailer or any brand shown. It does not display live prices and does not use any retailer's product API.</p>
       <h2 id="rankings">Rankings are not for sale</h2>
       <p>Rankings are calculated only from label values. No payment, link or relationship affects which product ranks where.</p>
       <h2 id="future">If this changes</h2>
-      <p>If ValueScope applies to and is accepted into an affiliate programme in the future, this page will be updated before any affiliate link goes live, and the required disclosure will be shown on the site. <Owner /> <Legal /></p>
+      <p>Before any affiliate link appears, this page will be updated and a clear disclosure will appear next to the links themselves. <Legal /></p>
       <section class="inactive-template" aria-labelledby="template-title" data-active="false">
         <h3 id="template-title">Not active: to be used only after approval</h3>
         <p class="muted">The text below is a template for a possible future disclosure. It does not apply today, and ValueScope is not an Amazon Associate.</p>

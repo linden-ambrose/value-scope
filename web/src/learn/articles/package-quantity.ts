@@ -25,7 +25,7 @@ export const packageQuantity: Article = {
       id: "not-servings",
       title: "Net quantity is not the number of servings",
       blocks: [
-        { kind: "p", text: "Servings per container and net quantity are separate declarations. One tells you how many servings the manufacturer counts in the pack; the other tells you how much product is in it. For single-serving containers, FDA's guide adds that a voluntarily stated metric serving must be consistent with the net quantity of contents." },
+        { kind: "p", text: "Servings per container and net quantity are normally separate declarations (a label may state servings within the net quantity declaration instead). One tells you how many servings the manufacturer counts in the pack; the other tells you how much product is in it. For single-serving containers, FDA's guide adds that a voluntarily stated metric serving must be consistent with the net quantity of contents." },
         { kind: "p", text: "Servings per container depend on the serving size the manufacturer used, so two packs with the same net weight can list different numbers of servings." },
       ],
     },
@@ -56,7 +56,7 @@ export const packageQuantity: Article = {
           "Different sizes or flavours of the same product can have different labels and different net quantities.",
           "Multipacks and bundles may state the quantity of one unit or of the whole bundle; check which.",
           "Prices change. A price is only meaningful together with the time it was observed.",
-          "Servings per container follow the manufacturer's serving size and, for packages with variable contents, may be listed as \"varied\".",
+          "Servings per container follow the manufacturer's serving size and, for random-weight products, may be listed as \"varied\".",
         ] },
       ],
     },

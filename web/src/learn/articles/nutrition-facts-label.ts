@@ -31,7 +31,7 @@ export const nutritionFactsLabel: Article = {
       id: "nutrient-lines",
       title: "Nutrient amounts and their units",
       blocks: [
-        { kind: "p", text: "Below calories, each line names a nutrient and gives an amount per serving. Larger components such as fat, carbohydrate and protein are usually given in grams (g). Minerals such as sodium are usually in milligrams (mg), and some vitamins are in micrograms (mcg). Always read the unit next to the number: 5 mg and 5 g differ by a factor of 1,000." },
+        { kind: "p", text: "Below calories, each line names a nutrient and gives an amount per serving. Fat, carbohydrate and protein are given in grams (g). Sodium, calcium, iron and potassium are given in milligrams (mg) and vitamin D in micrograms (mcg); other vitamins and minerals use mg or mcg. Always read the unit next to the number: 5 mg and 5 g differ by a factor of 1,000." },
         { kind: "p", text: "These amounts are rounded too. For example, FDA's guide explains that protein can be expressed to the nearest whole gram, or the label can state \"less than 1 gram\". A small amount on a label is therefore an approximation, and a printed 0 g can mean \"a little, below the rounding threshold\"." },
       ],
     },
@@ -43,7 +43,7 @@ export const nutritionFactsLabel: Article = {
         { kind: "h3", id: "five-twenty", text: "The 5/20 guide" },
         { kind: "p", text: "FDA offers a quick way to read the percentages: 5% DV or less of a nutrient per serving is considered low, and 20% DV or more per serving is considered high. This is a reading aid for the label. It says whether a serving contains a little or a lot of a nutrient relative to the reference amount; it does not say whether that is right for you." },
         { kind: "h3", id: "two-thousand", text: "The 2,000-calorie reference" },
-        { kind: "p", text: "FDA states that 2,000 calories a day is used as a general guide for nutrition advice, and the %DV figures are based on it. Even the simplified label format used on some small packages must say \"Percent Daily Values are based on a 2,000 calorie diet\"." },
+        { kind: "p", text: "FDA states that 2,000 calories a day is used as a general guide for nutrition advice, and the %DV figures are based on it. The standard footnote reads, in part, \"2,000 calories a day is used for general nutrition advice.\" Some formats, such as the simplified format, do not require that footnote." },
         { kind: "example", title: "Turning grams into %DV (simplified)", steps: [
           "Suppose a hypothetical label lists 10 g of protein per serving.",
           "The protein Daily Value is 50 g.",

@@ -26,7 +26,7 @@ export const missingData: Article = {
         { kind: "ul", items: [
           "Protein can be expressed to the nearest whole gram, or the label can state \"less than 1 gram\".",
           "Fibre below 1 gram can be expressed as \"Less than 1 gram\" or \"Contains less than 1 gram\", or left off with the statement \"Not a significant source of dietary fiber\".",
-          "On supplement panels, an amount that rounds to 0% of the Daily Value is shown as \"Less than 1%\" or \"< 1%\".",
+          "On supplement panels, a nutrient that has a Daily Reference Value and whose percentage rounds to zero is shown as \"Less than 1%\" or \"< 1%\".",
         ] },
         { kind: "p", text: "None of these is a precise number. ValueScope does not turn such wording into an exact figure: depending on how the line was read, it is shown as a trace, as an approximate amount, or not used." },
       ],

@@ -250,14 +250,14 @@ describe("privacy discloses the contact form", () => {
       "delivered by email to the site operator through Cloudflare's email service",
       "Until then, the form is switched off and nothing is sent",
       "does not store your message and does not log its contents",
-      "kept in the operator's mailbox",
+      "for three months after the last substantive message",
       "Any reply is sent to the email address you give",
     ]) expect(t, s).toContain(s);
-    expect(list.querySelector(".owner-review")).not.toBeNull();
+    expect(list.querySelector(".owner-review:not(.legal-review)")).toBeNull();
     expect(list.querySelector(".legal-review")).not.toBeNull();
     const main = q<HTMLElement>(container, "main").textContent ?? "";
-    expect(main).toContain("The site is hosted on Cloudflare (Workers).");
-    expect(main).toContain("Log retention details to be confirmed");
+    expect(main).toContain("ValueScope is hosted using Cloudflare Workers.");
+    expect(main).not.toContain("Log retention details to be confirmed");
     expect(main).not.toMatch(EMAIL_LIKE);
   });
   it("affiliate ranking statement stands without a marker; the future-change paragraph keeps its markers", async () => {
@@ -265,7 +265,7 @@ describe("privacy discloses the contact form", () => {
     const p = q<HTMLElement>(container, "#rankings").nextElementSibling as HTMLElement;
     expect(p.textContent).toBe("Rankings are calculated only from label values. No payment, link or relationship affects which product ranks where.");
     const future = q<HTMLElement>(container, "#future").nextElementSibling as HTMLElement;
-    expect(future.querySelector(".owner-review")).not.toBeNull();
+    expect(future.querySelector(".owner-review:not(.legal-review)")).toBeNull();
     expect(future.querySelector(".legal-review")).not.toBeNull();
   });
 });
@@ -275,7 +275,7 @@ describe("article review flags (M36)", () => {
     const flags = ARTICLES.flatMap((a) => a.sections.flatMap((s) => s.blocks.filter((b) => b.kind === "review")));
     expect(flags).toHaveLength(0);
     const text = JSON.stringify(ARTICLES);
-    expect(text).not.toMatch(/less than 2 percent|Many labels state|tend to have similar serving sizes|Proprietary Blend/);
+    expect(text).not.toMatch(/Many labels state|tend to have similar serving sizes/);
     const ratios = JSON.stringify(ARTICLES.find((a) => a.sections.some((s) => s.id === "epa-dha")));
     expect(ratios).not.toMatch(/usually in milligrams|usually listed in grams/);
   });

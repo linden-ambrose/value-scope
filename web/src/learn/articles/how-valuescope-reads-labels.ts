@@ -23,7 +23,7 @@ export const howValueScopeReadsLabels: Article = {
       title: "Reading the photo",
       blocks: [
         { kind: "p", text: "Label photos are read by optical character recognition (OCR), which turns the picture into text. ValueScope then looks for the panel heading, the serving information and each nutrient line with its amount and unit." },
-        { kind: "p", text: "OCR is useful but imperfect. It can misread a digit (8 for 3), drop a decimal point or confuse units such as mg and mcg. Labels themselves also vary: small packages may use a simplified format, some packages have two columns, single-serving containers may omit servings per container, and some nutrients may be left off. Every one of these variations is a chance for a reading to go wrong." },
+        { kind: "p", text: "OCR is useful but imperfect. It can misread a digit (8 for 3), drop a decimal point or confuse units such as mg and mcg. Labels themselves also vary: some foods use a simplified format, some packages have two columns, single-serving containers may omit servings per container, and some nutrients may be left off. Every one of these variations is a chance for a reading to go wrong." },
         { kind: "note", text: "Because of this, every value ValueScope reads from a label is marked \"Unverified (read from label image)\". ValueScope never labels these values as verified." },
       ],
     },

@@ -10,3 +10,4 @@ declare module "node:os" { export function tmpdir(): string; }
 declare module "node:path" { export function join(...parts: string[]): string; }
 interface ImportMeta { readonly dirname: string }
 declare module "node:url" { export function fileURLToPath(url: URL | string): string; }
+declare module "node:crypto" { export function createHash(alg: string): { update(data: string): { digest(enc: "hex"): string } }; }

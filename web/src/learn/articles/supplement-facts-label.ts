@@ -31,7 +31,7 @@ export const supplementFactsLabel: Article = {
       title: "Amount per serving and % Daily Value",
       blocks: [
         { kind: "p", text: "Each dietary ingredient is listed with its amount per serving. Vitamins and minerals use the units set out for nutrition labels; FDA's guide gives vitamin C in milligrams as an example. The article on vitamin and mineral units explains the less familiar ones such as mcg RAE and mcg DFE." },
-        { kind: "p", text: "Where a Daily Value exists, the panel also shows a percentage. When an amount rounds to 0% of the Daily Value, FDA's guide says it is shown as \"Less than 1%\" (or \"< 1%\") rather than as zero." },
+        { kind: "p", text: "Where a Daily Value exists, the panel also shows a percentage. For nutrients that have a Daily Reference Value, such as total carbohydrate or dietary fiber, an amount so small that its percentage rounds to zero is shown as \"Less than 1%\" or \"< 1%\". A vitamin or mineral present at under 2 percent of its reference intake is generally not listed at all." },
         { kind: "h3", id: "no-dv", text: "Ingredients with no Daily Value" },
         { kind: "p", text: "Some dietary ingredients have no Daily Value at all. These are marked with a symbol that refers to a footnote reading \"Daily Value Not Established\". For those lines, the amount is the only number you can compare; there is no percentage to read." },
       ],
@@ -40,7 +40,7 @@ export const supplementFactsLabel: Article = {
       id: "blends",
       title: "Blends",
       blocks: [
-        { kind: "p", text: "Some products group several ingredients into a blend. According to FDA's guide, a blend must be identified as a blend on the panel. Check whether the panel gives an amount for each ingredient inside the blend; if it does not, those ingredients cannot be compared one by one." },
+        { kind: "p", text: "Some products group several ingredients into a blend. A blend must be identified by the term \"Proprietary Blend\" or another appropriately descriptive term or fanciful name. The panel shows one total weight for the blend's other dietary ingredients, and lists those ingredients in descending order of predominance by weight, so their individual amounts are often not shown. Ingredients that have a Daily Value are listed separately with their own weights. Check whether the panel gives an amount for each ingredient inside the blend; if it does not, those ingredients cannot be compared one by one." },
       ],
     },
     {

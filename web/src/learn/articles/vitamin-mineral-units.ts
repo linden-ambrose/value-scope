@@ -24,7 +24,7 @@ export const vitaminMineralUnits: Article = {
           ["mg NE", "milligrams of niacin equivalents (niacin)"],
           ["IU", "international units"],
         ] },
-        { kind: "p", text: "The plain mass units are related by factors of 1,000: 1 g = 1,000 mg and 1 mg = 1,000 mcg. Supplement panels use the same units as nutrition labels; FDA's supplement guide says the units must match those set for nutrition labeling and gives vitamin C in milligrams as an example." },
+        { kind: "p", text: "The plain mass units are related by factors of 1,000: 1 g = 1,000 mg and 1 mg = 1,000 mcg. Supplement Facts amounts for vitamins and minerals use the units set for nutrition labeling in 21 CFR 101.9(c)(8)(iv); FDA's supplement guide gives vitamin C in milligrams as an example." },
       ],
     },
     {

@@ -1,7 +1,7 @@
 # M10 staging evidence (Cloudflare Free account, staging only)
 
 Date of observations: 2026-10-13 (UTC). Environment: the owner's Cloudflare Workers **Free** plan, staging resources only,
-hostname `valuescope-staging.lindenaltacc.workers.dev` (the account's existing workers.dev subdomain). No custom domain,
+hostname `valuescope-staging.<account-subdomain>.workers.dev` (the account's existing workers.dev subdomain). No custom domain,
 no production resources. Account identifiers, credentials, admin token and salt are intentionally omitted.
 
 Status vocabulary: **observed (edge)** = seen against the real staging Worker; **local** = proven only by local tests or
