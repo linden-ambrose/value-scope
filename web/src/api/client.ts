@@ -2,7 +2,7 @@
 // no custom auth headers. ETag cache is in-memory, per client instance, keyed by the exact request URL.
 import type {
   ApiClient, ApiError, ApiOutcome, CreateSearchResponse, GetProductResponse, GetSearchOptions, GetSearchResponse,
-  MetricRankingQuery, MetricRankingResponse, MetricRegistryResponse, RecentQueriesResponse, SearchNutrientsResponse,
+  MetricRankingQuery, MetricRankingResponse, MetricRegistryResponse, SearchNutrientsResponse,
 } from "../types";
 
 export interface ApiClientOptions {
@@ -88,9 +88,6 @@ function isProductBody(v: unknown): boolean {
     (v.nutrients === undefined || (Array.isArray(v.nutrients) && v.nutrients.every(isNutrientView))) &&
     (v.label === undefined || isLabelView(v.label));
 }
-function isRecentBody(v: unknown): boolean {
-  return isObj(v) && Array.isArray(v.queries) && v.queries.every((q) => isObj(q) && isStr(q.query));
-}
 function isApiErrorBody(v: unknown): v is ApiError {
   if (!isObj(v) || !isObj(v.error)) return false;
   const e = v.error;
@@ -142,8 +139,11 @@ function isMetricRankingBody(v: unknown): boolean {
     Array.isArray(v.notices) && v.notices.every((n) => isObj(n) && isStr(n.code) && isStr(n.message));
 }
 
+const isCount = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x) && x >= 0;
 function isSearchNutrientsBody(v: unknown): boolean {
-  return isObj(v) && isStr(v.searchId) && isNum(v.totalProducts) && isNum(v.eligibleProducts) &&
+  return isObj(v) && isStr(v.searchId) && isCount(v.totalProducts) && isCount(v.eligibleProducts) &&
+    isCount(v.consideredProducts) && isBool(v.truncated) &&
+    v.consideredProducts <= v.totalProducts && v.eligibleProducts <= v.consideredProducts &&
     Array.isArray(v.nutrients) && v.nutrients.every((n) => isObj(n) && isStr(n.key) && OPERAND_KEY_RE.test(n.key) && isNum(n.products));
 }
 const NUTRIENT_STATES = ["present", "zero", "trace", "unavailable", "invalid", "unmapped"];
@@ -298,9 +298,6 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
     async getProduct(productId, signal) {
       if (!PRODUCT_ID_RE.test(productId) || productId.length > 160) return { kind: "network_error", reason: "bad_response" };
       return plain<GetProductResponse>("GET", `/api/products/${encodeURIComponent(productId)}`, undefined, isProductBody, signal);
-    },
-    recentQueries(signal) {
-      return plain<RecentQueriesResponse>("GET", "/api/recent-queries", undefined, isRecentBody, signal);
     },
     getMetricRegistry(signal) {
       return plain<MetricRegistryResponse>("GET", "/api/metrics/registry", undefined, isRegistryBody, signal);

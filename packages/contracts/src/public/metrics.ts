@@ -113,7 +113,11 @@ export interface SearchNutrientAvailability {
 export interface SearchNutrientsResponse {
   readonly searchId: SearchId;
   readonly totalProducts: number; // products in the search
-  readonly eligibleProducts: number; // of those, label-eligible (label_usable passing the gate)
+  readonly eligibleProducts: number; // of the CONSIDERED products, label-eligible (label_usable passing the gate)
+  /** M34 (additive): products considered, which is the exact population the metrics route ranks (same order and cap). */
+  readonly consideredProducts: number;
+  /** M34 (additive): true when totalProducts exceeds the cap, so availability (like ranking) covers only the considered products. */
+  readonly truncated: boolean;
   readonly nutrients: readonly SearchNutrientAvailability[]; // products > 0 only; sorted by products desc, then key asc
 }
 

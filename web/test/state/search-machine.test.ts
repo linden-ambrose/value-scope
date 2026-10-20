@@ -40,7 +40,6 @@ function fakeClient() {
     createSearch: (_b, signal) => mk(creates, undefined, signal) as Promise<ApiOutcome<CreateSearchResponse>>,
     getSearch: (id, _o, signal) => mk(gets, id, signal) as Promise<ApiOutcome<GetSearchResponse>>,
     getProduct: () => { throw new Error("unused"); },
-    recentQueries: () => { throw new Error("unused"); },
   };
   return { client, creates, gets };
 }

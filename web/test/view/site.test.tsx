@@ -50,7 +50,10 @@ describe("routes (A2)", () => {
       expect(document.head.querySelector('meta[name="robots"]')?.getAttribute("content")).toContain("noindex");
     } else {
       expect(canonical).toBe(CANONICAL_ORIGIN + new URL(path, "https://x").pathname);
-      expect(document.head.querySelector('meta[name="robots"]')).toBeNull();
+      // M34: search, compare and product pages are noindex; content pages are indexable.
+      const robots = document.head.querySelector('meta[name="robots"]')?.getAttribute("content") ?? null;
+      if (["search", "compare", "product"].includes(name)) expect(robots).toContain("noindex");
+      else expect(robots).toBeNull();
     }
   });
 
@@ -122,7 +125,14 @@ describe("routes (A2)", () => {
     for (const p of ["/", "/about", "/methodology", "/learn", "/affiliate-disclosure", "/privacy", "/terms", "/contact"]) {
       const { container } = await at(p);
       const t = container.textContent ?? "";
-      expect(t).not.toMatch(/Associates? (program|approved)|approved by Amazon|Product Advertising API|as an Amazon Associate/i);
+      expect(t).not.toMatch(/Associates? (program|approved)|approved by Amazon|Product Advertising API/i);
+      // M34: the Amazon phrase may appear ONLY inside the inactive future template on the affiliate page.
+      const outside = [...container.querySelectorAll("main")].map((m) => {
+        const c = m.cloneNode(true) as HTMLElement;
+        c.querySelectorAll(".inactive-template").forEach((x) => x.remove());
+        return c.textContent ?? "";
+      }).join(" ");
+      expect(outside).not.toMatch(/as an Amazon Associate/i);
       expect(t).not.toMatch(/ValueSight/);
     }
     const m = await at("/methodology");

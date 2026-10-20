@@ -8,7 +8,7 @@ import { buildHttpDeps, type HttpAppDeps } from "../../../src/http/app-deps";
 import { handleRequest } from "../../../src/http/index";
 import type { Env } from "../../../src/index";
 import { adminHarness, json } from "./admin-fixtures";
-import { BASE, openPeriod, resetDb, rows, T0 } from "./http-fixtures";
+import { BASE, openPeriod, resetDb, rows, seedSearch, T0 } from "./http-fixtures";
 
 // Short canaries with no secret-looking shape: only the explicit secret list (not the generic redaction patterns) can hide them.
 const TOK = "tok-CANARY-42ab";
@@ -68,10 +68,11 @@ describe("secret scrubbing (app/compose rawSecrets: ADMIN_TOKEN, IP_HASH_SALT)",
     expect(await call(ok, "/api/admin/stats", `Bearer ${TOK}x`)).toBeGreaterThanOrEqual(401); // wrong token (contains the real one)
     expect(await call(ok, "/api/admin/stats", `Bearer wrong-${SALT}`)).toBeGreaterThanOrEqual(401);
     const broken = prodDeps(records, throwingDb());
-    expect(await call(broken, "/api/recent-queries")).toBeGreaterThanOrEqual(500);
+    expect(await call(broken, "/api/searches/srch_aaaaaaaaaaaaaaaaaaaa")).toBeGreaterThanOrEqual(500);
     expect(await call(broken, "/api/admin/budget", `Bearer ${TOK}`)).toBeGreaterThanOrEqual(500);
-    const five = prodDeps(records, undefined, { readRepo: { listRecentQueries: () => Promise.reject(new Error(`boom ${TOK} ${SALT}`)) } as never });
-    expect(await call(five, "/api/recent-queries")).toBe(500);
+    const five = prodDeps(records, undefined, { readRepo: { readPublicJob: () => Promise.reject(new Error(`boom ${TOK} ${SALT}`)) } as never });
+    const sid = await seedSearch({ query: "boom", status: "queued", asOf: null });
+    expect(await call(five, `/api/searches/${sid}`)).toBe(500);
     expectClean(JSON.stringify(records), ...bodies);
   });
 });

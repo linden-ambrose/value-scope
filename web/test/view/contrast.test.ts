@@ -27,9 +27,11 @@ const PAIRS: Array<[string, string]> = [
   ["text", "bg"], ["text", "surface"], ["text", "surface-2"], ["muted", "bg"], ["muted", "surface"], ["muted", "surface-2"],
   ["on-accent", "teal"], ["on-accent", "green"], ["on-accent", "lime"], ["on-accent", "yellow"], ["on-accent", "gold"],
   ["warn", "surface"], ["danger", "surface"], ["wordmark-value", "bg"],
+  // M34 editorial: truncated note (warn on page), draft badge (on-accent on gold, above), toc / review / template (text and muted on surface-2).
+  ["warn", "bg"], ["warn", "surface-2"],
 ];
 // Non-text UI (>= 3:1): input borders, focus ring, selected/badge fills against the page.
-const UI_PAIRS: Array<[string, string]> = [["border", "surface"], ["border", "bg"], ["focus", "bg"], ["focus", "surface"], ["teal", "bg"], ["wordmark-scope", "bg"]];
+const UI_PAIRS: Array<[string, string]> = [["border", "surface"], ["border", "bg"], ["border", "surface-2"], ["focus", "bg"], ["focus", "surface"], ["teal", "bg"], ["wordmark-scope", "bg"]];
 
 describe("colour tokens meet WCAG AA text contrast (4.5:1)", () => {
   it("ratio helper sanity", () => {

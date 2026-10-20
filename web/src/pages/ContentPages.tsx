@@ -1,132 +1,197 @@
-// Trust content. Plain, honest and short. Owner-dependent legal/contact details are marked [OWNER REVIEW]; nothing here claims
-// Amazon Associates approval, API access, credentials, endorsements or citations.
+// Trust content (M34 editorial drafts). Describes ONLY what the code does today. Owner-dependent details are marked
+// [OWNER REVIEW] and legal clauses [LEGAL REVIEW]; nothing claims Amazon affiliation, approval, live prices, API access,
+// credentials, endorsements, identities, addresses or partnerships.
 import type { ComponentChildren } from "preact";
+import type { MetricReasonCode } from "@valuescope/contracts";
 import { Link } from "../site/router";
+import { Breadcrumbs, DraftStatus } from "../site/editorial";
 
-function Page(props: { title: string; lead?: string; children: ComponentChildren }) {
+export const TRUST_UPDATED = "2026-10-20";
+
+function Page(props: { title: string; lead?: string; crumb?: string; children: ComponentChildren }) {
   return (
     <article class="page prose">
+      <Breadcrumbs trail={[{ href: "/", text: "Home" }, { text: props.crumb ?? props.title }]} />
       <h1 class="page-title" tabIndex={-1}>{props.title}</h1>
       {props.lead !== undefined ? <p class="lead">{props.lead}</p> : null}
+      <DraftStatus updated={TRUST_UPDATED} label="Editorial draft, pending owner review" />
       {props.children}
     </article>
   );
 }
-const Owner = () => <strong class="owner-review">[OWNER REVIEW]</strong>;
+export const Owner = () => <strong class="owner-review">[OWNER REVIEW]</strong>;
+export const Legal = () => <strong class="owner-review legal-review">[LEGAL REVIEW]</strong>;
 
-export function LearnPage() {
-  return (
-    <Page title="Learn about nutrient ratios" lead="A ratio divides one nutrient by another, so you can compare products on the balance you care about.">
-      <h2>What a ratio tells you</h2>
-      <p>Magnesium per sodium, for example, is milligrams of magnesium divided by milligrams of sodium in the same serving. A higher value means more magnesium for each milligram of sodium. Whether higher or lower is better depends on your goal, so you can reverse the order.</p>
-      <h2>Serving bases</h2>
-      <p>Labels state amounts per serving, per 100 g or per 100 ml. A ratio of two nutrients from the same label uses that label's own basis, so the serving size cancels out. We never convert one product's basis into another's; when bases differ in a comparison, we flag it.</p>
-      <h2>Missing is not zero</h2>
-      <p>If a nutrient is not on a label, or could not be read, the product is not ranked for ratios that need it. A printed zero is a real zero; a missing value is shown as missing.</p>
-      <h2>Label readings can be wrong</h2>
-      <p>Values are read from label photos by text recognition (OCR). That can misread a digit or a unit, so every value is marked unverified. Check the physical label before relying on a number.</p>
-      <p><Link href="/methodology">See the full methodology</Link></p>
-    </Page>
-  );
-}
+/** Plain-words explanation of every existing MetricReasonCode (codes unchanged; shown on Methodology). */
+export const REASON_EXPLAINED: Readonly<Record<MetricReasonCode, string>> = {
+  no_nutrition_match: "No usable Nutrition Facts or Supplement Facts label is stored for the product (none was found, or it could not be read reliably). Database records do not count.",
+  nutrition_pending: "Nutrition data for the product is not ready yet. This is not a zero.",
+  missing_numerator: "The label has no usable value for the top nutrient of the ratio: it is not on the label, could not be read, failed a plausibility check, or is only a trace (for example \"less than 1 g\"), which is not an exact amount.",
+  missing_denominator: "The label has no usable value for the bottom nutrient of the ratio, for the same reasons (including trace amounts).",
+  zero_denominator: "The bottom nutrient is printed as zero, and a ratio cannot divide by zero.",
+  incompatible_basis: "The two values are not on one comparable basis (for example, the label does not say what amount they refer to, or weight and volume would have to be mixed).",
+  incomparable_currency: "A price is in a different currency. ValueScope does not convert currencies. (Price ratios are not available today.)",
+  price_unavailable: "No usable current price exists for the product. (Price ratios are not available today.)",
+  package_quantity_unverified: "The ratio needs a package size, and package sizes read from label photos are not confirmed, so none is used.",
+  unverifiable: "The ratio needs a confirmed link between the label and a purchasable offer, such as a price. No such link exists yet.",
+  invalid_input: "The stored data for the product could not be used safely.",
+};
+
+const NOT_YET: readonly string[] = [
+  "Rank by price, such as protein per unit of currency. No label is yet linked to a specific purchasable offer with a current price.",
+  "Show live prices, price history, price tracking or price alerts.",
+  "Calculate whole-package totals or per-unit prices from label photos (package quantities read this way are not confirmed).",
+  "Confirm label values. Every value is an unverified reading of a label photo.",
+  "Filter by product form, dietary attributes or price.",
+  "Convert international units (IU) into weights, or convert currencies.",
+  "Give medical, dietary or purchasing advice.",
+  "Take part in any affiliate programme or earn commission from links.",
+];
 
 export function AboutPage() {
   return (
-    <Page title="About ValueScope" lead="ValueScope ranks products by nutrient ratios using values read from their Nutrition Facts labels.">
-      <p>It is an informational comparison tool. It does not give medical or dietary advice, and it does not sell anything.</p>
-      <h2>What works today</h2>
+    <Page title="About ValueScope" crumb="About" lead="ValueScope ranks products by nutrient ratios using values read from their own Nutrition Facts or Supplement Facts labels.">
+      <p>It is an informational comparison tool. It does the arithmetic of dividing one label value by another and shows its working. It does not give medical or dietary advice, and a ratio is not a recommendation.</p>
+      <h2 id="today">What ValueScope does today</h2>
       <ul>
-        <li>Searching products and ranking them by any ratio of two tracked nutrients.</li>
-        <li>Product pages that show every nutrient read from a label, with its provenance and warnings.</li>
-        <li>Side-by-side comparison of up to four products from one search.</li>
+        <li>Searches products and ranks them by a ratio of any two tracked nutrients, such as magnesium per sodium.</li>
+        <li>Ranks only products whose own label photo was read and passed checks; every value is marked unverified.</li>
+        <li>Lists every product that could not be ranked, with the reason.</li>
+        <li>Shows product pages with each nutrient read from the label, its state (amount, zero, trace, not on the label or unreadable) and any warnings.</li>
+        <li>Compares up to four products from one search side by side.</li>
+        <li>Explains labels and ratios in the <Link href="/learn">Learn</Link> guides.</li>
       </ul>
-      <h2>What does not work yet</h2>
-      <ul>
-        <li>Price-based ratios (for example protein per dollar): prices are not yet linked to the labels we read.</li>
-        <li>Filters for product form, dietary attributes and price.</li>
+      <h2 id="not-yet">What ValueScope does not do yet</h2>
+      <ul class="not-yet">
+        {NOT_YET.map((t) => <li key={t}>{t}</li>)}
       </ul>
       <p>The public catalog may be empty until authorised product data exists.</p>
-      <p>Who runs ValueScope: <Owner /> owner name and details to be added.</p>
+      <h2 id="who">Who runs ValueScope</h2>
+      <p><Owner /> Operator name, location and responsible contact to be added by the owner. No details are published yet.</p>
+      <p>ValueScope is not affiliated with, endorsed by or sponsored by Amazon, any other retailer, or any brand shown.</p>
     </Page>
   );
 }
 
 export function MethodologyPage() {
   return (
-    <Page title="Methodology" lead="How ValueScope decides what can be ranked, and what the numbers mean.">
-      <h2>Label-first eligibility</h2>
-      <p>A product can be ranked only when a Nutrition Facts label image for it was read successfully and passed our checks. Nutrition records from general food databases are not used for ranking, and they do not count towards the "available in this search" hints.</p>
-      <h2>OCR uncertainty</h2>
-      <p>Label values come from automatic text recognition of label photos. Each value is marked "unverified (read from label image)". Values that look implausible for the serving size are discarded rather than guessed. Notes about possible variant differences (for example a different flavour on the label) are shown as warnings.</p>
-      <h2>Serving bases</h2>
-      <p>Both nutrients of a ratio come from the same label and the same basis (per serving, per 100 g or per 100 ml). Package totals are not calculated from label images, because package quantities read this way are not verified.</p>
-      <h2>Missing data</h2>
-      <p>A missing or unreadable value is never treated as zero. Products that lack either nutrient, or whose bottom nutrient is zero, are listed as "could not be ranked" with the reason.</p>
-      <h2>Ranking</h2>
-      <p>ValueScope calculates every ratio and its rank in one place. The pages show those results exactly as calculated; filters only hide results outside a range you choose, and never recalculate anything.</p>
-      <h2>Limits</h2>
+    <Page title="Methodology" lead="How ValueScope decides what can be ranked, how the numbers are calculated and what they do not mean.">
+      <h2 id="label-first">Label-first eligibility</h2>
+      <p>A product can be ranked only when a photo of its own Nutrition Facts or Supplement Facts label was read successfully and passed the checks below. Nutrition records from general food databases (a government nutrient database or a community food database) are never used for ranking, and they do not count towards the "with label data" hints in the nutrient selector.</p>
+      <h2 id="ocr">OCR uncertainty</h2>
+      <p>Label values come from automatic text recognition (OCR) of label photos. Each value is marked "Unverified (read from label image)". A label is not used when its text was read with low confidence, no panel was found, its serving basis is unclear, more than one panel could not be told apart, or no nutrient could be read safely. Single values that are implausible for the serving (for example, a nutrient heavier than the serving it is in) are discarded rather than guessed.</p>
+      <p>If a label appears to show a different flavour or net weight from the product listing, a warning is shown on the product page. These warnings do not block ranking.</p>
+      <h2 id="bases">Serving bases</h2>
+      <p>Both nutrients of a ratio come from the same label and the same basis (per serving, per 100 g or per 100 ml), so the serving size cancels out. A per-serving label is used only when its serving is a weight, a volume or a count of units. One product's basis is never converted into another's. Package totals are not calculated from label photos, because package quantities read this way are not confirmed.</p>
+      <h2 id="missing-data">Missing data</h2>
+      <p>A missing or unreadable value is never treated as zero. A printed zero stays zero. Products that cannot be ranked are listed as "could not be ranked", with one or more of these reasons:</p>
+      <dl class="reason-list">
+        {(Object.keys(REASON_EXPLAINED) as MetricReasonCode[]).map((code) => (
+          <div key={code} class="reason-item" data-reason={code}>
+            <dt><code>{code}</code></dt>
+            <dd>{REASON_EXPLAINED[code]}</dd>
+          </div>
+        ))}
+      </dl>
+      <h2 id="ranking">Ranking</h2>
+      <p>ValueScope calculates every ratio and its rank in one place, on its server. The pages show those results exactly as calculated; filters only hide results outside a range you choose, and table sorting only reorders rows. Nothing is recalculated in your browser. A ratio is arithmetic on label values: it is not a recommendation, and higher is not automatically better.</p>
+      <h2 id="limits">Limits</h2>
       <ul>
         <li>Price metrics are unavailable until prices can be linked to a specific labelled product.</li>
-        <li>At most the first 100 products of a search are considered for one ranking.</li>
+        <li>At most the first 100 products of a search are considered for one ranking, and the nutrient hints cover the same products. The page says so when a search has more.</li>
         <li>A label photo may show an older formula or a different variant than the one on sale.</li>
         <li>The public catalog may be empty until authorised product data exists.</li>
+        <li>ValueScope is not medical advice.</li>
       </ul>
+      <p>More background: <Link href="/learn/how-valuescope-reads-labels">How ValueScope reads labels</Link>.</p>
     </Page>
   );
 }
 
 export function PrivacyPage() {
   return (
-    <Page title="Privacy" lead="ValueScope is designed to need very little about you.">
-      <h2>In your browser</h2>
-      <p>The nutrients you used recently are kept in your browser's local storage so they can be offered first. They never leave your device, and you can clear them by clearing site data.</p>
-      <h2>On our systems</h2>
-      <p>Search queries are stored without your identity so repeat searches can be served quickly and recent searches can be suggested. Requests are rate limited, which may involve short-lived technical data such as a hashed network address.</p>
-      <h2>No tracking</h2>
-      <p>The site sets no advertising or analytics cookies and loads no third-party trackers. Product images, when shown, load directly from the retailer's image server without sending this site as the referrer.</p>
-      <p><Owner /> Data controller identity, retention periods, legal basis and contact for privacy requests to be confirmed by the owner.</p>
+    <Page title="Privacy" lead="ValueScope is designed to need very little about you. This draft describes what the site and its server actually do today.">
+      <h2 id="browser">In your browser</h2>
+      <p>The nutrients you chose recently are kept only in this browser's local storage, so they can be listed first in the nutrient selector. They are not sent to ValueScope's server, and you can remove them by clearing this site's data in your browser.</p>
+      <h2 id="servers">On ValueScope's server</h2>
+      <ul>
+        <li>ValueScope has no accounts and asks for no name or email.</li>
+        <li>The search text you submit is stored without your identity: with the search and its results, and in a list of searched queries (the text as typed, a normalised form, request counts and timestamps). This is used to avoid repeating the same search, to serve repeat searches from saved results and to manage search capacity.</li>
+        <li>Stored search texts are not shown to other visitors. ValueScope does not suggest or display other visitors' searches.</li>
+        <li>Requests are rate limited with daily counters keyed by a one-way hash of your network address (for IPv6, of its network prefix). The hash is keyed with a secret salt when the operator has configured one; otherwise it is a plain, unsalted SHA-256 hash. <Owner /></li>
+        <li>Ordinary request logs may be created by the hosting provider. <Owner /> Hosting provider details and log retention to be confirmed.</li>
+      </ul>
+      <h2 id="retention">Retention</h2>
+      <p>Retention rules for stored searches and rate-limit counters exist in the code, but they are not yet applied automatically: the scheduled clean-up currently runs in a report-only (dry-run) mode until the operator switches it on. Until then, stored data may be kept indefinitely. <Owner /> <Legal /></p>
+      <h2 id="no-tracking">No tracking</h2>
+      <p>The site sets no cookies and loads no analytics, advertising or other third-party scripts. Product images, when shown, load directly from the retailer's image server without sending this site as the referrer. Links to retailer listings open the retailer's own site, which has its own privacy policy.</p>
+      <h2 id="legal">Controller and your rights</h2>
+      <p><Owner /> <Legal /> Data controller identity, legal basis for processing, applicable law and how to make a privacy request are to be confirmed by the owner and reviewed before publication.</p>
     </Page>
   );
 }
 
 export function TermsPage() {
   return (
-    <Page title="Terms of use" lead="Please read these short terms before relying on ValueScope.">
-      <ul>
-        <li>ValueScope is for general information only. It is not medical, nutritional or purchasing advice.</li>
-        <li>Values are read automatically from label images and may be wrong. Always check the product label and listing.</li>
-        <li>Rankings depend on the data available at the time and may change or be incomplete.</li>
-        <li>Product names and trademarks belong to their owners. Listing on ValueScope implies no endorsement.</li>
-      </ul>
-      <p><Owner /> Governing law, liability limits, operator identity and effective date to be provided by the owner.</p>
+    <Page title="Terms of use" lead="Please read these short draft terms before relying on ValueScope.">
+      <h2 id="information">Information only</h2>
+      <p>ValueScope is for general information only. It is not medical, nutritional, dietary or purchasing advice. A ratio is arithmetic on label values, not a recommendation. <Legal /></p>
+      <h2 id="accuracy">Accuracy</h2>
+      <p>Values are read automatically from label photos and may be wrong. Always check the product label and listing before relying on a number. Rankings depend on the data available at the time and may change or be incomplete. <Legal /></p>
+      <h2 id="trademarks">Names and trademarks</h2>
+      <p>Product names and trademarks belong to their owners. Listing a product on ValueScope implies no endorsement by or of its maker, and no relationship with any retailer. <Legal /></p>
+      <h2 id="liability">Liability and governing law</h2>
+      <p><Owner /> <Legal /> Operator identity, limitation of liability, governing law, acceptable use and effective date to be provided by the owner and reviewed before publication.</p>
     </Page>
   );
 }
 
 export function ContactPage() {
   return (
-    <Page title="Contact" lead="Questions, corrections or a label that was read wrongly? We would like to hear about it.">
-      <p><Owner /> Contact email or form to be added by the owner. No contact address is published yet.</p>
-      <p>When reporting a wrong value, please include the product page link and the nutrient that looks wrong.</p>
+    <Page title="Contact" lead="Questions, corrections or a label that was read wrongly? This page will list how to reach ValueScope.">
+      <p><Owner /> A contact email or form is to be added by the owner. No contact address is published yet.</p>
+      <h2 id="reporting">When reporting a wrong value</h2>
+      <ul>
+        <li>The product page link.</li>
+        <li>The nutrient that looks wrong and the value printed on the physical label.</li>
+        <li>Whether the label you have shows a different flavour, size or formula.</li>
+      </ul>
+      <p>Please do not send health information; ValueScope cannot give medical or dietary advice.</p>
     </Page>
   );
 }
 
+/** The Amazon Operating Agreement disclosure phrase (m34-sources B4). NOT ACTIVE: shown only inside the inactive template. */
+export const ASSOCIATES_TEMPLATE_PHRASE = "As an Amazon Associate I earn from qualifying purchases.";
+
 export function AffiliatePage() {
   return (
-    <Page title="Affiliate disclosure" lead="How links to retailers work on ValueScope.">
-      <p>Product pages may link to the retailer's listing so you can check details yourself. These links currently carry no affiliate tag, and ValueScope does not earn a commission from them.</p>
-      <p>ValueScope is not affiliated with, endorsed by or sponsored by any retailer or brand shown.</p>
-      <p>If affiliate links are added in the future, this page and the links themselves will say so before that happens, and rankings will not depend on them.</p>
-      <p><Owner /> Confirm the affiliate status and wording before publishing.</p>
+    <Page title="Affiliate disclosure" lead="ValueScope does not currently participate in any affiliate programme.">
+      <h2 id="today">How links work today</h2>
+      <p>Product pages may link to the retailer's listing so you can check details yourself. These links carry no affiliate tag, and ValueScope earns no commission or other payment from them or from any brand.</p>
+      <p>ValueScope is not affiliated with, endorsed by or sponsored by Amazon, any other retailer or any brand shown. It does not display live prices and does not use any retailer's product API.</p>
+      <h2 id="rankings">Rankings are not for sale</h2>
+      <p>Rankings are calculated only from label values. No payment, link or relationship affects which product ranks where. <Owner /></p>
+      <h2 id="future">If this changes</h2>
+      <p>If ValueScope applies to and is accepted into an affiliate programme in the future, this page will be updated before any affiliate link goes live, and the required disclosure will be shown on the site. <Owner /> <Legal /></p>
+      <section class="inactive-template" aria-labelledby="template-title" data-active="false">
+        <h3 id="template-title">Not active: to be used only after approval</h3>
+        <p class="muted">The text below is a template for a possible future disclosure. It does not apply today, and ValueScope is not an Amazon Associate.</p>
+        <blockquote class="template-text">
+          <p>{`Template (inactive): "${ASSOCIATES_TEMPLATE_PHRASE}"`}</p>
+        </blockquote>
+        <p class="hint"><Owner /> <Legal /> Use only after written approval, and confirm current programme wording and placement rules first.</p>
+      </section>
     </Page>
   );
 }
 
 export function NotFoundPage() {
   return (
-    <Page title="Page not found" lead="We could not find that page.">
-      <p><Link href="/">Go to the home page</Link> or <Link href="/search">start a search</Link>.</p>
-    </Page>
+    <article class="page prose">
+      <h1 class="page-title" tabIndex={-1}>Page not found</h1>
+      <p class="lead">We could not find that page.</p>
+      <p><Link href="/">Go to the home page</Link>, <Link href="/learn">browse the Learn guides</Link> or <Link href="/search">start a search</Link>.</p>
+    </article>
   );
 }

@@ -5,7 +5,7 @@ import { parseProductId, parseSearchId } from "../api/validate";
 import type { HandlerResult } from "./contracts";
 import { handleAdmin } from "./handlers-admin";
 import { handleMetricRegistry, handleSearchMetrics, handleSearchNutrients } from "./handlers-metrics";
-import { handleCreateSearch, handleGetProduct, handleGetSearch, handleHealth, handleRecentQueries, type Ctx } from "./handlers-public";
+import { handleCreateSearch, handleGetProduct, handleGetSearch, handleHealth, type Ctx } from "./handlers-public";
 import { errorResult } from "./headers";
 
 export type Routed = { readonly kind: "result"; readonly result: HandlerResult } | { readonly kind: "response"; readonly response: Response };
@@ -34,7 +34,6 @@ export async function route(request: Request, ctx: Ctx): Promise<Routed> {
     return { kind: "response", response: await handleAdmin(request, { deps: ctx.deps, requestId: ctx.requestId, now: ctx.now }) };
   }
   if (path === "/api/health") return m === "GET" ? result(handleHealth(ctx)) : methodNotAllowed(ctx, ["GET"]);
-  if (path === "/api/recent-queries") return m === "GET" ? result(await handleRecentQueries(ctx)) : methodNotAllowed(ctx, ["GET"]);
   if (path === "/api/searches") return m === "POST" ? result(await handleCreateSearch(ctx, request)) : methodNotAllowed(ctx, ["POST"]);
 
   if (path === "/api/metrics/registry") return m === "GET" ? result(handleMetricRegistry(ctx, request)) : methodNotAllowed(ctx, ["GET"]);

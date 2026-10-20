@@ -1,12 +1,15 @@
+// Capacity notice. Shows why new searches cannot fetch fresh data, when capacity resets (if known) and what the visitor can
+// still do. It NEVER renders other searches: the public recent-search suggestions feature was removed (M34 user decision), so
+// CapacityNotice.suggestions is ignored even if a response wrongly contains entries.
 import type { CapacityNotice } from "@valuescope/contracts";
 import { capacityReasonText, capacityResetText } from "../lib";
+import { Link } from "../site/router";
 import { useFocusOnMount } from "./focus";
 
 export function CapacityPanel(props: {
   readonly capacity: CapacityNotice | null;
   readonly message?: string | null | undefined;
   readonly nowMs: number;
-  readonly onPick: (query: string) => void;
   /** Blocking panel (no new search possible) takes focus; the inline notice does not. */
   readonly focus?: boolean;
 }) {
@@ -21,18 +24,10 @@ export function CapacityPanel(props: {
       {c !== null ? <p>{capacityReasonText(c.reason)}</p> : <p>New searches cannot fetch fresh data right now.</p>}
       {props.message ? <p>{props.message}</p> : null}
       {reset !== null ? <p><strong>{reset}</strong></p> : <p>No reset date is available yet.</p>}
-      {c !== null && c.suggestions.length > 0 ? (
-        <div>
-          <p>Recently completed searches you can look at instead:</p>
-          <ul class="chips">
-            {c.suggestions.map((s) => (
-              <li key={s.query}>
-                <button type="button" class="chip" onClick={() => props.onPick(s.query)}>{s.query}</button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ) : null}
+      <p>
+        {"Meanwhile you can still read the "}<Link href="/learn">Learn guides</Link>{" on labels and ratios, or the "}
+        <Link href="/methodology">methodology</Link>{" that explains how rankings work."}
+      </p>
     </section>
   );
 }

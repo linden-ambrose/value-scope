@@ -47,6 +47,9 @@ export function e1Body(ranked: MetricItemResult[], unrankable: MetricItemResult[
   };
 }
 
-export function availability(n: [string, number][], total = 10, eligible = 6): SearchNutrientsResponse {
-  return { searchId: E1_SID as SearchId, totalProducts: total, eligibleProducts: eligible, nutrients: n.map(([key, products]) => ({ key, products })) };
+export function availability(n: [string, number][], total = 10, eligible = 6, cap = 100): SearchNutrientsResponse {
+  return {
+    searchId: E1_SID as SearchId, totalProducts: total, eligibleProducts: eligible, consideredProducts: Math.min(total, cap), truncated: total > cap,
+    nutrients: n.map(([key, products]) => ({ key, products })),
+  };
 }

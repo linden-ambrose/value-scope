@@ -12,6 +12,7 @@ import { MINOR_EXPONENT } from "@valuescope/contracts";
 import type { FreshnessPolicy } from "../internal/freshness";
 import type { NutrientRow } from "../internal/nutrient-rows";
 import { rowsToDatums } from "../providers/nutrition/nutrient-map";
+export { rowsToDatums }; // M34: re-exported so http/ reuses the engine mapper without importing providers/
 import { classifyFreshness } from "./freshness";
 import { labelGate, labelOnlyItem, parseEligibility, specUsesPackageQuantity, specUsesPrice } from "./label-eligibility";
 import { convertAmount, NUTRIENT_IDS, NUTRIENT_REGISTRY, parseCountServing } from "./measures";

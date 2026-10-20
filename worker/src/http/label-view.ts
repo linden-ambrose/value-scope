@@ -3,9 +3,8 @@
 import type { NutrientBasis, NutritionFacts, ProductLabelView, ProductNutrientView } from "@valuescope/contracts";
 import { labelGate, LABEL_STATES } from "../domain/label-eligibility";
 import type { LabelState } from "../domain/label-eligibility";
-import { measurementBasis, plausible, recordRows } from "../domain/metric-ranking";
+import { measurementBasis, plausible, recordRows, rowsToDatums } from "../domain/metric-ranking";
 import { gramsOf } from "../domain/units";
-import { rowsToDatums } from "../providers/nutrition/nutrient-map";
 import type { ProductLabelRead } from "../db/label-view-read";
 import type { ReadNutrientRows } from "../db/nutrient-rows";
 

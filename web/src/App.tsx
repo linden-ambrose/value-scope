@@ -14,8 +14,10 @@ import { SearchPage } from "./pages/SearchPage";
 import { ProductPage } from "./pages/ProductPage";
 import { ComparePage } from "./pages/ComparePage";
 import {
-  AboutPage, AffiliatePage, ContactPage, LearnPage, MethodologyPage, NotFoundPage, PrivacyPage, TermsPage,
+  AboutPage, AffiliatePage, ContactPage, MethodologyPage, NotFoundPage, PrivacyPage, TermsPage,
 } from "./pages/ContentPages";
+import { ArticlePage, LearnIndexPage } from "./pages/ArticlePage";
+import { ARTICLES, articlePath } from "./learn/index";
 
 export interface AppProps {
   readonly client: ApiClient;
@@ -39,7 +41,8 @@ function Page({ route }: { route: Route }) {
     case "search": return <SearchPage />;
     case "product": return <ProductPage key={route.params["id"]} id={route.params["id"] ?? ""} />;
     case "compare": return <ComparePage />;
-    case "learn": return <LearnPage />;
+    case "learn": return <LearnIndexPage />;
+    case "article": return <ArticlePage key={route.params["slug"]} slug={route.params["slug"] ?? ""} />;
     case "about": return <AboutPage />;
     case "methodology": return <MethodologyPage />;
     case "privacy": return <PrivacyPage />;
@@ -93,14 +96,23 @@ function Footer() {
     <footer class="site-footer">
       <div class="footer-inner">
         <Logo />
-        <nav aria-label="Footer">
-          <ul>
-            <li><Link href="/search">Search</Link></li>
-            <li><Link href="/learn">Learn</Link></li>
-            {MORE_LINKS.map(([href, text]) => <li key={href}><Link href={href}>{text}</Link></li>)}
-          </ul>
-        </nav>
-        <p class="muted small">Label values are read from images and are unverified. ValueScope is informational and not medical advice.</p>
+        <div class="footer-cols">
+          <nav aria-label="Footer: site">
+            <h2 class="footer-heading">ValueScope</h2>
+            <ul>
+              <li><Link href="/search">Search</Link></li>
+              <li><Link href="/learn">Learn</Link></li>
+              {MORE_LINKS.map(([href, text]) => <li key={href}><Link href={href}>{text}</Link></li>)}
+            </ul>
+          </nav>
+          <nav aria-label="Footer: Learn guides" class="footer-learn">
+            <h2 class="footer-heading">Learn</h2>
+            <ul>
+              {ARTICLES.map((a) => <li key={a.slug}><Link href={articlePath(a.slug)}>{a.title}</Link></li>)}
+            </ul>
+          </nav>
+        </div>
+        <p class="muted small">Label values are read from images and are unverified. ValueScope is informational and not medical advice. Ratios are arithmetic, not recommendations. Site content is an editorial draft, pending owner review.</p>
       </div>
     </footer>
   );
@@ -151,21 +163,23 @@ export function App(props: AppProps) {
   if (route.name === "search") lastSearchHref.current = `/search${loc.search}`;
 
   useEffect(() => {
-    applyMeta(route.name, loc.path, { noindex: preview });
-    if (firstRender.current) { firstRender.current = false; return; }
+    applyMeta(route, loc.path, { noindex: preview });
+    const target = loc.hash.length > 1 ? document.getElementById(decodeURIComponent(loc.hash.slice(1))) : null;
+    if (firstRender.current) { firstRender.current = false; target?.scrollIntoView?.(); return; }
     document.querySelector<HTMLElement>("main h1")?.focus();
-  }, [loc.path, route.name]);
+    target?.scrollIntoView?.();
+  }, [loc.path, route]);
 
   const router = useMemo(() => ({
     loc,
     navigate(href: string, opts: NavOptions = {}) {
       const u = new URL(href, window.location.origin);
-      const next = { path: u.pathname, search: u.search };
-      if (next.path === loc.path && next.search === loc.search) return;
-      if (opts.replace === true) window.history.replaceState(null, "", u.pathname + u.search);
-      else window.history.pushState(null, "", u.pathname + u.search);
+      const next = { path: u.pathname, search: u.search, hash: u.hash };
+      if (next.path === loc.path && next.search === loc.search && next.hash === loc.hash) return;
+      if (opts.replace === true) window.history.replaceState(null, "", u.pathname + u.search + u.hash);
+      else window.history.pushState(null, "", u.pathname + u.search + u.hash);
       setLoc(next);
-      if (opts.keepScroll !== true && next.path !== loc.path) {
+      if (opts.keepScroll !== true && next.path !== loc.path && next.hash === "") {
         try { window.scrollTo(0, 0); } catch { /* not supported */ }
       }
     },

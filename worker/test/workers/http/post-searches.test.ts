@@ -206,7 +206,7 @@ describe("POST /api/searches cache paths", () => {
     expect(await jobs()).toHaveLength(0);
   });
 
-  it("stale + budget refusal (runtime flag off): 200, staleReason and SearchSummary.capacity agree, suggestions <= 10", async () => {
+  it("stale + budget refusal (runtime flag off): 200, staleReason and SearchSummary.capacity agree, suggestions always empty", async () => {
     const h = harness();
     await setFlags(false, false);
     for (let i = 0; i < 12; i++) await seedSearch({ query: `other query ${i}` });
@@ -217,7 +217,7 @@ describe("POST /api/searches cache paths", () => {
     const b = (await r.json()) as CreateSearchResponse;
     expect(b.results?.staleReason).toBe("scraping_disabled");
     expect(b.search.capacity?.reason).toBe("scraping_disabled");
-    expect(b.search.capacity?.suggestions.length).toBe(10);
+    expect(b.search.capacity?.suggestions).toEqual([]);
     expect(await jobs()).toHaveLength(0);
     // the poll of the same search agrees
     const g = (await (await h.call(`/api/searches/${b.search.searchId}`)).json()) as GetSearchResponse;
@@ -322,7 +322,8 @@ describe("POST /api/searches limits", () => {
     expect(e.capacity?.reason).toBe("allowance_exhausted");
     expect(e.capacity?.resetsAt).toBe("2033-05-01T00:00:00.000Z");
     expect(e.retry?.nextRetryAt).toBe("2033-05-01T00:00:00.000Z");
-    expect(e.capacity?.suggestions).toEqual([{ query: "protein bars", marketplace: "US", lastRequestedAt: new Date(T0 - 2 * DAY).toISOString(), requestCount: 1 }]);
+    expect(e.capacity?.suggestions).toEqual([]);
+    expect(JSON.stringify(e)).not.toContain("protein bars"); // M34: other visitors' query texts are never public
     expect(await jobs()).toHaveLength(0);
     expect(await rows("SELECT counter_key FROM rate_limit_counters")).toEqual([]); // refused before H1
     const cached = await h.post({ query: "protein bars" });

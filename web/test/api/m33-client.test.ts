@@ -21,14 +21,14 @@ const LABEL = {
 
 describe("getSearchNutrients", () => {
   it("GETs the nutrients route and accepts the frozen shape", async () => {
-    const body = { searchId: SID, totalProducts: 4, eligibleProducts: 2, nutrients: [{ key: "protein", products: 2 }] };
+    const body = { searchId: SID, totalProducts: 4, eligibleProducts: 2, consideredProducts: 4, truncated: false, nutrients: [{ key: "protein", products: 2 }] };
     const { client, calls } = setup([json(body)]);
     const o = await client.getSearchNutrients!(SID);
     expect(o).toMatchObject({ kind: "ok", body });
     expect(calls).toEqual([`https://api.test/api/searches/${SID}/nutrients`]);
   });
   it("rejects bad ids before any request and bad shapes as bad_response", async () => {
-    const { client, calls } = setup([json({ searchId: SID, totalProducts: 1, eligibleProducts: 1, nutrients: [{ key: "Bad Key", products: 1 }] })]);
+    const { client, calls } = setup([json({ searchId: SID, totalProducts: 1, eligibleProducts: 1, consideredProducts: 1, truncated: false, nutrients: [{ key: "Bad Key", products: 1 }] })]);
     expect(await client.getSearchNutrients!("nope")).toEqual({ kind: "network_error", reason: "bad_response" });
     expect(calls).toEqual([]);
     expect(await client.getSearchNutrients!(SID)).toEqual({ kind: "network_error", reason: "bad_response" });

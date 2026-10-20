@@ -66,7 +66,8 @@ export interface RecentQuery {
 export interface CapacityNotice {
   reason: Exclude<CapacityReason, 'low_demand'>; // budget reasons only: a demand-only stale serve sets staleReason but never a notice
   resetsAt: IsoTimestamp | null; // start of the next budget period when reason is allowance_exhausted | period_boundary
-  suggestions: RecentQuery[]; // up to 10 completed searches
+  /** M34: ALWAYS an empty array. Other visitors' query texts are never exposed (field kept for shape compatibility). */
+  suggestions: RecentQuery[];
 }
 
 export interface SearchSummary {
@@ -142,6 +143,7 @@ export interface GetProductResponse {
   label?: ProductLabelView;
 }
 
+/** @deprecated M34: GET /api/recent-queries is no longer served publicly (404). Type kept for compatibility. */
 export interface RecentQueriesResponse { queries: RecentQuery[] } // max 20
 export interface HealthResponse { ok: true; time: IsoTimestamp; version: string }
 

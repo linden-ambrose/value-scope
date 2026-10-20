@@ -2,13 +2,14 @@
 // for any non-API path. Links are real <a href> elements so they work without JS-specific affordances.
 import { createContext, type ComponentChildren } from "preact";
 import { useContext } from "preact/hooks";
+import { ARTICLE_SLUGS } from "../learn/index";
 
 export type RouteName =
   | "home" | "search" | "product" | "compare" | "learn" | "about" | "methodology" | "privacy" | "terms" | "contact"
-  | "affiliate" | "not_found";
+  | "affiliate" | "article" | "not_found";
 
 export interface Route { readonly name: RouteName; readonly params: Readonly<Record<string, string>> }
-export interface Loc { readonly path: string; readonly search: string }
+export interface Loc { readonly path: string; readonly search: string; readonly hash: string }
 
 const STATIC: Readonly<Record<string, RouteName>> = {
   "/": "home", "/search": "search", "/compare": "compare", "/learn": "learn", "/about": "about", "/methodology": "methodology",
@@ -19,6 +20,8 @@ export function matchRoute(path: string): Route {
   const p = path.length > 1 ? path.replace(/\/+$/, "") : path;
   const name = Object.prototype.hasOwnProperty.call(STATIC, p) ? STATIC[p] : undefined;
   if (name !== undefined) return { name, params: {} };
+  const a = /^\/learn\/([a-z0-9-]+)$/.exec(p);
+  if (a !== null) return ARTICLE_SLUGS.has(a[1] as string) ? { name: "article", params: { slug: a[1] as string } } : { name: "not_found", params: {} };
   const m = /^\/product\/([^/]+)$/.exec(p);
   if (m !== null) {
     try {
@@ -36,11 +39,11 @@ export interface Router {
   navigate(href: string, opts?: NavOptions): void;
 }
 
-export const RouterContext = createContext<Router>({ loc: { path: "/", search: "" }, navigate: () => undefined });
+export const RouterContext = createContext<Router>({ loc: { path: "/", search: "", hash: "" }, navigate: () => undefined });
 export const useRouter = (): Router => useContext(RouterContext);
 
 export function readLocation(): Loc {
-  return { path: window.location.pathname, search: window.location.search };
+  return { path: window.location.pathname, search: window.location.search, hash: window.location.hash };
 }
 
 /** Internal navigation link: a plain anchor whose unmodified primary click is routed client-side. */

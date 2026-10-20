@@ -200,13 +200,12 @@ describe("getSearch ETag cache", () => {
 });
 
 describe("other endpoints", () => {
-  it("getProduct and recentQueries validate shape", async () => {
+  it("getProduct validates shape; the client has no recent-queries call (feature removed)", async () => {
     const product = { product: {}, price: {}, nutrition: null, nutritionFacts: null, priceHistory: [] };
-    const { client, calls } = setup([json(product), json({ queries: [{ query: "whey" }] }), json({ queries: "x" })]);
+    const { client, calls } = setup([json(product)]);
     expect((await client.getProduct("asin:US:B000000001")).kind).toBe("ok");
     expect(calls[0]!.url).toBe("https://api.test/api/products/asin%3AUS%3AB000000001");
-    expect((await client.recentQueries()).kind).toBe("ok");
-    expect(await client.recentQueries()).toEqual({ kind: "network_error", reason: "bad_response" });
+    expect("recentQueries" in client).toBe(false);
   });
 });
 

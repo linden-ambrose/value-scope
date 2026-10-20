@@ -6,7 +6,7 @@ import type { MetricItemResult, MetricOperandView, MetricRankingResponse, Search
 import { Link } from "../site/router";
 import { ProductImage } from "../site/ProductImage";
 import { COMPARE_MAX, type CompareState } from "../compare/store";
-import { basisText, formatMetricNumber, metricNoticeText, metricReasonText, operandAmountText, operandProvenance } from "../lib";
+import { basisText, emptyReasonText, formatMetricNumber, metricNoticeText, metricReasonText, operandAmountText, operandProvenance } from "../lib";
 import { PAGE_SIZE, hasFilters, type Dir, type Filters, type View } from "./url-state";
 
 export type Labels = ReadonlyMap<string, { readonly label: string; readonly unit: string }>;
@@ -197,33 +197,52 @@ function Unrankable({ body }: { body: MetricRankingResponse }) {
   );
 }
 
+/** L1: availability (like ranking) covers only the considered products when the search exceeds the cap. */
+export function truncatedText(a: SearchNutrientsResponse | null): string | null {
+  if (a === null || !a.truncated) return null;
+  return `This search has ${a.totalProducts} products. Nutrient availability and rankings are based on the first ${a.consideredProducts} of them only.`;
+}
+
+/** Name for use mid-sentence: "Magnesium" -> "magnesium", "Vitamin D" -> "vitamin D", but acronyms ("EPA") stay. */
+const inlineName = (label: string): string => (/^[A-Z][a-z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label);
+const plural = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
 export function EmptyExplanation(props: { body: MetricRankingResponse; labels: Labels; availability: SearchNutrientsResponse | null }) {
   const { body, availability } = props;
   const counts = reasonCounts(body.unrankable);
   const avail = (availability?.nutrients ?? []).filter((n) => n.products > 0 && props.labels.has(n.key)).slice(0, 12);
+  const num = inlineName(labelOf(props.labels, body.metric.numerator));
+  const den = inlineName(labelOf(props.labels, body.metric.denominator));
+  const partial = body.counts.unrankable > body.unrankable.length;
+  const lead = counts.length === 1
+    ? `None of the ${plural(body.counts.total, "product", "products")} in this search could be ranked, for this reason:`
+    : `None of the ${plural(body.counts.total, "product", "products")} in this search could be ranked. The reasons, with how many products each affects (a product can have more than one):`;
   return (
     <section class="empty-state" aria-labelledby="empty-title">
-      <h2 id="empty-title">{`No product could be ranked by ${body.metric.label.toLowerCase()}`}</h2>
+      <h2 id="empty-title">{`No product could be ranked by ${num} per ${den}`}</h2>
       {body.counts.total === 0 ? (
         <p>This search has no products yet. The public catalog may be empty until authorised product data exists.</p>
       ) : (
         <>
-          <p>{`None of the ${body.counts.total} products in this search has both values on a usable label. Here is why:`}</p>
+          {counts.length > 0 ? <p>{lead}</p> : <p>{`None of the ${plural(body.counts.total, "product", "products")} in this search could be ranked.`}</p>}
           <ul class="reason-counts">
             {counts.map((c) => (
               <li key={c.code} data-reason={c.code}>
-                <strong>{`${c.count} product${c.count === 1 ? "" : "s"}`}</strong>{`: ${metricReasonText(c.code)}`}
+                <strong>{plural(c.count, "product", "products")}</strong>{`: ${emptyReasonText(c.code, num, den)}`}
               </li>
             ))}
           </ul>
+          {partial ? <p class="hint">{`Counts cover the ${body.unrankable.length} of ${body.counts.unrankable} unranked products returned.`}</p> : null}
         </>
       )}
       {availability !== null && availability.eligibleProducts === 0 && availability.totalProducts > 0 ? (
-        <p>{`None of the ${availability.totalProducts} products in this search has a usable Nutrition Facts label yet, so no nutrient ratio can rank them.`}</p>
+        <p>{availability.truncated
+          ? `None of the first ${availability.consideredProducts} of ${availability.totalProducts} products in this search has a usable Nutrition Facts label yet, so no nutrient ratio can rank them.`
+          : `None of the ${availability.totalProducts} products in this search has a usable Nutrition Facts label yet, so no nutrient ratio can rank them.`}</p>
       ) : null}
       {avail.length > 0 ? (
         <div class="suggest">
-          <p>Nutrients with label data in this search (your selection is unchanged; pick another pair above if you like):</p>
+          <p>{`Nutrients with label data in this search${availability?.truncated ? ` (first ${availability.consideredProducts} products)` : ""} (your selection is unchanged; pick another pair above if you like):`}</p>
           <ul class="chip-list" aria-label="Nutrients available in this search">
             {avail.map((n) => (
               <li key={n.key} class="tag">{`${labelOf(props.labels, n.key)}: ${n.products} product${n.products === 1 ? "" : "s"}`}</li>
@@ -256,6 +275,7 @@ export function Results(props: ResultsProps) {
         <div>
           <h2 id="results-heading" tabIndex={-1}>{body.metric.label}</h2>
           <p class="muted">{`Unit: ${body.metric.unit}. ${body.counts.ranked} ranked of ${body.counts.total} products.`}</p>
+          {truncatedText(props.availability) !== null ? <p class="truncated-note" data-truncated="results">{truncatedText(props.availability)}</p> : null}
         </div>
         <div class="seg" role="group" aria-label="Order">
           <button type="button" class="seg-btn" aria-pressed={props.dir === "higher" ? "true" : "false"} onClick={() => props.onDir("higher")}>Highest first</button>

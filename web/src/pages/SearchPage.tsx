@@ -15,7 +15,7 @@ import { readRecentNutrients, rememberNutrients } from "../site/storage";
 import { compareHref, COMPARE_MAX } from "../compare/store";
 import { buildOptionGroups, nutrientIndex, optionText } from "../search/options";
 import { MetricSelect } from "../search/MetricSelect";
-import { Results } from "../search/Results";
+import { Results, truncatedText } from "../search/Results";
 import { appliedFilterCount, FiltersPanel } from "../search/Filters";
 import {
   FETCH_LIMIT, NO_FILTERS, fromApiDirection, hasFilters, parseSearchUrl, serializeSearchUrl, toApiDirection, type SearchUrlState,
@@ -148,11 +148,10 @@ export function SearchPage() {
         <ErrorPanel state={state} now={site.now} onRetry={() => site.controller.start(state.query ?? url.q)} />
       ) : null}
       {active && phase === "capacity_limited" ? (
-        <CapacityPanel capacity={state.capacity} message={state.error?.message} nowMs={nowMs} focus
-          onPick={(q) => go({ q, page: 1, filters: NO_FILTERS })} />
+        <CapacityPanel capacity={state.capacity} message={state.error?.message} nowMs={nowMs} focus />
       ) : null}
       {showLive && state.search?.capacity ? (
-        <CapacityPanel capacity={state.search.capacity} nowMs={nowMs} onPick={(q) => go({ q, page: 1, filters: NO_FILTERS })} />
+        <CapacityPanel capacity={state.search.capacity} nowMs={nowMs} />
       ) : null}
       {showLive ? <Notices state={state} nowMs={nowMs} /> : null}
       {active && phase === "polling" ? (
@@ -173,6 +172,9 @@ export function SearchPage() {
             <>
               {(url.num !== null && num === null) || (url.den !== null && den === null) ? (
                 <p class="callout" role="status">A nutrient in this link is not recognised, so it was not used. Please choose again.</p>
+              ) : null}
+              {availability?.truncated === true ? (
+                <p class="callout callout-warn" role="note" data-truncated="selectors">{truncatedText(availability)}</p>
               ) : null}
               <div class="selector-row">
                 <MetricSelect id="num" label="Top of the ratio (numerator)" value={num} groups={groups} disabledKey={den}

@@ -125,7 +125,11 @@ describe("phases", () => {
       error: { code: "search_capacity_reached", message: "Capacity reached.", retryable: true },
     }));
     expect(text(container)).toMatch(/Capacity resets on Jul 1, 2026 UTC/);
-    expect(text(container)).toContain("oats");
+    // Suggestions were removed: even a response that wrongly carries them renders no query text.
+    expect(text(container)).not.toContain("oats");
+    expect(text(container)).not.toMatch(/recently completed searches|look at instead/i);
+    expect(q(container, ".panel-capacity .chip")).toBeNull();
+    expect(qa(container, ".panel-capacity a").map((a) => a.getAttribute("href"))).toEqual(["/learn", "/methodology"]);
   });
 
   it("rate_limited shows countdown then Try again that restarts the search", async () => {

@@ -4,10 +4,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { build } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { PREVIEW_ROBOTS_TXT, robotsTxt, sitemapXml } from "../../src/site/public-routes";
 
 const webRoot = join(import.meta.dirname, "../..");
 let out = "";
 let outPreview = "";
+let outOrigin = "";
+const env = (globalThis as unknown as { process: { env: Record<string, string | undefined> } }).process.env;
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((n: string) => {
@@ -22,10 +25,19 @@ beforeAll(async () => {
   await build({ root: webRoot, logLevel: "silent", configFile: join(webRoot, "vite.config.ts"), build: { outDir: out, emptyOutDir: true } });
   outPreview = mkdtempSync(join(tmpdir(), "vs-web-preview-"));
   await build({ root: webRoot, logLevel: "silent", mode: "preview", configFile: join(webRoot, "vite.config.ts"), build: { outDir: outPreview, emptyOutDir: true } });
-}, 120_000);
+  // The ONE origin setting, overridden for a third public build.
+  outOrigin = mkdtempSync(join(tmpdir(), "vs-web-origin-"));
+  env["VITE_SITE_ORIGIN"] = "https://staging.example.org";
+  try {
+    await build({ root: webRoot, logLevel: "silent", configFile: join(webRoot, "vite.config.ts"), build: { outDir: outOrigin, emptyOutDir: true } });
+  } finally {
+    delete env["VITE_SITE_ORIGIN"];
+  }
+}, 180_000);
 afterAll(() => {
   if (out) rmSync(out, { recursive: true, force: true });
   if (outPreview) rmSync(outPreview, { recursive: true, force: true });
+  if (outOrigin) rmSync(outOrigin, { recursive: true, force: true });
 });
 
 const textsOf = (dir: string): Array<[string, string]> =>
@@ -101,19 +113,38 @@ describe("public bundle has no fixtures, prices or affiliate claims (A8)", () =>
     for (const [f, s] of textsOf(out)) for (const tok of FIXTURE_STRINGS) expect(s.includes(tok), `${tok} in ${f}`).toBe(false);
   });
   it("contains no price amounts and no Amazon Associates / API claims", () => {
+    let phrase = 0;
     for (const [f, s] of textsOf(out)) {
       // Currency amounts ("$12.99", "$30", "USD 5"); a bare "$1" is a regex back-reference in Preact, not a price.
       expect(s, f).not.toMatch(/\$\s?\d+\.\d{2}\b|\$\s?\d{2,}\b|\bUSD\s?\d|\d+\.\d{2}\s?(?:USD|dollars)/);
-      expect(s, f).not.toMatch(/as an amazon associate|associates program|product advertising api|paapi/i);
+      expect(s, f).not.toMatch(/associates program|product advertising api|paapi|creators api/i);
+      phrase += [...s.matchAll(/as an amazon associate/gi)].length;
+      // M34: the required Amazon phrase exists ONLY as the inactive future template on the affiliate page.
+      if (/as an amazon associate/i.test(s)) {
+        expect(s).toContain("As an Amazon Associate I earn from qualifying purchases.");
+        expect(s).toContain("Not active: to be used only after approval");
+        expect(s).toContain("ValueScope does not currently participate in any affiliate programme.");
+      }
     }
+    expect(phrase).toBe(1);
   });
-  it("ships robots.txt (disallow /api/), the favicon and a canonical link; no PNG", () => {
-    expect(readFileSync(join(out, "robots.txt"), "utf8")).toMatch(/Disallow: \/api\//);
+  it("ships robots.txt and sitemap.xml generated from the default origin, the favicon, no static canonical and no PNG", () => {
+    expect(readFileSync(join(out, "robots.txt"), "utf8")).toBe(robotsTxt("https://valuescope.shop"));
+    expect(readFileSync(join(out, "sitemap.xml"), "utf8")).toBe(sitemapXml("https://valuescope.shop"));
     expect(readFileSync(join(out, "favicon.svg"), "utf8")).toContain("#1D9E75");
     const html = readFileSync(join(out, "index.html"), "utf8");
-    expect(html).toContain('<link rel="canonical" href="https://valuescope.shop/"');
+    // The canonical is set per route at runtime; a static one would point every deep link at the home page.
+    expect(html).not.toContain("canonical");
     expect(html).not.toMatch(/noindex/);
     expect(walk(out).filter((f) => f.endsWith(".png"))).toEqual([]);
+  });
+  it("VITE_SITE_ORIGIN changes canonical/og origin, robots and sitemap together", () => {
+    expect(readFileSync(join(outOrigin, "robots.txt"), "utf8")).toBe(robotsTxt("https://staging.example.org"));
+    expect(readFileSync(join(outOrigin, "sitemap.xml"), "utf8")).toBe(sitemapXml("https://staging.example.org"));
+    const js = textsOf(outOrigin).filter(([f]) => f.endsWith(".js")).map(([, s]) => s).join("\n");
+    expect(js).toContain("https://staging.example.org");
+    // The default origin remains only as the normaliser's fallback constant.
+    expect(textsOf(out).filter(([f]) => f.endsWith(".js")).map(([, s]) => s).join("\n")).toContain("https://valuescope.shop");
   });
   it("keeps the CSP unchanged (images: Amazon hosts only, connect: self)", () => {
     const html = readFileSync(join(out, "index.html"), "utf8");
@@ -127,6 +158,8 @@ describe("preview build (vite build --mode preview)", () => {
     expect(html).toContain('<meta name="robots" content="noindex, nofollow" />');
     expect(html).not.toContain("canonical");
     expect(readFileSync(join(outPreview, "robots.txt"), "utf8")).toBe("User-agent: *\nDisallow: /\n");
+    expect(PREVIEW_ROBOTS_TXT).toBe("User-agent: *\nDisallow: /\n");
+    expect(walk(outPreview).some((f) => f.endsWith("sitemap.xml"))).toBe(false);
     const js = textsOf(outPreview).filter(([f]) => f.endsWith(".js")).map(([, s]) => s).join("\n");
     expect(js).toContain("Synthetic preview data");
     expect(js).toContain("Preview locked");

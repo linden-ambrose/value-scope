@@ -50,8 +50,6 @@ const FRESH_VIEW: CapacityView = Object.freeze({ reason: null, resetsAt: null, e
 const NO_CAPACITY: CapacityOutcome = Object.freeze({ view: FRESH_VIEW, staleReason: null });
 const TERMINAL = new Set(["complete", "partial", "failed"]);
 const PUBLIC_CACHE = "public, max-age=60";
-const SUGGESTIONS_MAX = 10;
-const RECENT_MAX = 20;
 /** queue-lifecycle.md section 9: nutrition deadline 30 min after the listing (giveUpAfter while enriching). */
 const NUTRITION_DEADLINE_MS = 30 * 60_000;
 const DEFAULT_GET: GetSearchValue = { limit: 25 };
@@ -220,10 +218,8 @@ function paginate(r: RankedSearchResult, q: GetSearchValue): { results: RankedSe
 
 // ------------------------------------------------------------------------------------------------ shared search body
 
-async function suggestionsOf(ctx: Ctx, n: number): Promise<RecentQuery[]> {
-  const rows = await ctx.deps.readRepo.listRecentQueries(n);
-  return rows.slice(0, n).map((r) => ({ query: r.query, marketplace: r.marketplace, lastRequestedAt: iso(r.lastRequestedAt as number), requestCount: r.requestCount }));
-}
+/** M34 privacy: other visitors' query texts are never public, so capacity notices always carry no suggestions. */
+const NO_SUGGESTIONS: RecentQuery[] = [];
 
 interface BuiltSearch {
   readonly body: GetSearchResponse;
@@ -236,7 +232,7 @@ interface BuiltSearch {
 async function buildSearch(ctx: Ctx, v: SearchView, q: GetSearchValue, c: Classified): Promise<BuiltSearch> {
   const { deps } = ctx;
   const job = needsJob(v) ? await deps.readRepo.readPublicJob(v.searchId) : null;
-  const suggestions = c.cap.view.reason !== null ? await suggestionsOf(ctx, SUGGESTIONS_MAX) : [];
+  const suggestions = NO_SUGGESTIONS;
   const search = deps.mapper.toSearchSummary({
     view: v, job, now: ctx.now, freshness: c.f, capacity: c.cap.view, suggestions, servedFrom: c.served?.from ?? null, policy: deps.freshness,
   });
@@ -483,7 +479,7 @@ export async function createSearch(ctx: Ctx, request: Request, value: CreateSear
   if (lookup.cooldownUntil !== null) return rateLimited(ctx, lookup.cooldownUntil as number);
   const refused = await createGate(ctx, curated, pages);
   if (refused !== null) {
-    const suggestions = await suggestionsOf(ctx, SUGGESTIONS_MAX);
+    const suggestions = NO_SUGGESTIONS;
     return errorResult("search_capacity_reached", {
       requestId, nowMs: now as number, capacity: { reason: refused.reason, resetsAt: refused.resetsAt, suggestions },
     });
@@ -603,10 +599,6 @@ export async function handleGetProduct(ctx: Ctx, productId: string): Promise<Han
 }
 
 // ------------------------------------------------------------------------------------------------ recent queries, health
-
-export async function handleRecentQueries(ctx: Ctx): Promise<HandlerResult> {
-  return jsonResult(200, { queries: await suggestionsOf(ctx, RECENT_MAX) });
-}
 
 export function handleHealth(ctx: Ctx): HandlerResult {
   return jsonResult(200, { ok: true, time: iso(ctx.now as number), version: ctx.deps.version });

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import type { CreateSearchResponse, GetProductResponse, RecentQueriesResponse } from "@valuescope/contracts";
+import type { CreateSearchResponse, GetProductResponse } from "@valuescope/contracts";
 import { DAY, harness, leakScan, openPeriod, poisonedDb, rawDb, resetDb, rows, seedJob, seedSearch, setFlags, T0 } from "./http-fixtures";
 
 const PID = "asin:US:B0ABC12345";
@@ -78,20 +78,6 @@ describe("GET /api/products/{id}", () => {
   });
 });
 
-describe("GET /api/recent-queries", () => {
-  it("only queries with a completed search, at most 20, public shape", async () => {
-    const h = harness();
-    for (let i = 0; i < 23; i++) await seedSearch({ query: `query ${String(i).padStart(2, "0")}` });
-    await seedSearch({ query: "never finished", status: "queued", asOf: null });
-    const r = await h.call("/api/recent-queries");
-    expect(r.status).toBe(200);
-    const b = (await r.json()) as RecentQueriesResponse;
-    expect(b.queries).toHaveLength(20);
-    expect(b.queries.some((q) => q.query === "never finished")).toBe(false);
-    expect(Object.keys(b.queries[0]!).sort()).toEqual(["lastRequestedAt", "marketplace", "query", "requestCount"]);
-  });
-});
-
 describe("leakage and per-request statement budget", () => {
   it("malicious extra columns on every row and provider-looking keys in the stored blob never reach any response", async () => {
     const h = harness({}, poisonedDb(rawDb));
@@ -111,7 +97,6 @@ describe("leakage and per-request statement budget", () => {
       await h.post({ query: "refresh bars" }),
       await h.post({ query: "brand new" }),
       await h.call(`/api/products/${PID}`),
-      await h.call("/api/recent-queries"),
       await h.call("/api/health"),
     ];
     for (const r of responses) {
@@ -138,7 +123,6 @@ describe("leakage and per-request statement budget", () => {
     await go("post create", h.post({ query: "brand new" }));
     await rows("UPDATE budget_periods SET ceiling = 10 WHERE provider = 'fake'");
     await go("post 429 capacity", h.post({ query: "another new" }));
-    await go("recent", h.call("/api/recent-queries"));
     for (const [k, n] of Object.entries(counts)) expect(n, `${k}: ${n}`).toBeLessThanOrEqual(20);
     expect(counts["post refresh"]).toBeGreaterThan(5);
     expect(((await (await h.call(`/api/searches/${created}`)).json()) as CreateSearchResponse).results?.servedFrom).toBe("previous_search");

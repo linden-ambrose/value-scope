@@ -85,8 +85,8 @@ export async function handleSearchMetrics(ctx: Ctx, request: Request, searchId: 
 
 /**
  * M33 GET /api/searches/{id}/nutrients: per registry nutrient, how many label-eligible products (M29 gate) carry a trusted
- * present/zero value on their own label record. USDA / OFF / listing data never counts. Read-only; <= 4 D1 statements
- * (search+total, label inputs, <= 2 bulk nutrient-row reads), no per-product queries. Not-ready convention as the metrics route.
+ * present/zero value on their own label record. USDA / OFF / listing data never counts. Read-only; <= 5 D1 statements
+ * (search+total, considered-set order, label inputs, <= 2 bulk nutrient-row reads), no per-product queries. Not-ready convention as the metrics route.
  */
 export async function handleSearchNutrients(ctx: Ctx, request: Request, searchId: string): Promise<HandlerResult> {
   const { deps, requestId } = ctx;
@@ -106,7 +106,10 @@ export async function handleSearchNutrients(ctx: Ctx, request: Request, searchId
   }
   const nutrients = [...counts].map(([key, products]) => ({ key, products })).filter((n) => n.products > 0)
     .sort((a, b) => b.products - a.products || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const body: SearchNutrientsResponse = { searchId: searchId as SearchId, totalProducts: inputs.totalProducts, eligibleProducts, nutrients };
+  const body: SearchNutrientsResponse = {
+    searchId: searchId as SearchId, totalProducts: inputs.totalProducts, eligibleProducts,
+    consideredProducts: inputs.consideredProducts, truncated: inputs.truncated, nutrients,
+  };
   const etag = `"${searchId}-v${inputs.searchVersion}-n-${fnv1a8(JSON.stringify(body))}"`;
   const headers = { ETag: etag, "Cache-Control": NO_STORE };
   if (ifNoneMatchMatches(request.headers.get("If-None-Match"), etag)) return { status: 304, headers, body: null };

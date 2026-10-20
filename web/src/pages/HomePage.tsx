@@ -3,6 +3,7 @@ import { Logo } from "../brand/Logo";
 import { Link, useRouter } from "../site/router";
 import { normalizeQuery, QUERY_MAX, QUERY_MIN } from "../state/search-machine";
 import { serializeSearchUrl, EMPTY_STATE } from "../search/url-state";
+import { DraftStatus } from "../site/editorial";
 
 /** Example ratios: any two registry nutrients. They set the metric only; the user still submits a search. */
 export const EXAMPLE_RATIOS: readonly { readonly num: string; readonly den: string; readonly label: string }[] = [
@@ -57,7 +58,8 @@ export function HomePage() {
           <li><span class="step-num" aria-hidden="true">2</span><div><h3>Pick two nutrients</h3><p>Choose a top and a bottom nutrient, for example magnesium per sodium.</p></div></li>
           <li><span class="step-num" aria-hidden="true">3</span><div><h3>Read the ranking honestly</h3><p>Only products with a readable label are ranked. Values are unverified label readings, and everything that could not be ranked says why.</p></div></li>
         </ol>
-        <p class="muted">The public catalog may be empty until authorised product data exists. <Link href="/methodology">Read the methodology</Link>.</p>
+        <p class="muted">The public catalog may be empty until authorised product data exists. <Link href="/methodology">Read the methodology</Link> or <Link href="/learn">browse the Learn guides</Link>.</p>
+        <DraftStatus updated="2026-10-20" label="Site copy: editorial draft, pending owner review" />
       </section>
     </div>
   );

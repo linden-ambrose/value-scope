@@ -9,7 +9,7 @@ import { buildOptionGroups } from "../../src/search/options";
 import { parseSearchUrl, serializeSearchUrl, type SearchUrlState } from "../../src/search/url-state";
 import { compareReduce, EMPTY_COMPARE } from "../../src/compare/store";
 import { readRecentNutrients, rememberNutrients } from "../../src/site/storage";
-import { metricNoticeText, metricReasonText } from "../../src/lib";
+import { emptyReasonText, metricNoticeText, metricReasonText } from "../../src/lib";
 import { REGISTRY, doneState, fakeClient, fakeController, flush, mount, ok } from "./helpers";
 import { E1_SID, availability, e1Body, pid, rankedItem, unrankableItem } from "../fixtures/e1";
 
@@ -235,8 +235,12 @@ describe("empty explanations (A4)", () => {
     const empty = q(container, ".empty-state")!;
     expect(empty.textContent).toContain("No product could be ranked by magnesium per sodium");
     const counts = qa(empty, ".reason-counts li").map((li) => [li.getAttribute("data-reason"), li.textContent]);
-    expect(counts[0]).toEqual(["no_nutrition_match", `2 products: ${metricReasonText("no_nutrition_match")}`]);
-    expect(counts[1]![0]).toBe("missing_denominator");
+    expect(counts[0]).toEqual(["no_nutrition_match", `2 products: ${emptyReasonText("no_nutrition_match", "magnesium", "sodium")}`]);
+    expect(counts[1]).toEqual(["missing_denominator", `1 product: ${emptyReasonText("missing_denominator", "magnesium", "sodium")}`]);
+    expect(counts[1]![1]).toContain("No usable sodium value");
+    // L3: mixed reasons never get the old generic "both values on a usable label" sentence.
+    expect(empty.textContent).not.toContain("both values on a usable label");
+    expect(empty.textContent).toContain("a product can have more than one");
     expect(empty.textContent).toContain("Protein: 3 products");
     expect(empty.textContent).toContain("Calories: 2 products");
     expect(getMetricRanking).toHaveBeenCalledTimes(1);

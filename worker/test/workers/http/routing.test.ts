@@ -3,11 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DbError } from "../../../src/db/core";
 import { buildHttpDeps, handleHttp, handleRequest, lastResortResponse } from "../../../src/http/index";
 import type { Env } from "../../../src/index";
-import { BASE, harness, rawDb, resetDb, T0 } from "./http-fixtures";
+import { BASE, harness, rawDb, resetDb, seedSearch, T0 } from "./http-fixtures";
 
 const ROUTES: [string, string, string][] = [
   ["/api/health", "DELETE", "GET"],
-  ["/api/recent-queries", "POST", "GET"],
   ["/api/searches", "GET", "POST"],
   ["/api/searches/srch_aaaaaaaaaaaaaaaaaaaa", "POST", "GET"],
   ["/api/products/asin:US:B0ABC12345", "PUT", "GET"],
@@ -46,7 +45,7 @@ describe("router", () => {
   });
 
   it.each([
-    "/", "/api", "/api/searches/", "/api/nope", "/api/health/", "/api/searches/srch_short", "/api/searches/srch_aaaaaaaaaaaaaaaaaaaa/x",
+    "/", "/api", "/api/searches/", "/api/nope", "/api/recent-queries", "/api/health/", "/api/searches/srch_short", "/api/searches/srch_aaaaaaaaaaaaaaaaaaaa/x",
     "/api/products/not-an-id", "/api/products/asin%3AUS%3Ab0abc12345", "/api/products/%E0%A4%A", "/api/searches/srch_aaaaaaaaaaaaaaaaaaa%21",
   ])("%s => 404 not_found envelope", async (path) => {
     const h = harness();
@@ -69,16 +68,17 @@ describe("router", () => {
   });
 
   it("an unexpected exception is a 500 internal_error envelope (no message, no stack); DbError unavailable => 503 Retry-After 5", async () => {
-    const h = harness({ readRepo: { listRecentQueries: () => Promise.reject(new Error("SECRET stack detail")) } as never });
-    const res = await h.call("/api/recent-queries");
+    const sid = await seedSearch({ query: "boom", status: "queued", asOf: null });
+    const h = harness({ readRepo: { readPublicJob: () => Promise.reject(new Error("SECRET stack detail")) } as never });
+    const res = await h.call(`/api/searches/${sid}`);
     expect(res.status).toBe(500);
     expectCommon(res);
     const text = await res.text();
     expect(text).not.toMatch(/SECRET|stack/);
     expect(JSON.parse(text).error).toMatchObject({ code: "internal_error", retryable: true, requestId: res.headers.get("X-Request-Id") });
 
-    const h2 = harness({ readRepo: { listRecentQueries: () => Promise.reject(new DbError("unavailable", "d1 down SECRET")) } as never });
-    const r2 = await h2.call("/api/recent-queries");
+    const h2 = harness({ readRepo: { readPublicJob: () => Promise.reject(new DbError("unavailable", "d1 down SECRET")) } as never });
+    const r2 = await h2.call(`/api/searches/${sid}`);
     expect(r2.status).toBe(503);
     expect(r2.headers.get("Retry-After")).toBe("5");
     expect(await r2.text()).not.toMatch(/SECRET/);

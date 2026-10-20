@@ -20,7 +20,6 @@ export function fakeClient(over: Partial<ApiClient> = {}): ApiClient {
     createSearch: vi.fn(async () => net),
     getSearch: vi.fn(async () => net),
     getProduct: vi.fn(async () => net),
-    recentQueries: vi.fn(async () => ({ kind: "ok", status: 200, body: { queries: [] }, etag: null, retryAfterMs: null }) as ApiOutcome<any>),
     ...over,
   } as ApiClient;
 }

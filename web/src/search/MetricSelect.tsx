@@ -87,8 +87,8 @@ export function MetricSelect(props: MetricSelectProps) {
     <div class="metric-select metric-select-open">
       <label class="metric-select-label" for={`${id}-filter`}>{props.label}</label>
       <input
-        id={`${id}-filter`} ref={inputRef} class="metric-filter" type="text" spellcheck={false}
-        role="combobox" aria-expanded="true" aria-controls={listId}
+        id={`${id}-filter`} ref={inputRef} class="metric-filter" type="text" spellcheck={false} autoComplete="off"
+        role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls={listId}
         aria-activedescendant={flat.length > 0 ? optId(activeIdx) : undefined}
         aria-describedby={`${id}-hint`}
         placeholder="Filter nutrients"

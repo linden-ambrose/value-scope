@@ -45,7 +45,7 @@ async function expectedCounts(skip: readonly string[] = []): Promise<Record<stri
 describe("GET /api/searches/{id}/nutrients", () => {
   it("before any label evidence: nothing is eligible, USDA / legacy nutrients never count", async () => {
     const b = await nutrients();
-    expect(b).toEqual({ searchId: SID, totalProducts: ALL.length, eligibleProducts: 0, nutrients: [] });
+    expect(b).toEqual({ searchId: SID, totalProducts: ALL.length, eligibleProducts: 0, consideredProducts: ALL.length, truncated: false, nutrients: [] });
   });
 
   it("counts label-eligible products only; sorted by products desc then key asc; ineligible and USDA-only excluded", async () => {

@@ -207,7 +207,7 @@ describe("POST /api/admin/queries/seed", () => {
     expect(await rows("SELECT * FROM jobs")).toEqual([]);
     expect(h.producer.sent).toEqual([]);
     // never listed publicly until a search completes
-    expect(await json(await h.call("/api/recent-queries"))).toEqual({ queries: [] });
+    expect((await h.call("/api/recent-queries")).status).toBe(404);
   });
 
   it("run:true with the gate closed (runtime flag off) => the documented capacity refusal, nothing created, no enqueue", async () => {

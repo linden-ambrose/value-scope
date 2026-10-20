@@ -2,7 +2,7 @@
 //   readProductLabel: label_evidence row of ONE product + its own label record (1 statement) + that record's nutrient rows (1 statement
 //     when a label record exists). Null when the product has no label_evidence row.
 //   readSearchNutrientInputs: search status/total (1 statement) + the search's label inputs (readLabelInputs, 1 statement) + the label
-//     records' nutrient rows for at most MAX_METRIC_PRODUCTS products (ceil(n / 50) <= 2 statements). No per-product queries.
+//     records' nutrient rows (plus 1 ordering statement shared with the metrics route) for at most MAX_METRIC_PRODUCTS products (ceil(n / 50) <= 2 statements). No per-product queries.
 import type { NutritionFacts, NutritionId, ProductId } from "@valuescope/contracts";
 import { DbError } from "./core";
 import type { Db } from "./core";
@@ -11,7 +11,7 @@ import type { LabelInput } from "./label-evidence";
 import { MAX_METRIC_PRODUCTS } from "./metric-read";
 import { readNutrientRows, readNutrientRowsMany } from "./nutrient-rows";
 import type { ReadNutrientRows } from "./nutrient-rows";
-import { decodeFacts, RECORD_COLUMNS } from "./nutrition";
+import { decodeFacts, MATERIALISE_INPUT_SQL, RECORD_COLUMNS } from "./nutrition";
 import type { Raw } from "./nutrition";
 
 function wrap(e: unknown, what: string): never {
@@ -66,6 +66,10 @@ WHERE le.product_id = ?1`).bind(productId).first<Raw>();
 export interface SearchNutrientInputs {
   readonly searchVersion: number;
   readonly totalProducts: number;
+  /** Products in the considered set (MATERIALISE_INPUT_SQL rows after the cap). */
+  readonly consideredProducts: number;
+  /** True when the search has more than MAX_METRIC_PRODUCTS products (labels holds only the metrics route's considered set). */
+  readonly truncated: boolean;
   readonly labels: ReadonlyMap<ProductId, LabelInput>;
   readonly rows: ReadonlyMap<NutritionId, ReadNutrientRows>;
 }
@@ -87,10 +91,19 @@ FROM searches s WHERE s.search_id = ?1`).bind(searchId).first<{ status: string; 
   }
   if (s === null) return { status: null, inputs: null };
   if (!READABLE.includes(s.status)) return { status: s.status, inputs: null };
+  // Same population as the metrics route: MATERIALISE_INPUT_SQL order, same cap (cap + 1 rows detect truncation).
+  let order: Raw[];
+  try {
+    order = (await db.prepare(`${MATERIALISE_INPUT_SQL}
+ LIMIT ?2`).bind(searchId, MAX_METRIC_PRODUCTS + 1).all<Raw>()).results;
+  } catch (e) {
+    return wrap(e, "readSearchNutrientInputs");
+  }
+  const truncated = order.length > MAX_METRIC_PRODUCTS;
   const all = await readLabelInputs(db, searchId);
-  const ids = [...all.keys()].sort().slice(0, MAX_METRIC_PRODUCTS);
+  const ids = order.slice(0, MAX_METRIC_PRODUCTS).map((r) => r["product_id"] as ProductId).filter((id) => all.has(id));
   const labels = new Map<ProductId, LabelInput>(ids.map((id) => [id, all.get(id) as LabelInput]));
   const nids = [...new Set([...labels.values()].flatMap((l) => (l.facts === null ? [] : [l.facts.nutritionId])))];
   const rows = nids.length === 0 ? new Map<NutritionId, ReadNutrientRows>() : await readNutrientRowsMany(db, nids);
-  return { status: s.status, inputs: { searchVersion: s.version, totalProducts: s.total, labels, rows } };
+  return { status: s.status, inputs: { searchVersion: s.version, totalProducts: s.total, consideredProducts: Math.min(order.length, MAX_METRIC_PRODUCTS), truncated, labels, rows } };
 }

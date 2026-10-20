@@ -8,10 +8,16 @@ import { buildLabelGatedMetricRanking, buildMetricRegistry, METRIC_LIMIT_DEFAULT
 import type { LabelGateItemInput, MetricRankingItemInput } from "../../../worker/src/domain/metric-ranking";
 import type { NutrientRow } from "../../../worker/src/internal/nutrient-rows";
 import type { RankingInputItem } from "../../../worker/src/domain/ranking";
+import { measurementBasis, plausible, recordRows } from "../../../worker/src/domain/metric-ranking";
+import { labelGate } from "../../../worker/src/domain/label-eligibility";
+import { gramsOf } from "../../../worker/src/domain/units";
+import { rowsToDatums } from "../../../worker/src/providers/nutrition/nutrient-map";
 import type { ApiClient, ApiOutcome } from "../types";
 import { canonicalUnit, PREVIEW_BRAND, PREVIEW_PRODUCTS, PREVIEW_SEARCH_ID, previewProductId, type PreviewProduct } from "./data";
 
 const USD = "USD" as CurrencyCode;
+/** Mirrors worker MAX_METRIC_PRODUCTS (worker/src/db/metric-read.ts), which cannot be imported here without pulling D1 types. */
+const PREVIEW_PRODUCT_CAP = 100;
 const DAY = 86_400_000;
 const NO_AMOUNTS: NutrientAmounts = { proteinG: null, caloriesKcal: null, fatG: null, carbsG: null, fiberG: null, sugarG: null, sodiumMg: null };
 const missing = { state: "missing", reason: null } as const;
@@ -45,10 +51,10 @@ function summaryOf(p: PreviewProduct, position: number): ProductSummary {
 
 interface Built { readonly items: MetricRankingItemInput[]; readonly labels: Map<string, LabelGateItemInput> }
 
-function buildInputs(now: number): Built {
+function buildInputs(now: number, products: readonly PreviewProduct[] = PREVIEW_PRODUCTS): Built {
   const items: MetricRankingItemInput[] = [];
   const labels = new Map<string, LabelGateItemInput>();
-  PREVIEW_PRODUCTS.forEach((p, i) => {
+  products.forEach((p, i) => {
     const pid = previewProductId(p) as ProductId;
     const base = {
       fetchedAt: now as EpochMs, expiresAt: (now + 90 * DAY) as EpochMs, name: null, brand: null, gtin: null, servingsPerPackage: null,
@@ -91,18 +97,50 @@ function summary(query: string, now: number): SearchSummary {
   } as unknown as SearchSummary;
 }
 
-/** Available nutrients: label-eligible products with a present/zero row (the same rule the worker route documents). */
-export function previewNutrients(): SearchNutrientsResponse {
+// L5. These two functions compose the worker's OWN exported helpers in exactly the order of worker/src/http/label-view.ts
+// (labelEligible / trustedNutrientKeys). That module cannot be imported here: its type-only imports from worker/src/db pull
+// Cloudflare D1 types the web tsconfig does not have. test/preview/m34-preview-availability.test.ts loads the real worker
+// functions at runtime and asserts identical results, including for an implausible value.
+const NUTRIENT_ONLY_SPEC = { numerator: { op: "nutrient", id: "protein" }, denominator: { op: "nutrient", id: "energy" } } as const;
+export const previewLabelEligible = (eligibility: unknown): boolean => labelGate(eligibility, NUTRIENT_ONLY_SPEC).allowed;
+
+export function previewTrustedKeys(facts: NutritionFacts, rows: readonly NutrientRow[] | null): Set<string> {
+  const out = new Set<string>();
+  if (rows === null) return out;
+  const mb = measurementBasis(facts, null, false);
+  if (mb.kind === "per_serving") {
+    if (mb.servingG == null && mb.servingMl == null && mb.servingCount == null) return out;
+  } else if (mb.kind !== "per_100g" && mb.kind !== "per_100ml") return out;
+  const q = facts.basisIssue === null && facts.basis?.kind === "per_serving" ? facts.basis.serving?.quantity ?? null : null;
+  const sb = q === null ? null : gramsOf(q);
+  const datums = rowsToDatums(recordRows(facts, { rows }), mb, "label_extraction", facts.fetchedAt, "unverified").map((d) => plausible(d, sb));
+  for (const d of datums) if (d.state === "present" || d.state === "zero") out.add(d.nutrient);
+  return out;
+}
+
+/**
+ * L5: available nutrients computed EXACTLY as the production nutrients route (worker/src/http/handlers-metrics.ts): the
+ * worker's own labelEligible gate, then trustedNutrientKeys (measurementBasis + recordRows + rowsToDatums + plausible) on each
+ * eligible product's own label record. No local re-implementation of those rules.
+ */
+export function previewNutrients(products: readonly PreviewProduct[] = PREVIEW_PRODUCTS, now: number = Date.now()): SearchNutrientsResponse {
+  const { labels } = buildInputs(now, products);
   const counts = new Map<string, number>();
   let eligible = 0;
-  for (const p of PREVIEW_PRODUCTS) {
-    if (p.label.kind !== "usable") continue;
+  for (const [pid, l] of labels) {
+    if (!previewLabelEligible(l.eligibility)) continue;
     eligible += 1;
-    for (const [k, v] of Object.entries(p.label.rows)) if (typeof v === "number") counts.set(k, (counts.get(k) ?? 0) + 1);
+    const f = l.facts;
+    if (f === null || f.source !== "label_extraction" || f.sourceRef !== pid) continue;
+    for (const k of previewTrustedKeys(f, l.rows?.rows ?? null)) counts.set(k, (counts.get(k) ?? 0) + 1);
   }
-  const nutrients = [...counts].map(([key, products]) => ({ key, products }))
+  const nutrients = [...counts].map(([key, products]) => ({ key, products })).filter((n) => n.products > 0)
     .sort((a, b) => b.products - a.products || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  return { searchId: PREVIEW_SEARCH_ID as SearchId, totalProducts: PREVIEW_PRODUCTS.length, eligibleProducts: eligible, nutrients };
+  const total = products.length;
+  return {
+    searchId: PREVIEW_SEARCH_ID as SearchId, totalProducts: total, eligibleProducts: eligible,
+    consideredProducts: Math.min(total, PREVIEW_PRODUCT_CAP), truncated: total > PREVIEW_PRODUCT_CAP, nutrients,
+  };
 }
 
 function labelView(p: PreviewProduct): ProductLabelView | undefined {
@@ -150,9 +188,6 @@ export function createPreviewClient(now: () => number = () => Date.now()): ApiCl
       };
       return ok(body);
     },
-    async recentQueries() {
-      return ok({ queries: [] });
-    },
     async getMetricRegistry() {
       return ok(buildMetricRegistry());
     },
@@ -173,7 +208,7 @@ export function createPreviewClient(now: () => number = () => Date.now()): ApiCl
     },
     async getSearchNutrients(searchId) {
       if (!known(searchId)) return notFound();
-      return ok(previewNutrients());
+      return ok(previewNutrients(PREVIEW_PRODUCTS, now()));
     },
   };
 }

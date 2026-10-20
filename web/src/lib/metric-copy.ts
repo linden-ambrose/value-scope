@@ -21,6 +21,31 @@ export function metricReasonText(code: string): string {
     : "This product could not be ranked for this metric.";
 }
 
+/**
+ * L3: empty-state explanation for one reason code, naming the ratio's nutrients. Every existing MetricReasonCode has its own
+ * text (no generic fallback for known codes); unknown future codes get a neutral sentence. Never says "verified".
+ */
+const cap = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
+const EMPTY_REASONS: Record<MetricReasonCode, (num: string, den: string) => string> = {
+  no_nutrition_match: () => "No usable Nutrition Facts or Supplement Facts label was found, or the label could not be read reliably. Database records do not count.",
+  nutrition_pending: () => "Nutrition data for these products is not ready yet. This is not a zero.",
+  missing_numerator: (num) => `No usable ${num} value on the label (not printed, unreadable, discarded as implausible, or only a trace such as "less than 1 g"). Missing is not zero.`,
+  missing_denominator: (_n, den) => `No usable ${den} value on the label (not printed, unreadable, discarded as implausible, or only a trace such as "less than 1 g"). Missing is not zero.`,
+  zero_denominator: (_n, den) => `${cap(den)} is printed as zero, and a ratio cannot divide by zero.`,
+  incompatible_basis: () => "The two values are not on one comparable basis (for example, the label does not say what amount they refer to).",
+  incomparable_currency: () => "Priced in a different currency, and currencies are not converted.",
+  price_unavailable: () => metricReasonText("price_unavailable"),
+  package_quantity_unverified: () => "This ratio needs a package size, and package sizes read from label photos are not confirmed.",
+  unverifiable: () => "This ratio needs a confirmed link between the label and a purchasable offer, and none exists yet.",
+  invalid_input: () => "The stored data for these products could not be used safely.",
+};
+
+export function emptyReasonText(code: string, num: string, den: string): string {
+  return Object.prototype.hasOwnProperty.call(EMPTY_REASONS, code)
+    ? EMPTY_REASONS[code as MetricReasonCode](num, den)
+    : "Could not be ranked for this ratio.";
+}
+
 const NOTICES: Record<MetricNoticeCode, string> = {
   no_priced_products: "No product in this search had a usable price (in stock, current and in USD), so price-based metrics cannot be ranked.",
   price_metric_needs_package_quantity: "Price-based metrics need a known package quantity; products without one are listed as not rankable.",
