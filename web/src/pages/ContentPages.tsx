@@ -116,13 +116,19 @@ export function PrivacyPage() {
       <h2 id="servers">On ValueScope's server</h2>
       <ul>
         <li>ValueScope has no accounts and asks for no name or email.</li>
-        <li>The search text you submit is stored without your identity: with the search and its results, and in a list of searched queries (the text as typed, a normalised form, request counts and timestamps). This is used to avoid repeating the same search, to serve repeat searches from saved results and to manage search capacity.</li>
-        <li>Stored search texts are not shown to other visitors. ValueScope does not suggest or display other visitors' searches.</li>
-        <li>Requests are rate limited with daily counters keyed by a one-way hash of your network address (for IPv6, of its network prefix). The hash is keyed with a secret salt when the operator has configured one; otherwise it is a plain, unsalted SHA-256 hash. <Owner /></li>
+        <li>In the current release the search text you submit is sent to the server only to answer that request. It is not stored, because this release has no database.</li>
+        <li>There are no rate-limit counters and no IP address hashes in the current release.</li>
         <li>Ordinary request logs may be created by the hosting provider. <Owner /> Hosting provider details and log retention to be confirmed.</li>
       </ul>
+      <h2 id="future">If search processing is enabled in a future release</h2>
+      <p>This section does not describe the current release. This page will be updated before search processing is enabled. As the code is written today, enabling it would work as follows.</p>
+      <ul>
+        <li>The search text you submit would be stored without your identity: with the search and its results, and in a list of searched queries (the text as typed, a normalised form, request counts and timestamps). This would be used to avoid repeating the same search, to serve repeat searches from saved results and to manage search capacity.</li>
+        <li>Stored search texts are not shown to other visitors. ValueScope does not suggest or display other visitors' searches.</li>
+        <li>Requests would be rate limited with daily counters keyed by a one-way hash of your network address (for IPv6, of its network prefix). The hash is keyed with a secret salt when the operator has configured one; otherwise it is a plain, unsalted SHA-256 hash. <Owner /></li>
+      </ul>
       <h2 id="retention">Retention</h2>
-      <p>Retention rules for stored searches and rate-limit counters exist in the code, but they are not yet applied automatically: the scheduled clean-up currently runs in a report-only (dry-run) mode until the operator switches it on. Until then, stored data may be kept indefinitely. <Owner /> <Legal /></p>
+      <p>Not applicable to the current release, which stores no searches or counters. For a future release with search processing, retention rules for stored searches and rate-limit counters exist in the code, but they are not yet applied automatically: the scheduled clean-up currently runs in a report-only (dry-run) mode until the operator switches it on. Until then, such stored data may be kept indefinitely. <Owner /> <Legal /></p>
       <h2 id="no-tracking">No tracking</h2>
       <p>The site sets no cookies and loads no analytics, advertising or other third-party scripts. Product images, when shown, load directly from the retailer's image server without sending this site as the referrer. Links to retailer listings open the retailer's own site, which has its own privacy policy.</p>
       <h2 id="legal">Controller and your rights</h2>

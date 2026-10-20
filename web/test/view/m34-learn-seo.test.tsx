@@ -261,7 +261,11 @@ describe("trust pages (B3)", () => {
     // compose.ts PRUNE_APPLY dry-run default, site/storage.ts localStorage).
     for (const s of [
       "kept only in this browser's local storage",
-      "stored without your identity",
+      "sent to the server only to answer that request. It is not stored",
+      "no rate-limit counters and no IP address hashes",
+      "If search processing is enabled in a future release",
+      "This page will be updated before search processing is enabled",
+      "would be stored without your identity",
       "a normalised form, request counts and timestamps",
       "Stored search texts are not shown to other visitors.",
       "does not suggest or display other visitors' searches",
@@ -273,6 +277,10 @@ describe("trust pages (B3)", () => {
     // No claim that searches are suggested or displayed to anyone, and no unconditional "salted".
     expect(t).not.toMatch(/(can|may|will) be suggested|we (suggest|show|display) (recent|other)|recent searches (are|can be) (shown|displayed|suggested)/i);
     expect(t).not.toMatch(/uses a salted hash/i);
+    expect(t).not.toMatch(/(^|[^a-z])(is|are) stored without your identity/i);
+    const future = t.indexOf("If search processing is enabled in a future release");
+    expect(t.indexOf("salted")).toBeGreaterThan(future);
+    expect(t.indexOf("normalised form")).toBeGreaterThan(future);
     expect(container.querySelectorAll("main .legal-review").length).toBeGreaterThanOrEqual(2);
   });
   it("the site never requests /api/recent-queries", async () => {

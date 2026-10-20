@@ -54,6 +54,18 @@ const PREACT_INNERHTML_BASELINE = 3;
 const PREACT_WINDOW = 600;
 
 describe("production bundle (real vite.config.ts)", () => {
+  it("ships _headers with the security and cache lines, no HSTS; the preview build does not ship it", () => {
+    const h = readFileSync(join(out, "_headers"), "utf8");
+    for (const l of [
+      "/*", "X-Content-Type-Options: nosniff", "Referrer-Policy: no-referrer", "X-Frame-Options: DENY",
+      "Content-Security-Policy: frame-ancestors 'none'",
+      "Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()",
+      "/assets/*", "Cache-Control: public, max-age=31536000, immutable",
+    ]) expect(h.split("\n").map((x) => x.trim())).toContain(l);
+    expect(h).not.toMatch(/^\s*Strict-Transport-Security:/im);
+    expect(walk(outPreview).some((f) => f.endsWith("_headers"))).toBe(false);
+    expect(walk(outPreview).some((f) => f.endsWith("sitemap.xml"))).toBe(false);
+  });
   it("emits html, js and css and no source maps", () => {
     const files = walk(out);
     expect(files.some((f) => f.endsWith(".html"))).toBe(true);

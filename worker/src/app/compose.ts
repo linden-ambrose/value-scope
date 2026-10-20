@@ -155,9 +155,12 @@ function producer<T>(q: Queue | undefined): QueueProducer<T> {
 }
 
 /** Builds every dependency of one invocation. Never throws on config problems (deny + alert). */
+/** The one wall clock (the source scan allows Date.now only here); also used by the dependency-free website-first handler. */
+export const SYSTEM_CLOCK: Clock = { now: () => Date.now() as EpochMs };
+
 export function buildAppDeps(env: Env, injected?: AppInjected): AppDeps {
   const e = env as unknown as Readonly<Record<string, unknown>>;
-  const clock: Clock = injected?.clock ?? { now: () => Date.now() as EpochMs };
+  const clock: Clock = injected?.clock ?? SYSTEM_CLOCK;
   const sink: LogSink = injected?.sink ?? productionSink;
   const scrub = makeScrubber(rawSecrets(e));
 

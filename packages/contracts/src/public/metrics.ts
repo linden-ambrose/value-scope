@@ -104,7 +104,7 @@ export interface ProductNutrientView {
 }
 
 /** M33 (additive). GET /api/searches/{id}/nutrients: registry nutrients obtainable for this search's products AFTER the M29
- *  label gate (only label-eligible products count; USDA/OFF-only records never count). Selector hint only; ranking stays
+ *  label gate (only label-eligible products count; database-only records (no label evidence) never count). Selector hint only; ranking stays
  *  with GET /api/searches/{id}/metrics. */
 export interface SearchNutrientAvailability {
   readonly key: string; // registry nutrient id (MetricRegistryNutrient.key)

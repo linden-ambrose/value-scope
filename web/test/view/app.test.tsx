@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act } from "preact/test-utils";
 import { createSearchController } from "../../src/state/search-machine";
 import { sampleEstimate, sampleRanked, sampleResults, sampleSummary, sampleUnrankable } from "../../src/fixtures/sample";
-import { NOW, doneState, fakeClient, fakeController, mount, mountSections, st } from "./helpers";
+import { NOW, REGISTRY, doneState, flush, fakeClient, fakeController, mount, mountSections, st } from "./helpers";
 
 // Search lifecycle on the /search route of the site (M33). E2 item rendering (ResultSections/ItemCard, retained for
 // offer-linked rankings) is exercised through mountSections; the site itself ranks only via E1 (see search-page.test.tsx).
@@ -130,6 +130,49 @@ describe("phases", () => {
     expect(text(container)).not.toMatch(/recently completed searches|look at instead/i);
     expect(q(container, ".panel-capacity .chip")).toBeNull();
     expect(qa(container, ".panel-capacity a").map((a) => a.getAttribute("href"))).toEqual(["/learn", "/methodology"]);
+  });
+
+  it("scraping_disabled refusal lists registry nutrient names only (no price/net mass) and no rankings", async () => {
+    const capacity = { reason: "scraping_disabled", resetsAt: null, suggestions: [] } as any;
+    const ctl = fakeController(st({ phase: "capacity_limited", capacity, error: { code: "search_capacity_reached", message: "Capacity reached.", retryable: false } }));
+    const client = fakeClient({ getMetricRegistry: vi.fn(async () => ({ kind: "ok", status: 200, body: REGISTRY, etag: null }) as any) });
+    const { container } = await m({ controller: ctl, client });
+    const panel = q(container, ".panel-capacity")!;
+    expect(panel.textContent).toContain("Nutrients ValueScope can compare");
+    expect(qa(panel as HTMLElement, "ul.chips li").map((e) => e.textContent)).toEqual(REGISTRY.nutrients.map((n) => n.label));
+    expect(panel.textContent).not.toMatch(/Price|Net weight|\bmg\b/);
+    expect(panel.textContent).toMatch(/catalog is currently empty/);
+    expect(q(container, ".results")).toBeNull();
+    expect(q(container, ".result-card")).toBeNull();
+    expect(qa(panel as HTMLElement, "a").map((a) => a.getAttribute("href"))).toEqual(["/learn", "/methodology"]);
+    const failing = await m({ controller: ctl, client: fakeClient({ getMetricRegistry: vi.fn(async () => ({ kind: "network_error", reason: "offline" }) as any) }) });
+    expect(text(failing.container)).not.toContain("Nutrients ValueScope can compare");
+    expect(q(failing.container, ".panel-capacity")).not.toBeNull();
+  });
+
+  it("regression: real website-first 429 body never renders the API 'Saved results' message; other reasons still do", async () => {
+    const MSG = "New searches are temporarily unavailable. Saved results can still be viewed."; // worker/src/api/errors.ts:23
+    const refusal = (capacity: any) => ({
+      kind: "api_error", status: 429, retryAfterMs: 3_600_000,
+      error: { code: "search_capacity_reached", message: MSG, retryable: true, requestId: "req-1",
+        retry: { attempt: 1, maxAttempts: 1, nextRetryAt: "2026-10-20T01:00:00.000Z", lastError: null }, capacity },
+    }) as any;
+    const run = async (capacity: any) => {
+      const client = fakeClient({ createSearch: vi.fn(async () => refusal(capacity)) as any, getMetricRegistry: vi.fn(async () => ({ kind: "ok", status: 200, body: REGISTRY, etag: null }) as any) });
+      const { container } = await m({ controller: createSearchController({ client }), client, path: "/search?q=whey+protein" });
+      const form = q(container, "form") as HTMLFormElement;
+      await act(async () => { form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
+      await flush();
+      return text(container);
+    };
+    const t = await run({ reason: "scraping_disabled", resetsAt: null, suggestions: [] });
+    expect(t).toMatch(/switched off/);
+    expect(t).toMatch(/catalog is currently empty/);
+    expect(t).toContain("Nutrients ValueScope can compare");
+    expect(t).not.toContain("Saved results");
+    expect(t).not.toContain("temporarily unavailable");
+    const t2 = await run({ reason: "allowance_exhausted", resetsAt: null, suggestions: [] });
+    expect(t2).toContain(MSG);
   });
 
   it("rate_limited shows countdown then Try again that restarts the search", async () => {

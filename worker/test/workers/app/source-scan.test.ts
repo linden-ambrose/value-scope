@@ -61,8 +61,9 @@ describe("app source scan", () => {
     expect((src("src/app/queue.ts").match(/buildAppDeps\(env\)/g) ?? []).length).toBe(1);
     expect((src("src/app/scheduled.ts").match(/buildAppDeps\(env\)/g) ?? []).length).toBe(1);
     const index = src("src/index.ts");
-    expect(index).toMatch(/queue: handleQueueBatch,/);
-    expect(index).toMatch(/scheduled: handleScheduled,/);
+    // M35: guarded by the website-first early return; otherwise delegates straight to the unchanged shells.
+    expect(index).toMatch(/if \(isWebsiteFirst\(env\)\) return;\s*return handleQueueBatch\(batch, env, ctx\);/);
+    expect(index).toMatch(/if \(isWebsiteFirst\(env\)\) return;\s*return handleScheduled\(controller, env, ctx\);/);
     expect(/liveTransportEnabled/.test(index + src("src/app/queue.ts") + src("src/app/scheduled.ts") + src("src/app/dlq.ts"))).toBe(false);
   });
 

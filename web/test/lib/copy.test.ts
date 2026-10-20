@@ -16,6 +16,9 @@ describe("capacityReasonText", () => {
   it("scraping_disabled does not imply a search can run now", () => {
     const t = capacityReasonText("scraping_disabled");
     expect(t).toMatch(/cannot run/);
+    expect(t).toMatch(/switched off/);
+    expect(t).toMatch(/catalog is currently empty/);
+    expect(t).not.toMatch(/saved results/i);
     expect(t).not.toMatch(/try again|retry|shortly|soon/i);
   });
 });

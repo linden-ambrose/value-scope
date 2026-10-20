@@ -5,7 +5,7 @@ export function capacityReasonText(reason: CapacityReason): string {
   switch (reason) {
     case "allowance_exhausted": return "The data allowance for this period has been used up, so new searches cannot fetch fresh data.";
     case "headroom_reserved": return "Remaining capacity is reserved, so new searches cannot fetch fresh data right now.";
-    case "scraping_disabled": return "Fetching new data is currently switched off, so new searches cannot run. Previously saved results may be shown.";
+    case "scraping_disabled": return "Fetching new product data is switched off, so new searches cannot run yet. The product catalog is currently empty.";
     case "period_boundary": return "Capacity for the current period is spent, so new searches cannot fetch fresh data until the next period.";
     case "low_demand": return "This saved list was shown instead of refreshing it.";
     default: {

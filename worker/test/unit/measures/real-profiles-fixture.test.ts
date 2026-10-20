@@ -1,13 +1,11 @@
-// M16 demo fixture generator + drift guard: ../web/src/fixtures/real-profiles.json is regenerated from the real USDA evidence through
-// the real parsers and buildMetricRanking; the test fails when the committed file differs. Regenerate: UPDATE_FIXTURES=1 npx vitest run
-// test/unit/measures/real-profiles-fixture.test.ts. No prices exist in the evidence: every price pair is unrankable.
+// Engine checks over the maintained real-evidence helper (test/unit/helpers/real-profiles.ts). The generated demo file
+// web/src/fixtures/real-profiles.json was deleted in M33 (ungated reference-food demo), so its drift guard is retired;
+// the determinism, price_unavailable and shape assertions below still guard engine behaviour.
 import { describe, expect, it } from "vitest";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { MetricRankingResponse } from "@valuescope/contracts";
 import { METRIC_PRESETS } from "../../../src/domain/metric-ranking";
 import { rankDemo, REAL_FOODS, realItems } from "../helpers/real-profiles";
 
-const PATH = "../web/src/fixtures/real-profiles.json";
 const OPERANDS = ["protein", "energy", "fat", "carbohydrate", "fiber", "sodium", "potassium", "magnesium"] as const;
 const ALL = [...OPERANDS, "price"] as const;
 const SOURCE_LABEL = "Government nutrition database";
@@ -59,14 +57,5 @@ describe("real-profiles.json", () => {
     for (const p of parsed.profiles) expect(/usda|fooddata/i.test(`${p.title} ${p.basisNote} ${p.sourceLabel}`)).toBe(false);
     expect(parsed.profiles).toHaveLength(4);
     expect(Object.keys(parsed.rankings)).toHaveLength(72);
-  });
-
-  it("matches the committed file (drift guard)", () => {
-    if (process.env["UPDATE_FIXTURES"] === "1") {
-      writeFileSync(PATH, out, "utf8");
-      return;
-    }
-    expect(existsSync(PATH)).toBe(true);
-    expect(readFileSync(PATH, "utf8") === out).toBe(true);
   });
 });

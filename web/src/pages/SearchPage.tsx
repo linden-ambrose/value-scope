@@ -148,7 +148,8 @@ export function SearchPage() {
         <ErrorPanel state={state} now={site.now} onRetry={() => site.controller.start(state.query ?? url.q)} />
       ) : null}
       {active && phase === "capacity_limited" ? (
-        <CapacityPanel capacity={state.capacity} message={state.error?.message} nowMs={nowMs} focus />
+        <CapacityPanel capacity={state.capacity} message={state.capacity?.reason === "scraping_disabled" ? null : state.error?.message} nowMs={nowMs} focus
+          nutrients={state.capacity?.reason === "scraping_disabled" && registry !== null ? [...idx.values()].map((n) => n.label) : undefined} />
       ) : null}
       {showLive && state.search?.capacity ? (
         <CapacityPanel capacity={state.search.capacity} nowMs={nowMs} />

@@ -30,7 +30,7 @@ const FIELD_OF: Readonly<Record<string, string>> = {
   invalid_operand: "numerator", same_operand: "denominator", invalid_direction: "direction", invalid_limit: "limit",
 };
 
-export function handleMetricRegistry(ctx: Ctx, request: Request): HandlerResult {
+export function handleMetricRegistry(ctx: Pick<Ctx, "requestId" | "now">, request: Request): HandlerResult {
   const body = buildMetricRegistry();
   const etag = `"metrics-registry-${fnv1a8(JSON.stringify(body))}"`;
   const headers = { ETag: etag, "Cache-Control": PUBLIC_CACHE };
