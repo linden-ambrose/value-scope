@@ -95,12 +95,18 @@ describe("Learn article data (B2)", () => {
   });
 });
 
-describe("every public route and article renders with unique head tags and a draft status (B2, B4)", () => {
+describe("every public route and article renders with unique head tags and a draft status or revised date (B2, B4)", () => {
   it.each([...CONTENT, ...ARTICLE_PATHS.map((p) => [p, "article"] as [string, string])])("%s", async (path, name) => {
     const { container } = await at(path);
     expect(matchRoute(path).name).toBe(name);
     expect(container.querySelectorAll("main h1").length).toBe(1);
-    expect(container.querySelector("main .draft-status")?.textContent).toMatch(/editorial draft, pending owner review/i);
+    if (name === "article") {
+      // M40: articles no longer carry the draft banner; they show a plain "Last revised" line.
+      expect(container.querySelector("main .draft-status")).toBeNull();
+      expect(container.querySelector("main .article-updated")?.textContent).toMatch(/^Last revised /);
+    } else {
+      expect(container.querySelector("main .draft-status")?.textContent).toMatch(/editorial draft, pending owner review/i);
+    }
     const canonical = head('link[rel="canonical"]', "href");
     expect(canonical).toBe(CANONICAL_ORIGIN + path);
     expect(CANONICAL_ORIGIN).toBe(DEFAULT_SITE_ORIGIN);

@@ -4,7 +4,7 @@ import { Link } from "../site/router";
 import { ARTICLES, TOPICS, articlePath, getArticle, type Article } from "../learn/index";
 import type { Block, Inline } from "../learn/types";
 import { NotFoundPage } from "./ContentPages";
-import { Breadcrumbs, DraftStatus } from "../site/editorial";
+import { Breadcrumbs, DraftStatus, longDate } from "../site/editorial";
 
 export function InlineText({ text }: { text: Inline }) {
   if (typeof text === "string") return <>{text}</>;
@@ -58,7 +58,7 @@ export function ArticleView({ article: a }: { article: Article }) {
         {topic !== undefined ? <p class="article-topic">{topic.title}</p> : null}
         <h1 id="article-title" class="page-title" tabIndex={-1}>{a.title}</h1>
         <p class="lead">{a.lead}</p>
-        <DraftStatus updated={a.updated} />
+        <p class="article-updated">Last revised <time dateTime={a.updated}>{longDate(a.updated)}</time></p>
       </header>
       <nav class="toc" aria-labelledby="toc-title">
         <h2 id="toc-title" class="toc-title">Contents</h2>

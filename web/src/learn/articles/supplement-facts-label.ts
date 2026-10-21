@@ -81,7 +81,7 @@ export const supplementFactsLabel: Article = {
       ],
     },
   ],
-  sources: [SRC.sup, SRC.dv],
+  sources: [SRC.sup, SRC.dv, SRC.cfr10136],
   related: [
     { href: "/learn/vitamin-and-mineral-units", text: "Vitamin and mineral units" },
     { href: "/learn/powders-capsules-tablets-and-softgels", text: "Powders, capsules, tablets and softgels" },

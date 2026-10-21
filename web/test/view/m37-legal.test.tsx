@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { act } from "preact/test-utils";
 import { ARTICLES } from "../../src/learn/index";
 import { PUBLICATION_DATE, effectiveText } from "../../src/site/publication";
+import { longDate } from "../../src/site/editorial";
 import { fakeClient, fakeController, mount } from "./helpers";
 
 let unmounters: Array<() => Promise<void>> = [];
@@ -184,12 +185,89 @@ describe("article corrections (M37)", () => {
     expect(all).not.toMatch(/Percent Daily Values are based on a 2,000 calorie diet|small packages may use a simplified format|variable contents/);
     expect(ARTICLES).toHaveLength(10);
   });
-  it("every article renders its draft banner", async () => {
+  it("no article renders a draft banner; each shows its Last revised date", async () => {
     for (const a of ARTICLES) {
       const { main, text } = await page(`/learn/${a.slug}`);
-      expect(main.querySelector(".draft-badge"), a.slug).not.toBeNull();
-      expect(text, a.slug).toContain("Editorial draft, pending owner review");
-      expect(text, a.slug).toContain("Draft last revised");
+      expect(main.querySelector(".draft-badge"), a.slug).toBeNull();
+      expect(main.querySelector(".draft-status"), a.slug).toBeNull();
+      expect(text, a.slug).not.toContain("Editorial draft, pending owner review");
+      expect(text, a.slug).toContain(`Last revised ${longDate(a.updated)}`);
     }
+  });
+  it("the Learn index and trust pages still show the draft banner", async () => {
+    for (const p of ["/learn", ...PATHS]) {
+      const { main, text } = await page(p);
+      expect(main.querySelector(".draft-status"), p).not.toBeNull();
+      expect(text, p).toContain("Editorial draft, pending owner review");
+    }
+  });
+});
+
+const ECFR_PREFIX = "https://www.ecfr.gov/current/title-21/";
+const ECFR_URL = {
+  cfr1017: "https://www.ecfr.gov/current/title-21/chapter-I/subchapter-B/part-101/subpart-A/section-101.7",
+  cfr1019: "https://www.ecfr.gov/current/title-21/chapter-I/subchapter-B/part-101/subpart-A/section-101.9",
+  cfr10136: "https://www.ecfr.gov/current/title-21/chapter-I/subchapter-B/part-101/subpart-C/section-101.36",
+} as const;
+const ECFR_EXPECTED: Record<string, string[]> = {
+  "how-to-read-a-nutrition-facts-label": [ECFR_URL.cfr1019],
+  "how-valuescope-reads-labels": [ECFR_URL.cfr1019],
+  "nutrients-per-calorie": [ECFR_URL.cfr1019],
+  "missing-data-is-not-zero": [ECFR_URL.cfr1019, ECFR_URL.cfr10136],
+  "how-to-read-a-supplement-facts-label": [ECFR_URL.cfr10136],
+  "powders-capsules-tablets-and-softgels": [ECFR_URL.cfr10136],
+  "package-quantity-and-price-comparison": [ECFR_URL.cfr1017],
+  "serving-sizes-and-servings-per-container": [ECFR_URL.cfr1017],
+  "vitamin-and-mineral-units": [ECFR_URL.cfr1019, ECFR_URL.cfr10136],
+  "nutrient-to-nutrient-ratios": [],
+};
+
+describe("eCFR sources (M40)", () => {
+  it("every eCFR URL is under the title-21 current path", () => {
+    for (const u of Object.values(ECFR_URL)) expect(u.startsWith(ECFR_PREFIX)).toBe(true);
+  });
+  it("covers exactly the ten articles", () => {
+    expect(Object.keys(ECFR_EXPECTED).sort()).toEqual(ARTICLES.map((a) => a.slug).sort());
+  });
+  it.each(Object.entries(ECFR_EXPECTED))("%s cites its eCFR URLs last, in order, and nothing else from eCFR", (slug, urls) => {
+    const a = ARTICLES.find((x) => x.slug === slug);
+    expect(a, slug).toBeDefined();
+    const ecfr = a!.sources.map((s) => s.url).filter((u) => u.startsWith("https://www.ecfr.gov/"));
+    expect(ecfr, slug).toEqual(urls);
+    if (urls.length > 0) expect(a!.sources.slice(-urls.length).map((s) => s.url), slug).toEqual(urls);
+    for (const s of a!.sources.filter((x) => x.url.startsWith("https://www.ecfr.gov/"))) {
+      expect(s.publisher, slug).toBe("U.S. Government Publishing Office / Office of the Federal Register (eCFR)");
+    }
+  });
+  it("renders the eCFR links on the article page", async () => {
+    for (const [slug, urls] of Object.entries(ECFR_EXPECTED)) {
+      const { main } = await page(`/learn/${slug}`);
+      const hrefs = Array.from(main.querySelectorAll('section[aria-labelledby="sources"] a')).map((x) => x.getAttribute("href"));
+      for (const u of urls) expect(hrefs, slug).toContain(u);
+    }
+  });
+});
+
+/** SHA-256 of each article file with its `  sources: [...]` line removed. Locks the article prose and examples (M40). */
+const ARTICLE_BODY_HASHES: Record<string, string> = {
+  "how-valuescope-reads-labels.ts": "8e6abf8c7119603f216dedf896c3b519eb7421b01068ec82f039a7400423a585",
+  "missing-data.ts": "6dab227e3c136114a7711cfa6bd0e9a2254890faa0ed545735d8b0fb6ca05b25",
+  "nutrient-ratios.ts": "9045efba6436038d5ec6a6e19cf278c9d37be66ce73586589556bafb3150fb80",
+  "nutrients-per-calorie.ts": "369d2745aeef87a2bf7f9ba375cd44e7fbcdb50127eede82e94f1d6bd20bf0f2",
+  "nutrition-facts-label.ts": "e8afe6a534e2cd9870541c72bfaf4458f35c3523e94280f9eb317c886b107d26",
+  "package-quantity.ts": "e5b6d0696a29dc350416292df6c30d4ab27d79ee66c0ab72de7ebbd87bf44697",
+  "serving-sizes.ts": "b6b310d0ab2fd2d09d712385c40cd57ec2b4a7b955c6d7c46280657443d90f30",
+  "supplement-facts-label.ts": "fefa65a25f780f963b42da14c9803f0b2bcbc94629172d545d3d8c53ba214e10",
+  "supplement-forms.ts": "060f9efa52dcc965bfc366891353970b89a829c6f520a3f6e03a3a4a71be5e5b",
+  "vitamin-mineral-units.ts": "a53a63ebcb78d2f7195c4f9b685098e904e3f835e74574f6e4f973a14bd18900",
+};
+describe("article prose is unchanged apart from the sources line (M40)", () => {
+  const dir = join(import.meta.dirname, "../../src/learn/articles");
+  it.each(Object.entries(ARTICLE_BODY_HASHES))("%s", (file, hash) => {
+    const body = readFileSync(join(dir, file), "utf8").split("\n").filter((l) => !l.startsWith("  sources: [")).join("\n");
+    expect(createHash("sha256").update(body).digest("hex")).toBe(hash);
+  });
+  it("covers every article file", () => {
+    expect(readdirSync(dir).filter((f) => f.endsWith(".ts")).sort()).toEqual(Object.keys(ARTICLE_BODY_HASHES).sort());
   });
 });

@@ -88,7 +88,7 @@ export const vitaminMineralUnits: Article = {
       ],
     },
   ],
-  sources: [SRC.dv, SRC.sup],
+  sources: [SRC.dv, SRC.sup, SRC.cfr1019, SRC.cfr10136],
   related: [
     { href: "/learn/how-to-read-a-supplement-facts-label", text: "How to read a Supplement Facts label" },
     { href: "/learn/nutrient-to-nutrient-ratios", text: "Nutrient-to-nutrient ratios" },

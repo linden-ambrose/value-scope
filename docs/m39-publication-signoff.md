@@ -98,3 +98,14 @@ The draft banners stay until all are ticked.
 ## 7. Publication GO/NO-GO
 - **Technical: GO.** Website-first, fail-closed contact, no storage, Gmail script tested locally.
 - **Publication: NO-GO** until actions 1-5 are done. Action 6 is the publication step itself.
+
+## M40 update (2026-10-20)
+- **Editorial: APPROVED by the owner** for all ten articles (as reviewed in M39).
+  - All ten §4 boxes are treated as ticked.
+  - The article draft banners are removed. Articles show "Last revised <date>".
+  - The Learn index and trust-page banners stay.
+  - Source policy decided: direct eCFR links (21 CFR 101.7, 101.9 and 101.36) are added alongside the existing FDA
+    guidance, only on articles whose verified claims rest on those sections.
+- **Legal:** proposed final C1-C8 wording, C7 alternatives and counsel questions are in `docs/m40-legal-drafts.md`.
+  The `[LEGAL REVIEW]` markers stay until counsel review and owner approval.
+- **Remaining owner actions:** §6 items 1, 2 and 4-6. Item 3 (editorial) is done.

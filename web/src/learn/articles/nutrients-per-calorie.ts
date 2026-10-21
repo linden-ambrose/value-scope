@@ -76,7 +76,7 @@ export const nutrientsPerCalorie: Article = {
       ],
     },
   ],
-  sources: [SRC.cal, SRC.flg, SRC.how],
+  sources: [SRC.cal, SRC.flg, SRC.how, SRC.cfr1019],
   related: [
     { href: "/learn/nutrient-to-nutrient-ratios", text: "Nutrient-to-nutrient ratios" },
     { href: "/learn/missing-data-is-not-zero", text: "Missing data is not zero" },

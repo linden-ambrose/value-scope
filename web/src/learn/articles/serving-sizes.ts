@@ -77,7 +77,7 @@ export const servingSizes: Article = {
       ],
     },
   ],
-  sources: [SRC.serv, SRC.flg, SRC.sup],
+  sources: [SRC.serv, SRC.flg, SRC.sup, SRC.cfr1017],
   related: [
     { href: "/learn/nutrients-per-calorie", text: "Nutrients per calorie" },
     { href: "/learn/package-quantity-and-price-comparison", text: "Package quantity and price comparison" },

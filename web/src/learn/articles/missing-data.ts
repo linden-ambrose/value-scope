@@ -74,7 +74,7 @@ export const missingData: Article = {
       ],
     },
   ],
-  sources: [SRC.flg, SRC.sup],
+  sources: [SRC.flg, SRC.sup, SRC.cfr1019, SRC.cfr10136],
   related: [
     { href: "/learn/how-to-read-a-nutrition-facts-label", text: "How to read a Nutrition Facts label" },
     { href: "/learn/how-valuescope-reads-labels", text: "How ValueScope reads labels" },

@@ -77,7 +77,7 @@ export const packageQuantity: Article = {
       ],
     },
   ],
-  sources: [SRC.flg, SRC.serv],
+  sources: [SRC.flg, SRC.serv, SRC.cfr1017],
   related: [
     { href: "/learn/serving-sizes-and-servings-per-container", text: "Serving sizes and servings per container" },
     { href: "/learn/powders-capsules-tablets-and-softgels", text: "Powders, capsules, tablets and softgels" },

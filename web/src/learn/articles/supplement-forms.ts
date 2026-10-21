@@ -74,7 +74,7 @@ export const supplementForms: Article = {
       ],
     },
   ],
-  sources: [SRC.sup, SRC.flg, SRC.serv],
+  sources: [SRC.sup, SRC.flg, SRC.serv, SRC.cfr10136],
   related: [
     { href: "/learn/how-to-read-a-supplement-facts-label", text: "How to read a Supplement Facts label" },
     { href: "/learn/package-quantity-and-price-comparison", text: "Package quantity and price comparison" },

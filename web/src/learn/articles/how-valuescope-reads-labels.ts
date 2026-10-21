@@ -96,7 +96,7 @@ export const howValueScopeReadsLabels: Article = {
       ],
     },
   ],
-  sources: [SRC.flg, SRC.serv],
+  sources: [SRC.flg, SRC.serv, SRC.cfr1019],
   related: [
     { href: "/methodology", text: "ValueScope methodology" },
     { href: "/learn/missing-data-is-not-zero", text: "Missing data is not zero" },

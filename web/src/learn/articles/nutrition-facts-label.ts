@@ -88,7 +88,7 @@ export const nutritionFactsLabel: Article = {
       ],
     },
   ],
-  sources: [SRC.how, SRC.flg, SRC.dv, SRC.cal, SRC.serv],
+  sources: [SRC.how, SRC.flg, SRC.dv, SRC.cal, SRC.serv, SRC.cfr1019],
   related: [
     { href: "/learn/serving-sizes-and-servings-per-container", text: "Serving sizes and servings per container" },
     { href: "/learn/missing-data-is-not-zero", text: "Missing data is not zero" },
