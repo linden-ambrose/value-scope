@@ -108,3 +108,37 @@ Status: the salt is ENFORCED only as a gate on enabling scraping through the adm
 4. The unsalted fallback is live behaviour, not an error; only scraping enablement is blocked.
 5. `fail:<searchKey>` counters embed query text in `rate_limit_counters`, so that table is not purely hashed-IP data.
 6. Log retention (`ops_snapshot`, alerts, request ids) is a Cloudflare setting, not controlled in code.
+
+## 8. M42 owner clarification (2026-10-20): what counts as personal data (future full mode only)
+The findings in §1-§7 stand. They are **future full-mode prerequisites**, not exposures of the website-first release
+(§6). No D1, pruning, ranking, queue or provider code was changed.
+
+**Owner position (not legal advice; re-assess with counsel under N9 before full mode):** ordinary shared product-search
+keywords and reusable cached results are not personal data merely because visitors requested them.
+
+| Class | Examples (tables) | Treatment |
+|---|---|---|
+| A. Shared, non-identifying application data | normalised product keywords (e.g. "whey protein"), cached `search_results`/`search_products`, rankings, `fetch_snapshots`, cat 4 product and nutrition evidence | Keep as long as it is operationally useful. No arbitrary deletion period. Refresh and replace by freshness rules. |
+| B. Free text that identifies a person or is sensitive | a query containing a name, email address, phone number, address or health detail | Do not keep beyond the request. Future work: detect and refuse to cache or list it; give it a short retention; delete on request. |
+| C. Query records linkable to a person through other data | `searches`/`recent_queries` rows joined with timestamps, request ids, or counters near in time | Minimise linkage. Keep no per-visitor history, store no IP or request id with query rows, and use coarse timestamps where possible. |
+| D. IP-derived identifiers, operational logs, abuse counters | `rate_limit_counters` (`ip:`, `admin_fail:`), Cloudflare logs, `fail:<searchKey>` | Short, fixed windows (the 2-day counter prune, once applied). Salted hashing is mandatory (B5). Log retention is a Cloudflare setting to document. |
+
+**Recommendation:**
+- Retain class A according to operational need.
+- Bound classes B to D, and avoid linking query text to visitors.
+
+**Still required before full mode** (unchanged from §7 and `docs/m38-publication-readiness.md`):
+1. Pruning is dry-run only (`PRUNE_APPLY` is unset).
+2. `recent_queries` keeps the newest 200 regardless of age. Drop or narrow this so it applies only to class A curated keywords.
+3. Some cached searches persist long term (365 days). This is acceptable for class A only, once class B and C text is
+   excluded.
+4. IP hashing has an unsalted fallback. Full mode must refuse it (B5).
+5. There is no erasure-on-request path.
+
+**Proposed future Privacy text** (NOT published; for the full-mode release only after class B-D handling and items 1-5 are implemented, and after counsel review):
+> When search processing is enabled, ValueScope keeps the product keywords people search for, and the results and
+> rankings found for them, so that later searches can reuse them. These are shared with everyone and are not linked to
+> you. Please do not enter personal or health information in a search. If a search contains it, we do not keep it longer
+> than needed to answer, and you can ask us to delete it. Abuse-prevention counters use a salted one-way hash of your
+> network address and are deleted after [period set in code before launch]. We will update this page before search
+> processing is enabled. [LEGAL REVIEW]

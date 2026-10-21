@@ -305,3 +305,27 @@ describe("M41 trust wording", () => {
     expect(Array.isArray(saved) && saved.length).toBe(8);
   });
 });
+
+describe("M42 privacy accuracy", () => {
+  it("states when the nutrient list changes and that only the ranked pair is sent", async () => {
+    const { text } = await page("/privacy");
+    for (const s of [
+      "The list is updated when a ranking starts, including one opened from a shared link, even if that ranking then fails.",
+      "The list itself is never sent to ValueScope's server; only the two nutrients of a ranking you request are sent, as part of that request.",
+      "It has no automatic expiry",
+    ]) expect(text, s).toContain(s);
+    expect(text).not.toMatch(/updated only when|kept only in this browser|stays empty/i);
+  });
+  it("describes contact delivery and the clean-up as inactive, and promises no response deadline", async () => {
+    const { text } = await page("/privacy");
+    expect(text).toContain("The mailbox clean-up described below is not running yet either.");
+    expect(text).toContain("You can ask to access, correct or delete information we hold about you");
+    expect(text).toContain("We will handle such requests as required by applicable law.");
+    expect(text).not.toMatch(/within (a )?(reasonable time|\d+ (days|weeks))|respond within/i);
+  });
+  it("says new searches are switched off and search text is not stored", async () => {
+    const { text } = await page("/privacy");
+    expect(text).toContain("In the current release new searches are switched off.");
+    expect(text).toContain("it is not stored, because this release has no database");
+  });
+});

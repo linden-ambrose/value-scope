@@ -275,16 +275,16 @@ describe("trust pages (B3)", () => {
     // Accurate statements (verified against worker code: migrations/0001_init.sql recent_queries, client-key.ts clientBucket,
     // compose.ts PRUNE_APPLY dry-run default, site/storage.ts localStorage).
     for (const s of [
-      "kept only in this browser's local storage",
-      "sent to the server only to answer that request. It is not stored",
+      "keeps one item in this browser's local storage",
+      "reaches the server only so that it can reply, and it is not stored",
       "no rate-limit counters and no IP address hashes",
       "If search processing is enabled in a future release",
       "no accounts",
       "no cookies and loads no analytics",
       "valuescope.recentNutrients.v1",
       "up to eight",
-      "not sent to ValueScope's server",
-      "has no expiry date",
+      "The list itself is never sent to ValueScope's server",
+      "has no automatic expiry",
       "stays until you clear this site's data",
     ]) expect(t, s).toContain(s);
     // No claim that searches are suggested or displayed to anyone, and no unconditional "salted".
