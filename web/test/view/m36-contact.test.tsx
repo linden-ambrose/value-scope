@@ -247,8 +247,7 @@ describe("privacy discloses the contact form", () => {
     const t = list.textContent ?? "";
     for (const s of [
       "name (optional), your email address, a subject and your message",
-      "delivered by email to the site operator through Cloudflare's email service",
-      "Until then, the form is switched off and nothing is sent",
+      "The contact form is currently switched off and nothing is sent",
       "does not store your message and does not log its contents",
       "will store no message bodies",
       "Any reply is sent to the email address you give",

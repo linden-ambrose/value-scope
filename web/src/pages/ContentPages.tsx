@@ -114,7 +114,7 @@ export function PrivacyPage() {
   return (
     <Page title="Privacy" lead="ValueScope is designed to need very little about you. This draft describes what the site and its server actually do today.">
       <h2 id="browser">In your browser</h2>
-      <p>The nutrients you chose recently are kept only in this browser's local storage, so they can be listed first in the nutrient selector. They are not sent to ValueScope's server, and you can remove them by clearing this site's data in your browser.</p>
+      <p>ValueScope's code keeps one item in this browser's local storage, named <code>valuescope.recentNutrients.v1</code>. It holds a list of up to eight nutrients you most recently ranked by (their internal names, such as <code>protein</code>), so they can be listed first in the nutrient selector. The nutrients you chose recently are kept only in this browser's local storage: the list contains no search text, contact message or other identifier, and it is not sent to ValueScope's server. It is updated only when you rank the results of a finished search. It has no expiry date and stays until you clear this site's data in your browser. If your browser blocks storage, the site works without it.</p>
       <h2 id="servers">On ValueScope's server</h2>
       <ul>
         <li>ValueScope has no accounts. It asks for an email address only if you send a message with the <Link href="/contact">contact form</Link> (see below).</li>
@@ -125,27 +125,22 @@ export function PrivacyPage() {
       <h2 id="contact-form">Contact form</h2>
       <ul>
         <li>If you use the <Link href="/contact">contact form</Link>, it collects your name (optional), your email address, a subject and your message.</li>
-        <li>When the form is available, your message is delivered by email to the site operator through Cloudflare's email service. Until then, the form is switched off and nothing is sent.</li>
+        <li>The contact form is currently switched off and nothing is sent.</li>
         <li>ValueScope's server does not store your message and does not log its contents.</li>
         <li>When the contact form is switched on, your message will be delivered by Cloudflare's email service to the operator's Gmail mailbox. The ValueScope website will store no message bodies. A monthly clean-up will move conversations whose latest message is at least three calendar months old to the mailbox's Trash, so a conversation can stay in the active mailbox for up to about four months. Gmail permanently deletes Trash after up to 30 days. Copies in Google's own backup systems are governed by Google's policies, and ValueScope does not control them. Messages under a legal hold will be kept as long as legally necessary. Please do not include health or other sensitive information in your message. <Legal /></li>
         <li>Any reply is sent to the email address you give.</li>
         <li>Your message is not saved in your browser's storage.</li>
       </ul>
       <h2 id="future">If search processing is enabled in a future release</h2>
-      <p>This release does not store your searches. If a future release stores search data, this page will state what is kept and for how long before that release goes live. This section does not describe the current release. This page will be updated before search processing is enabled. As the code is written today, enabling it would work as follows.</p>
-      <ul>
-        <li>The search text you submit would be stored without your identity: with the search and its results, and in a list of searched queries (the text as typed, a normalised form, request counts and timestamps). This would be used to avoid repeating the same search, to serve repeat searches from saved results and to manage search capacity.</li>
-        <li>Stored search texts are not shown to other visitors. ValueScope does not suggest or display other visitors' searches.</li>
-        <li>Requests would be rate limited with daily counters keyed by a one-way hash of your network address (for IPv6, of its network prefix). The hash is keyed with a secret salt when the operator has configured one; otherwise it is a plain, unsalted SHA-256 hash. <Owner /></li>
-      </ul>
+      <p>This release does not store your searches. If a future release stores search data, this page will state what is kept and for how long before that release goes live.</p>
       <h2 id="retention">Retention</h2>
-      <p>Not applicable to the current release, which stores no searches or counters. For a future release with search processing, retention rules for stored searches and rate-limit counters exist in the code, but they are not yet applied automatically: the scheduled clean-up currently runs in a report-only (dry-run) mode until the operator switches it on. Until then, such stored data may be kept indefinitely. <Owner /> <Legal /></p>
+      <p>This release stores no searches and no rate-limit counters. How contact messages will be handled is described under <Link href="/privacy#contact-form">Contact form</Link> above.</p>
       <h2 id="no-tracking">No tracking</h2>
-      <p>ValueScope's own code sets no cookies and loads no analytics, advertising or other third-party scripts. Product images, when shown, load directly from the retailer's image server without sending this site as the referrer. Links to retailer listings open the retailer's own site, which has its own privacy policy.</p>
+      <p>ValueScope's own code sets no cookies and loads no analytics, advertising or other third-party scripts. Its only use of browser storage is the recently used nutrients list described above. Product images, when shown, load directly from the retailer's image server without sending this site as the referrer. Links to retailer listings open the retailer's own site, which has its own privacy policy.</p>
       <h2 id="legal">Who is responsible and your rights</h2>
       <p>ValueScope is operated by an individual under the ValueScope name, who decides how the information described on this page is used. To ask what we hold about you, or to correct or delete a message you sent, use the <Link href="/contact">contact form</Link>. <Legal /></p>
       <h2 id="categories">Information collected and third parties</h2>
-      <p>ValueScope can receive only the search text you submit (used to answer that request and not stored), what you type into the contact form (name if given, email address, subject and message) and the technical information that Cloudflare, which provides hosting and email delivery, processes as described above. Cloudflare handles this information. When the contact form is switched on, your message will also be held by Gmail, the email provider that hosts the operator's mailbox, under Google's policies. If product images are shown in a future release, your browser loads them directly from the retailer's image server, which receives your IP address and the image request under its own privacy policy. <Legal /></p>
+      <p>In this release, ValueScope's server can receive only the search text you submit (used to answer that request and not stored) and, once the contact form is switched on, what you type into it (name if given, email address, subject and message). Cloudflare, which hosts the site and will deliver contact messages, processes technical information as described above. When the contact form is switched on, your message will also be held by Gmail, the email provider that hosts the operator's mailbox, under Google's policies. The recently used nutrients list described under In your browser stays in your browser. If product images are shown in a future release, your browser loads them directly from the retailer's image server, which receives your IP address and the image request under its own privacy policy.</p>
       <h2 id="dnt">Do Not Track</h2>
       <p>ValueScope does not track visitors across other websites, so it does not change its behaviour in response to Do Not Track signals.</p>
       <h2 id="changes">Changes and effective date</h2>
@@ -158,9 +153,9 @@ export function TermsPage() {
   return (
     <Page title="Terms of use" lead="Please read these short draft terms before relying on ValueScope.">
       <h2 id="information">Information only</h2>
-      <p>ValueScope provides general information about nutrition labels for comparison only. It is not medical, nutritional or dietary advice and is not a substitute for advice from a qualified health professional. A ratio is arithmetic on label values, not a recommendation. <Legal /></p>
+      <p>ValueScope provides general information about nutrition and supplement labels for comparison only. It is not medical, nutritional or dietary advice, and it is not a substitute for advice from a doctor, registered dietitian or other qualified health professional. A ratio is arithmetic on label values, not a recommendation to buy or consume any product. Talk to a qualified professional before changing your diet or supplements. <Legal /></p>
       <h2 id="accuracy">Accuracy</h2>
-      <p>Values are read automatically from images of product labels and may be incomplete or wrong. They are not independently verified. ValueScope does not promise that any value, ranking or comparison is accurate, complete or current; check the product's own label before relying on it. <Legal /></p>
+      <p>Values on ValueScope are read automatically from images of product labels. They can be incomplete or wrong and are not independently verified. A missing value is not a zero. ValueScope does not promise that any value, ranking or comparison is accurate, complete or current. Always check the label on the product itself before relying on a value. <Legal /></p>
       <h2 id="trademarks">Names and trademarks</h2>
       <p>Product names, brands and trademarks belong to their owners and are used only to identify products. ValueScope is not affiliated with, endorsed by or sponsored by any manufacturer, brand or retailer, and showing a product is not an endorsement of it. <Legal /></p>
       <h2 id="operator">Operator</h2>
@@ -169,8 +164,8 @@ export function TermsPage() {
       <p>Please do not misuse the site, for example by trying to disrupt it or get around its limits, or by sending unlawful, abusive or automated messages through the contact form.</p>
       <h2 id="effective">Effective date</h2>
       <p>{effectiveText("These terms")}</p>
-      <h2 id="liability">Liability and governing law</h2>
-      <p><Owner /> <Legal /> Limitation of liability and governing law are to be provided by the owner and reviewed by counsel before publication.</p>
+      <h2 id="liability">Limitation of liability</h2>
+      <p>To the fullest extent permitted by law, the operator is not liable for loss arising from your use of, or reliance on, information on this site. Nothing in these terms excludes or limits any liability that cannot be excluded or limited by law. <Legal /></p>
     </Page>
   );
 }

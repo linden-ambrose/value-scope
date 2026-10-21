@@ -109,3 +109,9 @@ The draft banners stay until all are ticked.
 - **Legal:** proposed final C1-C8 wording, C7 alternatives and counsel questions are in `docs/m40-legal-drafts.md`.
   The `[LEGAL REVIEW]` markers stay until counsel review and owner approval.
 - **Remaining owner actions:** §6 items 1, 2 and 4-6. Item 3 (editorial) is done.
+
+## M41 update (2026-10-20)
+- The owner-approved C1-C8 wording, the C7 L1 liability draft and G1 (no governing-law clause) are applied.
+- Applied text, marker changes (Owner 4 → 1, Legal 10 → 8), open counsel questions and GO/NO-GO:
+  `docs/m41-legal-closeout.md`.
+- Publication stays NO-GO.

@@ -7,6 +7,7 @@ import { act } from "preact/test-utils";
 import { ARTICLES } from "../../src/learn/index";
 import { PUBLICATION_DATE, effectiveText } from "../../src/site/publication";
 import { longDate } from "../../src/site/editorial";
+import { rememberNutrients, type KeyValueStore } from "../../src/site/storage";
 import { fakeClient, fakeController, mount } from "./helpers";
 
 let unmounters: Array<() => Promise<void>> = [];
@@ -45,7 +46,7 @@ describe("launch-date mechanism", () => {
 describe("privacy contact retention (M38)", () => {
   it("states the activated-state handling conditionally and keeps the inactive sentence", async () => {
     const { text } = await page("/privacy");
-    expect(text).toContain("Until then, the form is switched off and nothing is sent.");
+    expect(text).toContain("The contact form is currently switched off and nothing is sent.");
     for (const s of [
       "When the contact form is switched on, your message will be delivered by Cloudflare's email service to the operator's Gmail mailbox.",
       "The ValueScope website will store no message bodies.",
@@ -62,10 +63,10 @@ describe("privacy contact retention (M38)", () => {
     expect(text).toContain("Draft last revised");
     expect(text).not.toContain("Last updated");
   });
-  it("keeps 4 owner and 10 legal markers across the trust pages", async () => {
+  it("keeps 1 owner and 8 legal markers across the trust pages", async () => {
     let o = 0, l = 0;
     for (const p of PATHS) { const r = await page(p); o += r.owner; l += r.legal; }
-    expect([o, l]).toEqual([4, 10]);
+    expect([o, l]).toEqual([1, 8]);
   });
 });
 
@@ -126,15 +127,16 @@ describe("terms, about, affiliate wording", () => {
     expect(files.length).toBeGreaterThan(2);
     for (const f of files) expectNoPrivateTokens(readFileSync(f, "utf8"), f);
   });
-  it("terms carry C4-C7 wording and no drafted liability or governing law", async () => {
+  it("terms carry C4-C7 wording, the L1 draft and no governing law", async () => {
     const { text } = await page("/terms");
     for (const s of [
-      "is not a substitute for advice from a qualified health professional",
-      "They are not independently verified.",
+      "is not a substitute for advice from a doctor, registered dietitian or other qualified health professional",
+      "are not independently verified. A missing value is not a zero.",
       "is not an endorsement of it",
       "Please do not misuse the site",
+      "To the fullest extent permitted by law, the operator is not liable",
     ]) expect(text).toContain(s);
-    expect(text).not.toMatch(/as is|shall not be liable|governed by the laws/i);
+    expect(text).not.toMatch(/as is|as available|governed by the laws|governing law|arbitrat|venue|exclusive jurisdiction|\$\s?\d|US\$/i);
   });
   it("affiliate page has the C8 sentences and keeps the template inactive", async () => {
     const { text, main } = await page("/affiliate-disclosure");
@@ -157,8 +159,8 @@ describe("identity guards and marker counts", () => {
     for (const p of PATHS) { const r = await page(p); counts[p] = [r.owner, r.legal]; }
     expect(counts).toEqual({
       "/about": [0, 0],
-      "/privacy": [2, 4],
-      "/terms": [1, 4],
+      "/privacy": [0, 2],
+      "/terms": [0, 4],
       "/contact": [0, 0],
       "/affiliate-disclosure": [1, 2],
       "/methodology": [0, 0],
@@ -269,5 +271,37 @@ describe("article prose is unchanged apart from the sources line (M40)", () => {
   });
   it("covers every article file", () => {
     expect(readdirSync(dir).filter((f) => f.endsWith(".ts")).sort()).toEqual(Object.keys(ARTICLE_BODY_HASHES).sort());
+  });
+});
+
+describe("M41 trust wording", () => {
+  it("no trust page renders a [F] or [J] placeholder", async () => {
+    for (const p of PATHS) {
+      const { text } = await page(p);
+      expect(text, p).not.toMatch(/\[(F|J)\]/);
+    }
+  });
+  it("privacy describes browser storage as in use, not absent", async () => {
+    const { text } = await page("/privacy");
+    expect(text).not.toMatch(/no (browser )?storage|does not use (local|browser) storage/i);
+    expect(text).toContain("Its only use of browser storage");
+  });
+  it("privacy has no pre-launch contact-form wording", async () => {
+    const { text } = await page("/privacy");
+    expect(text).not.toContain("When the form is available");
+    expect(text).not.toMatch(/message is delivered|provides hosting and email delivery/);
+  });
+  it("the recent-nutrients store writes only its own key, capped at eight entries", () => {
+    const mem = new Map<string, string>();
+    const writes: string[] = [];
+    const store: KeyValueStore = {
+      getItem: (k) => mem.get(k) ?? null,
+      setItem: (k, v) => { writes.push(k); mem.set(k, v); },
+    };
+    rememberNutrients(Array.from({ length: 10 }, (_, i) => `nut_${"abcdefghij"[i]}`), store);
+    expect(writes.length).toBeGreaterThan(0);
+    expect([...new Set(writes)]).toEqual(["valuescope.recentNutrients.v1"]);
+    const saved: unknown = JSON.parse(mem.get("valuescope.recentNutrients.v1") ?? "null");
+    expect(Array.isArray(saved) && saved.length).toBe(8);
   });
 });

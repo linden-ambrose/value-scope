@@ -243,9 +243,14 @@ describe("trust pages (B3)", () => {
     expect(outside.textContent).not.toMatch(/approved|partner(ed)? with amazon|live prices are/i);
   });
   it("owner and legal markers are present on the trust pages", async () => {
-    for (const p of ["/privacy", "/terms", "/affiliate-disclosure"]) {
+    // M41: the Owner marker now appears only on the affiliate page (the affiliate template).
+    for (const p of ["/privacy", "/terms"]) {
       const { container } = await at(p);
-      expect(container.querySelector("main")?.textContent, p).toContain("[OWNER REVIEW]");
+      expect(container.querySelector("main")?.textContent, p).not.toContain("[OWNER REVIEW]");
+    }
+    {
+      const { container } = await at("/affiliate-disclosure");
+      expect(container.querySelector("main")?.textContent, "/affiliate-disclosure").toContain("[OWNER REVIEW]");
     }
     // M36: the Contact placeholder was resolved by the form; the page still carries its draft banner.
     const c = await at("/contact");
@@ -257,7 +262,7 @@ describe("trust pages (B3)", () => {
       expect(container.querySelector("main")?.textContent).toContain("[LEGAL REVIEW]");
     }
     const t = await at("/terms");
-    expect(t.container.querySelectorAll("main .legal-review").length).toBeGreaterThanOrEqual(4);
+    expect(t.container.querySelectorAll("main .legal-review").length).toBe(4);
   });
   it("privacy states the real behaviour and makes no display/suggestion claim; no invented contact details", async () => {
     for (const p of ["/privacy", "/contact", "/about", "/terms"]) {
@@ -274,24 +279,19 @@ describe("trust pages (B3)", () => {
       "sent to the server only to answer that request. It is not stored",
       "no rate-limit counters and no IP address hashes",
       "If search processing is enabled in a future release",
-      "This page will be updated before search processing is enabled",
-      "would be stored without your identity",
-      "a normalised form, request counts and timestamps",
-      "Stored search texts are not shown to other visitors.",
-      "does not suggest or display other visitors' searches",
-      "keyed with a secret salt when the operator has configured one; otherwise it is a plain, unsalted SHA-256 hash",
-      "not yet applied automatically",
       "no accounts",
       "no cookies and loads no analytics",
+      "valuescope.recentNutrients.v1",
+      "up to eight",
+      "not sent to ValueScope's server",
+      "has no expiry date",
+      "stays until you clear this site's data",
     ]) expect(t, s).toContain(s);
     // No claim that searches are suggested or displayed to anyone, and no unconditional "salted".
     expect(t).not.toMatch(/(can|may|will) be suggested|we (suggest|show|display) (recent|other)|recent searches (are|can be) (shown|displayed|suggested)/i);
     expect(t).not.toMatch(/uses a salted hash/i);
     expect(t).not.toMatch(/(^|[^a-z])(is|are) stored without your identity/i);
-    const future = t.indexOf("If search processing is enabled in a future release");
-    expect(t.indexOf("salted")).toBeGreaterThan(future);
-    expect(t.indexOf("normalised form")).toBeGreaterThan(future);
-    expect(container.querySelectorAll("main .legal-review").length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelectorAll("main .legal-review").length).toBe(2);
   });
   it("the site never requests /api/recent-queries", async () => {
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 404 }));

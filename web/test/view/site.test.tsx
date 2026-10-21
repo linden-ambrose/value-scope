@@ -118,8 +118,12 @@ describe("routes (A2)", () => {
   });
 
   it("content pages are honest: owner review markers, no Associates/API claims, empty-catalog note", async () => {
-    for (const p of ["/privacy", "/terms", "/affiliate-disclosure"]) {
+    for (const p of ["/privacy", "/terms"]) {
       const { container } = await at(p);
+      expect(container.querySelector("main")?.textContent).not.toContain("[OWNER REVIEW]");
+    }
+    {
+      const { container } = await at("/affiliate-disclosure");
       expect(container.querySelector("main")?.textContent).toContain("[OWNER REVIEW]");
     }
     for (const p of ["/", "/about", "/methodology", "/learn", "/affiliate-disclosure", "/privacy", "/terms", "/contact"]) {
