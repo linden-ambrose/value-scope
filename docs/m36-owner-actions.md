@@ -49,27 +49,69 @@ until the owner approves.
 | C8 | Affiliate future update and template (~l.193, ~l.200) | Disclosure wording and placement | Confirm against the current Amazon Associates Operating Agreement before activation (m34-sources B4). |
 
 ## Contact form activation (owner; NOT done; the form shows "not available yet" until then)
-Sources were read on 2026-10-20 at developers.cloudflare.com: `/email-service/configuration/send-bindings/` and
-`/email-service/platform/limits/`.
-1. **Destination mailbox.** In the Cloudflare dashboard, verify the mailbox that should receive messages as a destination
-   address in the account. Only verified destinations are allowed before a sending domain is onboarded.
-2. **Sender domain.** Onboard `valuescope.shop` as an Email Service sending domain so `contact@valuescope.shop` can be the
-   sender ("The sender address must belong to an onboarded Email Service domain"). This adds DNS records to the zone:
-   review them.
-3. **Binding.** Add it to `worker/wrangler.production.jsonc` as a reviewed change:
-   ```
-   "send_email": [{ "name": "CONTACT_EMAIL", "destination_address": "<verified mailbox>",
-                    "allowed_sender_addresses": ["contact@valuescope.shop"] }]
-   ```
-   No secret is needed.
-4. **Redeploy:** `npx wrangler deploy --config wrangler.production.jsonc`.
-5. **Verify:**
-   - `GET /api/contact` returns `{"available":true}`.
-   - Send one real test message and confirm it arrives with Reply-To set to the sender.
-   - Remove the binding if anything is wrong; the form fails closed again.
+**Status (2026-10-21):** the code fix is local only, and the public form is NOT operational.
+- **Live test passed** on the separate temporary Worker `valuescope-contact-test` (`docs/contact-live-test-plan.md`).
+  This was on Workers Free with no paid sending-domain onboarding.
+  - Sending with `to: undefined` returned 503.
+  - Sending with an explicit `to` equal to the binding's verified `destination_address` returned 202, and the message
+    arrived in Gmail.
+- **Production code now sends an explicit recipient:**
+  - The recipient comes from the private var `CONTACT_TO_ADDRESS`, never from visitor input.
+  - The outgoing message holds only `to`, `from` (fixed to `contact@valuescope.shop`), `replyTo` (the validated visitor
+    address), `subject` and `text`.
+  - If the binding or the recipient is missing or invalid, the form reports unavailable and nothing is sent.
+- **No production deploy has happened.**
 
-**Cost:** "Sends to verified destination addresses are always free." The daily quota and any plan requirement are
-UNVERIFIED.
+Sources were read on 2026-10-20/21 at developers.cloudflare.com: `/email-service/configuration/send-bindings/`,
+`/email-service/api/send-emails/workers-api/` and `/email-service/platform/limits/`.
+1. **Destination mailbox.** It is already verified as a destination address in the account; the live test used it.
+2. **Sender (verified-recipient mode, without paid onboarding).**
+   - `contact@valuescope.shop` is on the Email Routing domain.
+   - The live test settled the doc conflict for this account: the send was accepted without onboarding.
+   - If Cloudflare later returns `E_SENDER_NOT_VERIFIED` or `E_SENDER_DOMAIN_NOT_AVAILABLE`, the form fails closed with
+     a 503 and no message is sent.
+3. **Private configuration** (gitignored; the mailbox never enters git):
+   ```sh
+   cd worker
+   cp wrangler.production.contact.example.jsonc wrangler.production.contact.jsonc
+   # In the copy, replace BOTH placeholders (verified-recipient@example.invalid) with the verified Gmail destination:
+   #   send_email[0].destination_address  and  vars.CONTACT_TO_ADDRESS  (they must be identical)
+   ```
+   - `destination_address` pins every send to that one recipient.
+   - `allowed_sender_addresses: ["contact@valuescope.shop"]` pins the sender.
+   - No secret is needed. `wrangler.production.jsonc` stays binding-free; it is the rollback config.
+4. **Checks before activation** (local; do not paste output that shows the address):
+   ```sh
+   diff wrangler.production.contact.example.jsonc wrangler.production.contact.jsonc   # only the two address lines differ
+   git -C .. status --short            # must NOT list wrangler.production.contact.jsonc
+   grep -c '"workers_dev": false' wrangler.production.contact.jsonc     # 1
+   grep -c '"preview_urls": false' wrangler.production.contact.jsonc    # 1
+   grep -c '"VALUESCOPE_MODE": "website_first"' wrangler.production.contact.jsonc   # 1
+   grep -cE '"(routes|route|d1_databases|queues|triggers)"' wrangler.production.contact.jsonc   # 0
+   (cd ../web && npm run build)        # fresh static assets
+   ```
+5. **Redeploy (owner only, separately authorised):**
+   `npx wrangler deploy --config wrangler.production.contact.jsonc`. Confirm the name is `valuescope`. The output lists
+   the var's value, so do not paste it.
+6. **Verify** on the production URL (the domain once it is attached):
+   - `GET /api/contact` returns `{"available":true}`.
+   - Send ONE real test message through the form. Confirm it arrives in Gmail (Inbox or Spam) from
+     `contact@valuescope.shop`, and that "Reply" goes to the address entered in the form. Note SPF and DKIM in "Show
+     original".
+   - The Email Routing summary may show Worker sends as "dropped" even when they were delivered; Gmail is the source of
+     truth.
+7. **Gmail retention** (`docs/m38-gmail-retention.md`): labels and filter, then `inspectDryRun`, one manual run, then
+   the monthly trigger. This is required before the Privacy page's contact wording moves to the present tense.
+8. **Privacy wording:** keep the "switched off" and "not running yet" sentences until steps 6 and 7 are verified.
+   Changing them is a separate milestone with the `[LEGAL REVIEW]` markers kept.
+
+**Rollback:** redeploy the binding-free config with `npx wrangler deploy --config wrangler.production.jsonc`. After
+that, `GET /api/contact` returns `{"available":false}`, and POST returns 503 without sending. Removing
+`CONTACT_TO_ADDRESS` from the private copy has the same effect.
+
+**Cost:** "Sends to verified destination addresses are always free" and "do not count toward your monthly quota or
+your daily sending limits" (`/limits/`, checked 2026-10-21). Outbound sending to arbitrary recipients is "Not available"
+on Workers Free; it is not used here.
 
 **Abuse limits:** there is no per-IP rate limit, because there is no storage. Options for the owner, which need config,
 review and approval:

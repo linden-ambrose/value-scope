@@ -1,13 +1,14 @@
-// POST/GET /api/contact (M36). Delivery is one email via the optional CONTACT_EMAIL send binding to the single
-// destination configured on that binding. Nothing is stored; submitted text is never logged; no IP, user agent or
-// headers are read. The handler receives ONLY the binding (never env), so the website-first mode stays DB/queue free.
+// POST/GET /api/contact (M36). Delivery is one email via the optional CONTACT_EMAIL send binding. The recipient is
+// explicit (CONTACT_TO_ADDRESS, which must equal the binding's destination_address; Workers Free rejects a missing
+// `to`). Nothing is stored; submitted text is never logged; no IP, user agent or headers are read. The handler receives
+// ONLY the sender built from the binding and recipient (never env), so the website-first mode stays DB/queue free.
 import type { ContactAcceptedResponse, ContactStatusResponse } from "@valuescope/contracts";
 import { readJsonBody } from "../api/body";
 import type { ValidationDetail } from "../api/errors";
 import type { HandlerResult } from "./contracts";
 import { errorResult, jsonResult } from "./headers";
 
-/** Structural subset of the Cloudflare send_email binding (kept loose: `to` is supplied by the binding's destination). */
+/** Structural subset of the Cloudflare send_email binding (kept loose). */
 export interface ContactSender {
   send(message: unknown): Promise<unknown>;
 }
@@ -26,6 +27,36 @@ export function contactSenderFrom(binding: unknown): ContactSender | undefined {
   } catch {
     return undefined;
   }
+}
+
+export const CONTACT_RECIPIENT_VAR = "CONTACT_TO_ADDRESS";
+
+export interface ContactMessage {
+  readonly replyTo: string;
+  readonly subject: string;
+  readonly text: string;
+}
+
+const RECIPIENT_RE = /^[^\s,;<>"'()@]+@[^\s,;<>"'()@.]+(\.[^\s,;<>"'()@.]+)+$/;
+
+/** One plain address: no list, display name, whitespace, control characters; domain contains a dot. */
+export function validContactRecipient(v: unknown): v is string {
+  // eslint-disable-next-line no-control-regex
+  return typeof v === "string" && v.length <= 254 && RECIPIENT_RE.test(v) && !/[\u0000-\u001f\u007f]/.test(v);
+}
+
+/** Sender bound to an explicit recipient; undefined unless both the binding and the recipient are usable. */
+export function contactTransportFrom(binding: unknown, recipient: unknown): ContactSender | undefined {
+  const sender = contactSenderFrom(binding);
+  if (sender === undefined || !validContactRecipient(recipient)) return undefined;
+  const to: string = recipient;
+  return {
+    send(message: unknown): Promise<unknown> {
+      const m = (typeof message === "object" && message !== null ? message : {}) as Record<string, unknown>;
+      const str = (k: string): string => (typeof m[k] === "string" ? (m[k] as string) : "");
+      return sender.send({ to, from: CONTACT_FROM_ADDRESS, replyTo: str("replyTo"), subject: str("subject"), text: str("text") });
+    },
+  };
 }
 
 const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>.]+(\.[^\s@,;<>.]+)+$/;
@@ -109,7 +140,7 @@ export async function handleContact(request: Request, requestId: string, sender:
   const { name, email, subject, message } = v.value;
   const text = [`Name: ${name === "" ? "(not given)" : name}`, `Email: ${email}`, `Subject: ${subject}`, `Request ID: ${requestId}`, "", message].join("\n");
   try {
-    await sender.send({ to: undefined, from: CONTACT_FROM_ADDRESS, replyTo: email, subject: CONTACT_SUBJECT_PREFIX + subject, text });
+    await sender.send({ from: CONTACT_FROM_ADDRESS, replyTo: email, subject: CONTACT_SUBJECT_PREFIX + subject, text });
   } catch {
     return errorResult("service_unavailable", { requestId });
   }

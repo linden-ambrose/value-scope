@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/workers/tsconfig.json && tsc --noEmit -p test/unit/tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p test/workers/tsconfig.json && tsc --noEmit -p test/contact-emulator/tsconfig.json && tsc --noEmit -p test/unit/tsconfig.json",
     "build": "WRANGLER_SEND_METRICS=false wrangler deploy --dry-run --outdir dist"
   }
 }

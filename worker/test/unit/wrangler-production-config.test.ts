@@ -57,3 +57,31 @@ describe("wrangler.production.jsonc (website-first, M35)", () => {
     expect(local).not.toHaveProperty("workers_dev");
   });
 });
+
+const exText = readFileSync("wrangler.production.contact.example.jsonc", "utf8");
+const ex = parseJsonc(exText);
+
+describe("wrangler.production.contact.example.jsonc (verified-recipient contact delivery)", () => {
+  it("is the production config plus exactly one CONTACT_EMAIL binding", () => {
+    const { send_email: _s, vars: exVars, ...rest } = ex;
+    const { vars: prodVars, ...prodRest } = prod;
+    expect(rest).toEqual(prodRest);
+    expect(prod).not.toHaveProperty("send_email");
+    expect(prodVars as object).not.toHaveProperty("CONTACT_TO_ADDRESS");
+    expect(exVars).toEqual({ ...(prodVars as object), CONTACT_TO_ADDRESS: "verified-recipient@example.invalid" });
+    const binding = (ex.send_email as { destination_address: string }[])[0]!;
+    expect((exVars as Record<string, string>)["CONTACT_TO_ADDRESS"]).toBe(binding.destination_address);
+    expect(ex.workers_dev).toBe(false);
+    expect(ex.preview_urls).toBe(false);
+    for (const k of ["d1_databases", "queues", "triggers", "routes", "route"]) expect(ex).not.toHaveProperty(k);
+  });
+
+  it("pins one placeholder recipient and the contact@ sender, with no real mailbox", () => {
+    expect(ex.send_email).toEqual([
+      { name: "CONTACT_EMAIL", destination_address: "verified-recipient@example.invalid", allowed_sender_addresses: ["contact@valuescope.shop"] },
+    ]);
+    expect(JSON.stringify(ex)).not.toMatch(/gmail|googlemail|allowed_destination_addresses/i);
+    // The only email addresses anywhere in the file (comments included) are the placeholder and the sender.
+    expect(new Set(exText.match(/[^\s"'<>(),]+@[^\s"'<>(),]*[^\s"'<>(),.]/g))).toEqual(new Set(["verified-recipient@example.invalid", "contact@valuescope.shop"]));
+  });
+});

@@ -10,7 +10,7 @@ import { WORKER_VERSION } from "./app-deps";
 import type { HandlerResult } from "./contracts";
 import { handleMetricRegistry } from "./handlers-metrics";
 import { errorResult, jsonResult, safeRequestId, toResponse } from "./headers";
-import { contactSenderFrom, handleContact, type ContactSender } from "./contact";
+import { contactTransportFrom, handleContact, type ContactSender } from "./contact";
 import { withAdminHeaders } from "./index";
 
 /** True when VALUESCOPE_MODE is "website_first" or the DB binding is absent (fail closed). */
@@ -71,9 +71,9 @@ async function route(request: Request, requestId: string, now: number, contact: 
   return notFound();
 }
 
-/** `contact` is ONLY the CONTACT_EMAIL binding (or undefined): env itself never reaches this handler. */
-export async function handleWebsiteFirst(request: Request, contact?: unknown): Promise<Response> {
+/** `contact`/`recipient` are ONLY env.CONTACT_EMAIL and env.CONTACT_TO_ADDRESS: env itself never reaches this handler. */
+export async function handleWebsiteFirst(request: Request, contact?: unknown, recipient?: unknown): Promise<Response> {
   const requestId = safeRequestId(crypto.randomUUID());
-  const r = await route(request, requestId, SYSTEM_CLOCK.now() as number, contactSenderFrom(contact));
+  const r = await route(request, requestId, SYSTEM_CLOCK.now() as number, contactTransportFrom(contact, recipient));
   return withAdminHeaders(request, toResponse(r, requestId));
 }

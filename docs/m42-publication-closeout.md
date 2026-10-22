@@ -110,8 +110,11 @@ wording agree across them.
 1. **[ ] Counsel review.** Counsel reviews §4. The owner approves the final clauses. A later milestone removes the
    `[LEGAL REVIEW]` markers and the trust-page draft banners.
 2. **[ ] Contact delivery** (`docs/m36-owner-actions.md`):
-   - a verified Gmail destination, the onboarded sending domain and the `CONTACT_EMAIL` binding;
-   - a redeploy and one end-to-end test.
+   - a verified Gmail destination, the `CONTACT_EMAIL` binding and the matching private `CONTACT_TO_ADDRESS`;
+   - a redeploy and one end-to-end test, with Gmail delivery and Reply-To checked.
+
+   *Update 2026-10-21:* no paid sending-domain onboarding is needed in this account. A live test on the temporary
+   Worker returned 202 and was delivered. The production code fix (an explicit recipient) is local and not deployed.
 
    This is required, because the form is the only rights channel. Until then the form stays fail-closed.
 3. **[ ] Gmail retention** (`docs/m38-gmail-retention.md`):

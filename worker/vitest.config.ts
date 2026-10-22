@@ -21,6 +21,18 @@ export default defineConfig({
         },
       },
       {
+        plugins: [
+          cloudflareTest({
+            wrangler: { configPath: "./wrangler.contact-test.example.jsonc" },
+            miniflare: { bindings: { CONTACT_TEST_TOKEN: "emulator-".concat("x".repeat(40)) } },
+          }),
+        ],
+        test: {
+          name: "contact-emulator",
+          include: ["test/contact-emulator/**/*.test.ts"],
+        },
+      },
+      {
         test: {
           name: "node",
           setupFiles: ["test/unit/setup-network-guard.ts"],

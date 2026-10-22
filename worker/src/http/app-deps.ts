@@ -1,7 +1,7 @@
 // M6 HTTP dependency bag. Handlers read NOTHING from env: every value below is resolved once by buildHttpDeps (production)
 // or constructed directly by tests with fakes. No provider object is part of this bag (F1 at the API boundary: the public
 // handlers have no way to reach a SearchProvider / NutritionProvider; only `providerId` is carried for ledger reads).
-import { contactSenderFrom, type ContactSender } from "./contact";
+import { contactTransportFrom, type ContactSender } from "./contact";
 import type { EpochMs } from "@valuescope/contracts";
 import { buildAppDeps, LIVE_TRANSPORT_WIRED, type AppInjected } from "../app/compose";
 import type { AlertSink, QueueProducer, SearchConsumerDeps } from "../app/types";
@@ -144,7 +144,7 @@ export function buildHttpDeps(env: Env, overrides?: Partial<HttpAppDeps>, inject
     jobDeadlineMs: DEFAULT_JOB_DEADLINE_MIN * 60_000,
     queryStats: (k) => readRepo.queryStats(k),
     providerConfig: app.config,
-    contact: contactSenderFrom(e["CONTACT_EMAIL"]),
+    contact: contactTransportFrom(e["CONTACT_EMAIL"], e["CONTACT_TO_ADDRESS"]),
     liveTransportWired: LIVE_TRANSPORT_WIRED,
     lateIngestDeps: (signal) => app.searchDeps(signal),
   };

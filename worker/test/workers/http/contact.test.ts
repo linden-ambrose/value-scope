@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker, { type Env } from "../../../src/index";
-import { CONTACT_FROM_ADDRESS } from "../../../src/http/contact";
+import { CONTACT_FROM_ADDRESS, contactTransportFrom, validContactRecipient } from "../../../src/http/contact";
 import { harness } from "./http-fixtures";
 
 const BASE = "https://valuescope.test";
@@ -14,10 +14,12 @@ function mockSend(impl?: () => Promise<unknown>) {
   return { send, sent, binding: { send } };
 }
 /** Website-first env: DB and queues throw if touched. */
-function wfEnv(binding?: unknown): Env {
+const RCPT = "verified-recipient@example.invalid";
+function wfEnv(binding?: unknown, recipient: unknown = RCPT): Env {
   const e: Record<string, unknown> = { SCRAPING_ENABLED: "false", VALUESCOPE_MODE: "website_first" };
   for (const k of ["DB", "SEARCH_QUEUE", "NUTRITION_QUEUE"]) Object.defineProperty(e, k, { get: boom(k), enumerable: true });
   if (binding !== undefined) e["CONTACT_EMAIL"] = binding;
+  if (recipient !== undefined) e["CONTACT_TO_ADDRESS"] = recipient;
   return e as unknown as Env;
 }
 const good = () => ({ name: "Ann", email: "ann@example.com", subject: "Hello there", message: `A message ${SECRET} body`, elapsedMs: 9000 });
@@ -76,7 +78,8 @@ describe("POST /api/contact delivery", () => {
     const b = (await res.json()) as { accepted: boolean; requestId: string };
     expect(b.accepted).toBe(true);
     const s = m.sent[0] as Sent;
-    expect(s.to).toBeUndefined();
+    expect(s.to).toBe(RCPT);
+    expect(Object.keys(s).sort()).toEqual(["from", "replyTo", "subject", "text", "to"]);
     expect(s.from).toBe(CONTACT_FROM_ADDRESS);
     expect(s.from).toBe("contact@valuescope.shop");
     expect(s.replyTo).toBe("ann@example.com");
@@ -169,5 +172,72 @@ describe("full mode", () => {
     const none = harness();
     expect(await (await none.call("/api/contact")).json()).toEqual({ available: false });
     expect((await none.call("/api/contact", jsonInit(good()))).status).toBe(503);
+  });
+});
+
+const BAD_RECIPIENTS: unknown[] = [undefined, "", "a@b", "a@b.com, c@d.com", "a@b.com;c@d.com", "<a@b.com>", "a b@c.com", "a@b@c.com",
+  "a".repeat(250) + "@b.com", 42, null, {}, "a@b.com\r\nBcc: x@y.com", "a@b.com\n", "a@b.com\u0000"];
+
+describe("explicit recipient", () => {
+  it("to is the configured recipient even when the visitor email differs; Reply-To is the visitor", async () => {
+    const m = mockSend();
+    expect((await call(jsonInit({ ...good(), email: "other@visitor.org" }), wfEnv(m.binding, "dest@example.com"))).status).toBe(202);
+    expect(m.sent[0]?.to).toBe("dest@example.com");
+    expect(m.sent[0]?.replyTo).toBe("other@visitor.org");
+    expect(m.sent[0]?.from).toBe("contact@valuescope.shop");
+  });
+  it("transport forwards only five keys and a fixed from, whatever the handler message holds", async () => {
+    const m = mockSend();
+    const t = contactTransportFrom(m.binding, "dest@example.com");
+    await t?.send({ to: "evil@x.com", from: "evil@x.com", cc: "c@x.com", bcc: "b@x.com", headers: { a: "b" }, html: "<b>", attachments: [1], replyTo: "r@x.com", subject: "s", text: "t" });
+    expect(m.send).toHaveBeenCalledTimes(1);
+    expect(m.sent[0]).toEqual({ to: "dest@example.com", from: "contact@valuescope.shop", replyTo: "r@x.com", subject: "s", text: "t" });
+    await t?.send({ replyTo: 5, subject: {}, text: null });
+    expect(m.sent[1]).toEqual({ to: "dest@example.com", from: "contact@valuescope.shop", replyTo: "", subject: "", text: "" });
+  });
+  it("visitor extra fields are rejected as unknown_key and nothing is sent", async () => {
+    for (const k of ["cc", "bcc", "headers", "to", "from", "html", "attachments"]) {
+      const m = mockSend();
+      const res = await call(jsonInit({ ...good(), [k]: "x@y.com" }), wfEnv(m.binding));
+      expect(res.status).toBe(400);
+      expect(((await res.json()) as Err).error.details).toContainEqual({ field: "body", problem: "unknown_key" });
+      expect(m.send).not.toHaveBeenCalled();
+    }
+  });
+  it("validContactRecipient", () => {
+    expect(validContactRecipient("a.b+c@sub.example.com")).toBe(true);
+    for (const v of BAD_RECIPIENTS) expect(validContactRecipient(v)).toBe(false);
+  });
+  it("missing or invalid recipient => unavailable, 503, binding not called", async () => {
+    for (const r of BAD_RECIPIENTS) {
+      const m = mockSend();
+      const env = wfEnv(m.binding, r);
+      if (r === undefined) delete (env as unknown as Record<string, unknown>)["CONTACT_TO_ADDRESS"];
+      expect(await (await call(undefined, env)).json()).toEqual({ available: false });
+      const res = await call(jsonInit(good()), env);
+      expect(res.status).toBe(503);
+      const t = await res.text();
+      expect(t).not.toContain("accepted");
+      expect((JSON.parse(t) as Err).error.code).toBe("service_unavailable");
+      expect(m.send).not.toHaveBeenCalled();
+    }
+  });
+  it("no binding with valid recipient => unavailable", async () => {
+    expect(await (await call(undefined, wfEnv(undefined, RCPT))).json()).toEqual({ available: false });
+    expect((await call(jsonInit(good()), wfEnv(undefined, RCPT))).status).toBe(503);
+  });
+  it("binding resolves => 202 {accepted, requestId}", async () => {
+    const res = await call(jsonInit(good()), wfEnv(mockSend().binding));
+    expect(res.status).toBe(202);
+    const b = (await res.json()) as Record<string, unknown>;
+    expect(Object.keys(b).sort()).toEqual(["accepted", "requestId"]);
+    expect(b["accepted"]).toBe(true);
+  });
+  it("binding throws with code and address => 503 without leaking them", async () => {
+    const boomErr = () => { throw Object.assign(new Error("failed for dest@example.com"), { code: "E_SECRET_CODE" }); };
+    const res = await call(jsonInit(good()), wfEnv(mockSend(boomErr as never).binding, "dest@example.com"));
+    expect(res.status).toBe(503);
+    const t = await res.text();
+    expect(t).not.toMatch(/dest@example\.com|E_SECRET_CODE|failed for|accepted/);
   });
 });

@@ -24,12 +24,14 @@ export interface Env {
   PRUNE_APPLY?: string;
   /** Optional Email Service send binding (M36); absent => the contact form is unavailable (fail closed). */
   CONTACT_EMAIL?: { send(message: unknown): Promise<unknown> };
+  /** Explicit contact recipient; must equal the CONTACT_EMAIL binding's destination_address. Missing/invalid => unavailable. */
+  CONTACT_TO_ADDRESS?: string;
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
-      if (isWebsiteFirst(env)) return await handleWebsiteFirst(request, env.CONTACT_EMAIL);
+      if (isWebsiteFirst(env)) return await handleWebsiteFirst(request, env.CONTACT_EMAIL, env.CONTACT_TO_ADDRESS);
       return await handleHttp(request, env);
     } catch {
       return lastResortResponse(request);

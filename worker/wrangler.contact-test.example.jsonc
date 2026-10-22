@@ -1,0 +1,19 @@
+{
+  // TEMPORARY test Worker for the contact email binding. Copy to wrangler.contact-test.jsonc (gitignored),
+  // set the token with `wrangler secret put CONTACT_TEST_TOKEN --config wrangler.contact-test.jsonc`,
+  // replace the placeholder destination with the verified recipient, and delete the Worker after the test.
+  "name": "valuescope-contact-test",
+  "main": "src/contact-test.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": { "CONTACT_TEST_TO": "verified-recipient@example.invalid" },
+  "send_email": [
+    {
+      "name": "CONTACT_EMAIL",
+      "destination_address": "verified-recipient@example.invalid",
+      "allowed_sender_addresses": ["contact@valuescope.shop"]
+    }
+  ]
+}
