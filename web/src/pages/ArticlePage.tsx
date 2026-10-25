@@ -4,7 +4,7 @@ import { Link } from "../site/router";
 import { ARTICLES, TOPICS, articlePath, getArticle, type Article } from "../learn/index";
 import type { Block, Inline } from "../learn/types";
 import { NotFoundPage } from "./ContentPages";
-import { Breadcrumbs, DraftStatus, longDate } from "../site/editorial";
+import { Breadcrumbs, longDate } from "../site/editorial";
 
 export function InlineText({ text }: { text: Inline }) {
   if (typeof text === "string") return <>{text}</>;
@@ -107,7 +107,6 @@ export function LearnIndexPage() {
       <Breadcrumbs trail={[{ href: "/", text: "Home" }, { text: "Learn" }]} />
       <h1 class="page-title" tabIndex={-1}>Learn about nutrient ratios</h1>
       <p class="lead">Plain-language guides to reading Nutrition Facts and Supplement Facts labels, the arithmetic behind ratios, and how ValueScope turns label photos into rankings.</p>
-      <DraftStatus updated="2026-10-20" />
       <p class="muted">These guides explain labels and maths. They are not medical or dietary advice, and a ratio is not a recommendation.</p>
       {TOPICS.map((t) => {
         const list = ARTICLES.filter((a) => a.topic === t.id);
@@ -127,7 +126,7 @@ export function LearnIndexPage() {
           </section>
         );
       })}
-      <p><Link href="/methodology">Read the methodology</Link> or <Link href="/search">start a search</Link>.</p>
+      <p><Link href="/methodology">Read the methodology</Link> or <Link href="/about">learn more about ValueScope</Link>.</p>
     </div>
   );
 }

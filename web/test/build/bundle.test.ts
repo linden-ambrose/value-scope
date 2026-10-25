@@ -124,21 +124,15 @@ describe("public bundle has no fixtures, prices or affiliate claims (A8)", () =>
   it("contains no fixture or preview strings", () => {
     for (const [f, s] of textsOf(out)) for (const tok of FIXTURE_STRINGS) expect(s.includes(tok), `${tok} in ${f}`).toBe(false);
   });
-  it("contains no price amounts and no Amazon Associates / API claims", () => {
-    let phrase = 0;
+  it("contains no price amounts and no Amazon Associate(s) / API claims", () => {
     for (const [f, s] of textsOf(out)) {
       // Currency amounts ("$12.99", "$30", "USD 5"); a bare "$1" is a regex back-reference in Preact, not a price.
       expect(s, f).not.toMatch(/\$\s?\d+\.\d{2}\b|\$\s?\d{2,}\b|\bUSD\s?\d|\d+\.\d{2}\s?(?:USD|dollars)/);
       expect(s, f).not.toMatch(/associates program|product advertising api|paapi|creators api/i);
-      phrase += [...s.matchAll(/as an amazon associate/gi)].length;
-      // M34: the required Amazon phrase exists ONLY as the inactive future template on the affiliate page.
-      if (/as an amazon associate/i.test(s)) {
-        expect(s).toContain("As an Amazon Associate I earn from qualifying purchases.");
-        expect(s).toContain("Not active: to be used only after approval");
-        expect(s).toContain("ValueScope does not currently participate in any affiliate programme.");
-      }
+      // M44: the inactive Amazon template was removed; no Amazon Associate text ships anywhere.
+      expect(s, f).not.toMatch(/amazon associate/i);
+      expect(s, f).not.toMatch(/\[(OWNER|LEGAL) REVIEW\]|pending owner review|Draft last revised/);
     }
-    expect(phrase).toBe(1);
   });
   it("ships robots.txt and sitemap.xml generated from the default origin, the favicon, no static canonical and no PNG", () => {
     expect(readFileSync(join(out, "robots.txt"), "utf8")).toBe(robotsTxt("https://valuescope.shop"));

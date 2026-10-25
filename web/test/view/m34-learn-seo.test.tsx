@@ -95,18 +95,15 @@ describe("Learn article data (B2)", () => {
   });
 });
 
-describe("every public route and article renders with unique head tags and a draft status or revised date (B2, B4)", () => {
+describe("every public route and article renders with unique head tags, no draft banner (B2, B4)", () => {
   it.each([...CONTENT, ...ARTICLE_PATHS.map((p) => [p, "article"] as [string, string])])("%s", async (path, name) => {
     const { container } = await at(path);
     expect(matchRoute(path).name).toBe(name);
     expect(container.querySelectorAll("main h1").length).toBe(1);
-    if (name === "article") {
-      // M40: articles no longer carry the draft banner; they show a plain "Last revised" line.
-      expect(container.querySelector("main .draft-status")).toBeNull();
-      expect(container.querySelector("main .article-updated")?.textContent).toMatch(/^Last revised /);
-    } else {
-      expect(container.querySelector("main .draft-status")?.textContent).toMatch(/editorial draft, pending owner review/i);
-    }
+    // M44: no page carries a draft banner; articles show a plain "Last revised" line.
+    expect(container.querySelector(".draft-status")).toBeNull();
+    expect(container.textContent).not.toMatch(/editorial draft|pending owner review|draft last revised|\[(OWNER|LEGAL) REVIEW\]/i);
+    if (name === "article") expect(container.querySelector("main .article-updated")?.textContent).toMatch(/^Last revised /);
     const canonical = head('link[rel="canonical"]', "href");
     expect(canonical).toBe(CANONICAL_ORIGIN + path);
     expect(CANONICAL_ORIGIN).toBe(DEFAULT_SITE_ORIGIN);
@@ -127,7 +124,7 @@ describe("every public route and article renders with unique head tags and a dra
         "@context": "https://schema.org", "@type": "Article", headline: a.title, description: a.description, datePublished: a.published,
         dateModified: a.updated, author: { "@type": "Organization", name: ARTICLE_AUTHOR }, mainEntityOfPage: canonical,
       }]);
-      expect(ARTICLE_AUTHOR).toBe("ValueScope editorial (draft)");
+      expect(ARTICLE_AUTHOR).toBe("ValueScope");
       // Template: breadcrumbs, contents, h2/h3, sources, related, disclaimer.
       expect([...container.querySelectorAll("nav.breadcrumbs a")].map((x) => x.getAttribute("href"))).toEqual(["/", "/learn"]);
       const toc = [...container.querySelectorAll("nav.toc a")].map((x) => x.getAttribute("href")!);
@@ -229,40 +226,22 @@ describe("trust pages (B3)", () => {
     expect(t).toContain("not a recommendation");
     expect(t).toContain("not medical advice");
   });
-  it("affiliate page: no active participation claim; the Amazon phrase is only in the inactive, labelled template", async () => {
+  it("affiliate page: no active participation claim and no Amazon Associate text", async () => {
     const { container } = await at("/affiliate-disclosure");
     const main = container.querySelector("main")!;
     expect(main.textContent).toContain("ValueScope does not currently participate in any affiliate programme.");
-    const tpl = main.querySelector(".inactive-template")!;
-    expect(tpl.getAttribute("data-active")).toBe("false");
-    expect(tpl.querySelector("h3")?.textContent).toBe("Not active: to be used only after approval");
-    expect(tpl.textContent).toContain("As an Amazon Associate I earn from qualifying purchases.");
-    const outside = main.cloneNode(true) as HTMLElement;
-    outside.querySelector(".inactive-template")!.remove();
-    expect(outside.textContent).not.toMatch(/as an amazon associate|we (earn|receive) (a )?commission|participates? in the amazon|amazon services llc associates/i);
-    expect(outside.textContent).not.toMatch(/approved|partner(ed)? with amazon|live prices are/i);
+    expect(main.textContent).toContain("Affiliate links and commissions are not active.");
+    expect(main.querySelector(".inactive-template")).toBeNull();
+    expect(main.textContent).not.toMatch(/amazon associate/i);
+    expect(main.textContent).not.toMatch(/we (earn|receive) (a )?commission|participates? in the amazon|amazon services llc associates/i);
+    expect(main.textContent).not.toMatch(/approved|partner(ed)? with amazon|live prices are/i);
   });
-  it("owner and legal markers are present on the trust pages", async () => {
-    // M41: the Owner marker now appears only on the affiliate page (the affiliate template).
-    for (const p of ["/privacy", "/terms"]) {
+  it("no owner or legal review markers on any public route or article", async () => {
+    for (const [p] of [...CONTENT, ...ARTICLE_PATHS.map((x) => [x])] as [string][]) {
       const { container } = await at(p);
-      expect(container.querySelector("main")?.textContent, p).not.toContain("[OWNER REVIEW]");
+      expect(container.textContent, p).not.toMatch(/\[(OWNER|LEGAL) REVIEW\]/);
+      expect(container.querySelector(".owner-review, .legal-review"), p).toBeNull();
     }
-    {
-      const { container } = await at("/affiliate-disclosure");
-      expect(container.querySelector("main")?.textContent, "/affiliate-disclosure").toContain("[OWNER REVIEW]");
-    }
-    // M36: the Contact placeholder was resolved by the form; the page still carries its draft banner.
-    const c = await at("/contact");
-    expect(c.container.querySelector("main")?.textContent).not.toContain("[OWNER REVIEW]");
-    expect(c.container.querySelector("main .draft-status")?.textContent).toMatch(/editorial draft, pending owner review/i);
-    for (const p of ["/privacy", "/terms", "/affiliate-disclosure"]) {
-      const { container } = await at(p);
-      expect(container.querySelectorAll("main .legal-review").length, p).toBeGreaterThanOrEqual(1);
-      expect(container.querySelector("main")?.textContent).toContain("[LEGAL REVIEW]");
-    }
-    const t = await at("/terms");
-    expect(t.container.querySelectorAll("main .legal-review").length).toBe(4);
   });
   it("privacy states the real behaviour and makes no display/suggestion claim; no invented contact details", async () => {
     for (const p of ["/privacy", "/contact", "/about", "/terms"]) {
@@ -291,7 +270,7 @@ describe("trust pages (B3)", () => {
     expect(t).not.toMatch(/(can|may|will) be suggested|we (suggest|show|display) (recent|other)|recent searches (are|can be) (shown|displayed|suggested)/i);
     expect(t).not.toMatch(/uses a salted hash/i);
     expect(t).not.toMatch(/(^|[^a-z])(is|are) stored without your identity/i);
-    expect(container.querySelectorAll("main .legal-review").length).toBe(2);
+    expect(container.querySelectorAll("main .legal-review").length).toBe(0);
   });
   it("the site never requests /api/recent-queries", async () => {
     const fetchSpy = vi.fn(async () => new Response("{}", { status: 404 }));

@@ -117,12 +117,12 @@ wording agree across them.
    Worker returned 202 and was delivered. The production code fix (an explicit recipient) is local and not deployed.
 
    This is required, because the form is the only rights channel. Until then the form stays fail-closed.
-3. **[ ] Gmail retention** (`docs/m38-gmail-retention.md`):
+3. **[x] Gmail retention** (`docs/m38-gmail-retention.md`), owner-confirmed by 2026-10-22:
    - labels and the filter;
-   - `inspectDryRun`, then one manual run, then the monthly trigger.
+   - `inspectDryRun`, one manual live run (0 threads trashed) and the monthly trigger, all verified.
 
-   Only after it is verified do the C2 sentences change to the present tense and the "not running yet" sentences come
-   out.
+   The first scheduled run still needs checking. The C2 sentences change to the present tense only after production
+   contact delivery is also live and verified (see `docs/m43-deployment-readiness.md` §3).
 4. **[ ] `PUBLICATION_DATE`** in `web/src/site/publication.ts`: set it to the launch date, then rebuild and redeploy
    (owner).
 5. **[ ] Domain.** Attach the domain and the `www` redirect, then run the smoke tests (M35 plan §G, §I).

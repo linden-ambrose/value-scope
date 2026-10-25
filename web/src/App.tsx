@@ -71,7 +71,6 @@ function Header({ route }: { route: Route }) {
       <div class="header-inner">
         <Link href="/" class="brand-link"><Logo /><span class="sr-only"> home</span></Link>
         <nav aria-label="Main" class="main-nav">
-          <Link href="/search" aria-current={cur("search")}>Search</Link>
           <Link href="/learn" aria-current={cur("learn")}>Learn</Link>
           <div class="menu" ref={menuRef}>
             <button type="button" class="menu-btn" aria-expanded={open ? "true" : "false"} aria-controls="more-menu" onClick={() => setOpen((v) => !v)}>
@@ -100,7 +99,6 @@ function Footer() {
           <nav aria-label="Footer: site">
             <h2 class="footer-heading">ValueScope</h2>
             <ul>
-              <li><Link href="/search">Search</Link></li>
               <li><Link href="/learn">Learn</Link></li>
               {MORE_LINKS.map(([href, text]) => <li key={href}><Link href={href}>{text}</Link></li>)}
             </ul>
@@ -112,7 +110,7 @@ function Footer() {
             </ul>
           </nav>
         </div>
-        <p class="muted small">Label values are read from images and are unverified. ValueScope is informational and not medical advice. Ratios are arithmetic, not recommendations. Site content is an editorial draft, pending owner review.</p>
+        <p class="muted small">Label values are read from images and are unverified. ValueScope is informational and not medical advice. Ratios are arithmetic, not recommendations. Product search and rankings are being developed and are not available yet.</p>
       </div>
     </footer>
   );

@@ -1,4 +1,4 @@
-// Learn catalogue: the 10 editorial-draft articles, grouped by topic. Pure data (read by vite.config.ts for the sitemap).
+// Learn catalogue: the 10 owner-approved articles, grouped by topic. Pure data (read by vite.config.ts for the sitemap).
 import type { Article, TopicId } from "./types.ts";
 import { nutritionFactsLabel } from "./articles/nutrition-facts-label.ts";
 import { supplementFactsLabel } from "./articles/supplement-facts-label.ts";

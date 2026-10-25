@@ -1,6 +1,13 @@
 # M38 Gmail contact retention
 
-Status: built and tested locally only. Nothing is deployed, authorised or scheduled. Activation needs separate owner approval.
+Status (owner-confirmed, recorded 2026-10-22): **activated.**
+- Labels and the filter are configured, and the `inspectDryRun` dry run passed.
+- The first live run (`DRY_RUN = false`, manual `runRetention`) passed with zero threads trashed.
+- The monthly trigger is installed and verified.
+- **Still to monitor:** the first scheduled run (day 1 of next month, about 03:00). Check `lastRunSummary` and the
+  Executions list afterwards.
+- The production contact form is NOT operational yet (`docs/m36-owner-actions.md`), so the mailbox holds no
+  form-delivered messages.
 
 ## Policy
 Contact mail arrives in a Gmail mailbox. Threads are identified only by the user label `ValueScope/Contact`. A monthly run moves a thread to Trash when at least three calendar months have passed since its latest message (`getLastMessageDate()`, so any reply, incoming or sent, restarts the clock). The label `ValueScope/Legal-Hold` always wins. Nothing is permanently deleted. Unlabelled mail is never touched.
@@ -35,7 +42,7 @@ Result: 26 tests, 26 pass, 0 fail. Coverage includes read-phase failures, load o
 3. Limitation: the filter labels only matching incoming messages. The thread, and so `getLastMessageDate()`, includes your replies and the visitor's replies when Gmail threads them. If a visitor reply is not threaded, that message stays unlabelled and is NOT cleaned automatically; label it manually.
 4. For any dispute or legal matter, add `ValueScope/Legal-Hold` to the thread before the next run.
 
-## Activation (NOT done; needs separate owner approval)
+## Activation (done by the owner; steps kept for reference and re-installation)
 1. Create a standalone Apps Script project in the same Google account. Paste `retention.js` and `Code.gs`.
 2. Run `inspectDryRun`, authorise the Gmail scope, review the logged counts.
 3. Set `DRY_RUN = false`, run `runRetention` once manually, check Trash.
@@ -61,4 +68,4 @@ Per run: roughly one label read per page and one trash call per 100 threads, far
 - Unthreaded replies and anything outside the label are not cleaned. Not legal advice.
 
 ## Owner actions
-Create labels and filter; label legacy contact mail if wanted; approve and perform activation; add holds when needed; check `lastRunSummary` after the first runs.
+Done: labels and filter, dry run, first live run (0 trashed), monthly trigger. Remaining: check `lastRunSummary` and the Executions list after the first scheduled run; add legal holds when needed; label unthreaded visitor replies manually.

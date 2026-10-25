@@ -239,7 +239,7 @@ describe("contact form outcomes", () => {
 });
 
 describe("privacy discloses the contact form", () => {
-  it("states what is collected, how it is delivered, that it is not stored or logged, and keeps retention marked", async () => {
+  it("states what is collected, how it is delivered, that it is not stored or logged, and has no review markers", async () => {
     const { container } = await at({}, "/privacy");
     const sec = q<HTMLElement>(container, "#contact-form");
     expect(sec.textContent).toBe("Contact form");
@@ -247,25 +247,26 @@ describe("privacy discloses the contact form", () => {
     const t = list.textContent ?? "";
     for (const s of [
       "name (optional), your email address, a subject and your message",
-      "The contact form is currently switched off and nothing is sent",
+      "says on the Contact page whether it is available. While it is unavailable, nothing can be sent",
       "does not store your message and does not log its contents",
-      "will store no message bodies",
       "Any reply is sent to the email address you give",
     ]) expect(t, s).toContain(s);
     expect(list.querySelector(".owner-review:not(.legal-review)")).toBeNull();
-    expect(list.querySelector(".legal-review")).not.toBeNull();
+    expect(list.querySelector(".legal-review")).toBeNull();
+    expect(t).not.toMatch(/currently switched off|not running yet|will be delivered|\[(OWNER|LEGAL) REVIEW\]/);
     const main = q<HTMLElement>(container, "main").textContent ?? "";
     expect(main).toContain("ValueScope is hosted using Cloudflare Workers.");
     expect(main).not.toContain("Log retention details to be confirmed");
     expect(main).not.toMatch(EMAIL_LIKE);
   });
-  it("affiliate ranking statement stands without a marker; the future-change paragraph keeps its markers", async () => {
+  it("affiliate ranking statement stands; the future-change paragraph has no markers and says links are not active", async () => {
     const { container } = await at({}, "/affiliate-disclosure");
     const p = q<HTMLElement>(container, "#rankings").nextElementSibling as HTMLElement;
     expect(p.textContent).toBe("Rankings are calculated only from label values. No payment, link or relationship affects which product ranks where.");
     const future = q<HTMLElement>(container, "#future").nextElementSibling as HTMLElement;
     expect(future.querySelector(".owner-review:not(.legal-review)")).toBeNull();
-    expect(future.querySelector(".legal-review")).not.toBeNull();
+    expect(future.querySelector(".legal-review")).toBeNull();
+    expect(future.textContent).toContain("Affiliate links and commissions are not active.");
   });
 });
 

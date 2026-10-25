@@ -1,6 +1,7 @@
 // M33 site shell: 11 routes + 404, History-API navigation, deep links, back/forward, SEO per route, brand.
 import { afterEach, describe, expect, it } from "vitest";
 import { act } from "preact/test-utils";
+import { ARTICLES } from "../../src/learn/index";
 import { matchRoute } from "../../src/site/router";
 import { CANONICAL_ORIGIN, ROUTE_META } from "../../src/site/seo";
 import { MARK_PATHS, MARK_VIEWBOX } from "../../src/brand/Logo";
@@ -19,7 +20,7 @@ const h1 = (c: HTMLElement) => c.querySelector("main h1")?.textContent;
 const popTo = async () => { await new Promise((r) => setTimeout(r, 20)); await flush(); };
 
 const ROUTES: [string, string, string][] = [
-  ["/", "home", "See which products give you more of the nutrients you care about"],
+  ["/", "home", "Understand nutrition labels and nutrient ratios"],
   ["/search", "search", "Rank products by a nutrient ratio"],
   ["/product/asin%3AUS%3AB000000001", "product", "Product details"],
   ["/compare", "compare", "Compare products"],
@@ -80,7 +81,7 @@ describe("routes (A2)", () => {
     expect(h1(container)).toBe("Learn about nutrient ratios");
     window.history.back();
     await popTo();
-    expect(h1(container)).toBe("See which products give you more of the nutrients you care about");
+    expect(h1(container)).toBe("Understand nutrition labels and nutrient ratios");
     window.history.forward();
     await popTo();
     expect(h1(container)).toBe("Learn about nutrient ratios");
@@ -95,53 +96,55 @@ describe("routes (A2)", () => {
     expect(window.location.pathname).toBe("/");
   });
 
-  it("home: large search submits explicitly to /search?q=; example ratios link to num/den; how it works", async () => {
+  it("home is educational: Learn button, chips for all 10 articles, no search form and no present-tense ranking claim", async () => {
     const { container } = await at("/");
     expect(container.querySelector(".hero .logo-lg")).not.toBeNull();
-    const input = container.querySelector("#home-query") as HTMLInputElement;
-    expect(input.getAttribute("autocomplete")).toBe("off");
-    expect(input.hasAttribute("list")).toBe(false);
-    const ex = [...container.querySelectorAll(".examples a")].map((a) => a.getAttribute("href"));
-    expect(ex).toEqual([
-      "/search?num=magnesium&den=sodium", "/search?num=vitamin_d&den=calcium", "/search?num=epa&den=dha", "/search?num=protein&den=energy",
-    ]);
-    expect(container.textContent).toContain("How it works");
-    input.value = "x";
-    await act(async () => { input.dispatchEvent(new Event("input", { bubbles: true })); });
-    await act(async () => { (container.querySelector(".hero-search") as HTMLFormElement).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    expect(container.textContent).toContain("Enter at least 2 characters");
-    expect(window.location.pathname).toBe("/");
-    input.value = "  magnesium   glycinate ";
-    await act(async () => { input.dispatchEvent(new Event("input", { bubbles: true })); });
-    await act(async () => { (container.querySelector(".hero-search") as HTMLFormElement).dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); });
-    expect(window.location.pathname + window.location.search).toBe("/search?q=magnesium+glycinate");
+    expect(container.querySelector("#home-query, .hero-search, form")).toBeNull();
+    expect(container.querySelector("main a.btn[href='/learn']")).not.toBeNull();
+    const chips = [...container.querySelectorAll("main .chip-list a")].map((a) => a.getAttribute("href"));
+    expect(chips.sort()).toEqual(ARTICLES.map((a) => `/learn/${a.slug}`).sort());
+    expect(chips.length).toBe(10);
+    const t = container.querySelector("main")?.textContent ?? "";
+    expect(t).toContain("What ValueScope is building");
+    expect(t).toMatch(/not available yet/);
+    expect(t).not.toMatch(/ranks products by|rank products by|see which products|search for a product/i);
+    expect(container.querySelector("main a[href^='/search']")).toBeNull();
   });
 
-  it("content pages are honest: owner review markers, no Associates/API claims, empty-catalog note", async () => {
-    for (const p of ["/privacy", "/terms"]) {
+  it("header and footer navigation do not link to /search (the route still exists)", async () => {
+    for (const p of ["/", "/learn", "/about"]) {
       const { container } = await at(p);
-      expect(container.querySelector("main")?.textContent).not.toContain("[OWNER REVIEW]");
+      expect(container.querySelector("header a[href^='/search'], footer a[href^='/search']"), p).toBeNull();
+      expect(container.querySelector("footer")?.textContent, p).toContain("Product search and rankings are being developed and are not available yet.");
+      expect(container.textContent, p).not.toMatch(/editorial draft|pending owner review/i);
     }
-    {
-      const { container } = await at("/affiliate-disclosure");
-      expect(container.querySelector("main")?.textContent).toContain("[OWNER REVIEW]");
-    }
+    expect(matchRoute("/search").name).toBe("search");
+  });
+
+  it("about makes no present-tense ranking claim and says what is being developed", async () => {
+    const { container } = await at("/about");
+    const t = container.querySelector("main")?.textContent ?? "";
+    expect(t).toContain("independently operated educational website");
+    expect(t).toContain("What ValueScope offers today");
+    expect(t).toContain("What is being developed");
+    expect(t).not.toMatch(/ranks products by|searches products and ranks/i);
+    const m = await at("/methodology");
+    expect(m.container.querySelector("main .notice")?.textContent).toMatch(/not available on the site yet/);
+  });
+
+  it("content pages are honest: no review markers, no Associates/API claims, rankings-not-available note", async () => {
     for (const p of ["/", "/about", "/methodology", "/learn", "/affiliate-disclosure", "/privacy", "/terms", "/contact"]) {
       const { container } = await at(p);
       const t = container.textContent ?? "";
       expect(t).not.toMatch(/Associates? (program|approved)|approved by Amazon|Product Advertising API/i);
-      // M34: the Amazon phrase may appear ONLY inside the inactive future template on the affiliate page.
-      const outside = [...container.querySelectorAll("main")].map((m) => {
-        const c = m.cloneNode(true) as HTMLElement;
-        c.querySelectorAll(".inactive-template").forEach((x) => x.remove());
-        return c.textContent ?? "";
-      }).join(" ");
-      expect(outside).not.toMatch(/as an Amazon Associate/i);
+      // M44: no Amazon Associate text anywhere, and no review markers.
+      expect(t).not.toMatch(/amazon associate/i);
+      expect(t).not.toMatch(/\[(OWNER|LEGAL) REVIEW\]/);
       expect(t).not.toMatch(/ValueSight/);
     }
     const m = await at("/methodology");
     const t = m.container.textContent ?? "";
-    for (const s of ["Label-first eligibility", "OCR uncertainty", "Serving bases", "Missing data", "Limits", "Price metrics are unavailable", "may be empty until authorised product data exists"]) {
+    for (const s of ["Label-first eligibility", "OCR uncertainty", "Serving bases", "Missing data", "Limits", "Price metrics are unavailable", "rankings are not available yet"]) {
       expect(t).toContain(s);
     }
   });

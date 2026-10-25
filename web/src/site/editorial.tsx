@@ -1,7 +1,5 @@
-// Shared editorial chrome: the visible draft status and breadcrumbs (articles, Learn index and trust pages).
+// Shared editorial chrome: dates and breadcrumbs (articles, Learn index and trust pages).
 import { Link } from "./router";
-
-export const DRAFT_LABEL = "Editorial draft, pending owner review";
 
 /** "2026-10-20" -> "20 October 2026" (fixed, locale-independent). */
 export function longDate(iso: string): string {
@@ -9,15 +7,6 @@ export function longDate(iso: string): string {
   if (m === null) return iso;
   const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   return `${Number(m[3])} ${months[Number(m[2]) - 1] ?? ""} ${m[1]}`;
-}
-
-export function DraftStatus(props: { updated: string; label?: string }) {
-  return (
-    <p class="draft-status">
-      <span class="draft-badge">{props.label ?? DRAFT_LABEL}</span>
-      <span class="muted"> Draft last revised <time dateTime={props.updated}>{longDate(props.updated)}</time></span>
-    </p>
-  );
 }
 
 export function Breadcrumbs(props: { trail: readonly { href?: string; text: string }[] }) {

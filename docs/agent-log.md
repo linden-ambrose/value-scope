@@ -507,3 +507,31 @@ M13 QA: Opus FAIL (D1 parenthetical guessing, D2 per_unit pack count) -> fixed (
 - Contact retry (2026-10-21) | Overseer ran steps M-N after owner K-authorisation and owner deploy: health 404 / 200 recipientConfigured:true; one POST 202 accepted. Delivery check and cleanup pending (owner).
 - Production contact explicit recipient (2026-10-21) | platform-developer sonnet (GLiDE a97fa90fce7f): `contactTransportFrom(binding, CONTACT_TO_ADDRESS)` with strict single-address validation; outgoing message exactly {to, from (fixed), replyTo, subject, text}; fail closed when binding or recipient missing/invalid; website-first and full-mode wiring; production contact example adds the placeholder var; config, handler and emulator regression tests. Overseer: activation guide, publication checklist, live-test result (delivered). Not deployed.
 - Production contact QA (Sonnet, GLiDE adac00b4b98e): PASS (fresh). Lows: historical "still sends to: undefined" line in the live-test plan (superseded below it); step-4 diff prints the address to the owner's terminal only. Not deployment or publication authorisation.
+- M43 deployment readiness (2026-10-22) | Overseer direct (docs only): docs/m43-deployment-readiness.md (audit, contact readiness, local wrangler dev rehearsal of both production configs, proposed post-activation Privacy wording, GO/NO-GO, owner runbook); retention marked owner-confirmed active in m38/m42/m36. No code changed.
+- M43 QA (Sonnet, GLiDE c96dc94ec402): PASS (qualified); finding: rollback build would republish the stale "clean-up not running yet" sentence; temp-Worker delete should confirm the prompt. Fixed in the runbook (two builds, interim wording, domain-removal fallback); re-check (Sonnet, GLiDE ea7d183ab123): PASS (fresh). Open nits: step 2 does not spell out editing l.128 before the rollback build, and the dist greps are not repeated for the rollback build. Not deployment, publication or legal authorisation.
+
+## M44 minimum viable public launch preparation (2026-10-25, local only)
+Overseer edited the public copy directly: wording decisions, owner-approved direction.
+- Removed draft banners, all `[LEGAL REVIEW]`/`[OWNER REVIEW]` markers and the inactive Amazon template.
+- Privacy contact and retention text is state-independent and present tense, so one build serves launch and rollback.
+- Homepage, About and Methodology are reframed as educational, with ranking "being developed". The `/search` nav links
+  are removed.
+- Created the private `worker/wrangler.production.contact.jsonc` from the example. The verified recipient was copied
+  from the test config by script and never printed. The file is gitignored, mode 600, and its recipient equals
+  `destination_address`.
+- New runbook: `docs/m44-launch-runbook.md`.
+
+| Task | Agent | Model | Reason / result |
+|---|---|---|---|
+| Update web tests to the new invariants | frontend-developer | sonnet (GLiDE haiku, model confidence 0.24, overridden: inverted invariants need judgement) | 36 failing tests went to 507/507; 5 test files changed |
+| QA, content + tests + runbook | qa | sonnet (GLiDE key 96556090cb07, risk raised to high) | FAIL: the runbook date grep would never match (backticks). Low: search/compare meta descriptions, 404 search link, test-title typo. All fixed. |
+| QA re-check of the fixes | qa | sonnet | PASS. It noted the Learn index "start a search" link, then fixed. |
+| Mechanical re-check of the last fix | qa | haiku (GLiDE key 5e8423b1a83f, risk low) | PASS; both keys recorded and checked fresh |
+
+Verification:
+- web: typecheck OK, 507/507 tests, build OK;
+- dist: no emails, workers.dev, localhost, example.invalid, markers, "Amazon Associate" or source maps; sitemap 18; robots
+  correct;
+- local `wrangler dev`: the private contact config gives `/api/contact` available:true, binding-free gives false; pages
+  200, `/api/recent-queries` 404, security headers present.
+- Worker code is unchanged; the full worker suite was not re-run, and its M20 baseline is unchanged.

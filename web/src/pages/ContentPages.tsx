@@ -1,14 +1,13 @@
-// Trust content (M34 editorial drafts). Describes ONLY what the code does today. Owner-dependent details are marked
-// [OWNER REVIEW] and legal clauses [LEGAL REVIEW]; nothing claims Amazon affiliation, approval, live prices, API access,
-// credentials, endorsements, identities, addresses or partnerships.
+// Trust content (M44 launch wording, owner-approved direction). Describes ONLY what the code does today; nothing claims
+// Amazon affiliation, approval, live prices, API access, credentials, endorsements, identities, addresses or partnerships,
+// legal review or counsel approval. Contact wording is true whether or not the contact form is switched on.
 import type { ComponentChildren } from "preact";
 import type { MetricReasonCode } from "@valuescope/contracts";
 import { Link } from "../site/router";
-import { Breadcrumbs, DraftStatus } from "../site/editorial";
+import { Breadcrumbs } from "../site/editorial";
 import { ContactForm } from "./ContactForm";
 import { effectiveText } from "../site/publication";
 
-export const TRUST_UPDATED = "2026-10-20";
 
 function Page(props: { title: string; lead?: string; crumb?: string; children: ComponentChildren }) {
   return (
@@ -16,13 +15,10 @@ function Page(props: { title: string; lead?: string; crumb?: string; children: C
       <Breadcrumbs trail={[{ href: "/", text: "Home" }, { text: props.crumb ?? props.title }]} />
       <h1 class="page-title" tabIndex={-1}>{props.title}</h1>
       {props.lead !== undefined ? <p class="lead">{props.lead}</p> : null}
-      <DraftStatus updated={TRUST_UPDATED} label="Editorial draft, pending owner review" />
       {props.children}
     </article>
   );
 }
-export const Owner = () => <strong class="owner-review">[OWNER REVIEW]</strong>;
-export const Legal = () => <strong class="owner-review legal-review">[LEGAL REVIEW]</strong>;
 
 /** Plain-words explanation of every existing MetricReasonCode (codes unchanged; shown on Methodology). */
 export const REASON_EXPLAINED: Readonly<Record<MetricReasonCode, string>> = {
@@ -52,24 +48,22 @@ const NOT_YET: readonly string[] = [
 
 export function AboutPage() {
   return (
-    <Page title="About ValueScope" crumb="About" lead="ValueScope ranks products by nutrient ratios using values read from their own Nutrition Facts or Supplement Facts labels.">
-      <p>It is an informational comparison tool. It does the arithmetic of dividing one label value by another and shows its working. It does not give medical or dietary advice, and a ratio is not a recommendation.</p>
-      <h2 id="today">What ValueScope does today</h2>
+    <Page title="About ValueScope" crumb="About" lead="ValueScope is an independently operated educational website about reading Nutrition Facts and Supplement Facts labels and comparing products by nutrient ratios.">
+      <p>It explains labels and the arithmetic of nutrient ratios. It does not give medical or dietary advice, and a ratio is not a recommendation.</p>
+      <h2 id="today">What ValueScope offers today</h2>
       <ul>
-        <li>Searches products and ranks them by a ratio of any two tracked nutrients, such as magnesium per sodium.</li>
-        <li>Ranks only products whose own label photo was read and passed checks; every value is marked unverified.</li>
-        <li>Lists every product that could not be ranked, with the reason.</li>
-        <li>Shows product pages with each nutrient read from the label, its state (amount, zero, trace, not on the label or unreadable) and any warnings.</li>
-        <li>Compares up to four products from one search side by side.</li>
-        <li>Explains labels and ratios in the <Link href="/learn">Learn</Link> guides.</li>
+        <li>Plain-language <Link href="/learn">Learn</Link> guides to labels, serving sizes, units, missing data and nutrient ratios.</li>
+        <li>A <Link href="/methodology">methodology</Link> page explaining how product rankings will be calculated and what they will not mean.</li>
+        <li>A <Link href="/contact">contact form</Link> for questions and corrections, when it is available.</li>
       </ul>
+      <h2 id="in-development">What is being developed</h2>
+      <p>Product search, rankings by a ratio of any two nutrients (such as magnesium per sodium), product pages and side-by-side comparison are being developed. They are not available yet, and the site currently shows no product data. When they become available, rankings will use only values read from each product's own label, every value will be marked unverified, and products that cannot be ranked will be listed with the reason.</p>
       <h2 id="not-yet">What ValueScope does not do yet</h2>
       <ul class="not-yet">
         {NOT_YET.map((t) => <li key={t}>{t}</li>)}
       </ul>
-      <p>The public catalog may be empty until authorised product data exists.</p>
       <h2 id="who">Who runs ValueScope</h2>
-      <p>ValueScope is an independent website operated by an individual under the ValueScope name. To reach the operator, use the <Link href="/contact">contact form</Link>.</p>
+      <p>ValueScope is an independently operated website, run by an individual under the ValueScope name. To reach the operator, use the <Link href="/contact">contact form</Link>.</p>
       <p>ValueScope is not affiliated with, endorsed by or sponsored by Amazon, any other retailer, or any brand shown.</p>
     </Page>
   );
@@ -78,6 +72,7 @@ export function AboutPage() {
 export function MethodologyPage() {
   return (
     <Page title="Methodology" lead="How ValueScope decides what can be ranked, how the numbers are calculated and what they do not mean.">
+      <p class="notice">Product rankings are being developed and are not available on the site yet. This page describes how they are designed to work.</p>
       <h2 id="label-first">Label-first eligibility</h2>
       <p>A product can be ranked only when a photo of its own Nutrition Facts or Supplement Facts label was read successfully and passed the checks below. Nutrition records from general food databases (a government nutrient database or a community food database) are never used for ranking, and they do not count towards the "with label data" hints in the nutrient selector.</p>
       <h2 id="ocr">OCR uncertainty</h2>
@@ -102,7 +97,7 @@ export function MethodologyPage() {
         <li>Price metrics are unavailable until prices can be linked to a specific labelled product.</li>
         <li>At most the first 100 products of a search are considered for one ranking, and the nutrient hints cover the same products. The page says so when a search has more.</li>
         <li>A label photo may show an older formula or a different variant than the one on sale.</li>
-        <li>The public catalog may be empty until authorised product data exists.</li>
+        <li>The site currently shows no product data; rankings are not available yet.</li>
         <li>ValueScope is not medical advice.</li>
       </ul>
       <p>More background: <Link href="/learn/how-valuescope-reads-labels">How ValueScope reads labels</Link>.</p>
@@ -112,7 +107,7 @@ export function MethodologyPage() {
 
 export function PrivacyPage() {
   return (
-    <Page title="Privacy" lead="ValueScope is designed to need very little about you. This draft describes what the site and its server actually do today.">
+    <Page title="Privacy" lead="ValueScope is designed to need very little about you. This page describes what the site and its server actually do today.">
       <h2 id="browser">In your browser</h2>
       <p>ValueScope's code keeps one item in this browser's local storage, named <code>valuescope.recentNutrients.v1</code>. It holds up to eight nutrients you recently chose to rank by (their internal names, such as <code>protein</code>), so they can be listed first in the nutrient selector. The list is updated when a ranking starts, including one opened from a shared link, even if that ranking then fails. It contains no search text, contact message or other identifier. The list itself is never sent to ValueScope's server; only the two nutrients of a ranking you request are sent, as part of that request. It has no automatic expiry and stays until you clear this site's data in your browser. If your browser blocks storage, the site works without it.</p>
       <h2 id="servers">On ValueScope's server</h2>
@@ -125,22 +120,24 @@ export function PrivacyPage() {
       <h2 id="contact-form">Contact form</h2>
       <ul>
         <li>If you use the <Link href="/contact">contact form</Link>, it collects your name (optional), your email address, a subject and your message.</li>
-        <li>The contact form is currently switched off and nothing is sent. The mailbox clean-up described below is not running yet either.</li>
-        <li>ValueScope's server does not store your message and does not log its contents.</li>
-        <li>When the contact form is switched on, your message will be delivered by Cloudflare's email service to the operator's Gmail mailbox. The ValueScope website will store no message bodies. A monthly clean-up will move conversations whose latest message is at least three calendar months old to the mailbox's Trash, so a conversation can stay in the active mailbox for up to about four months. Gmail permanently deletes Trash after up to 30 days. Copies in Google's own backup systems are governed by Google's policies, and ValueScope does not control them. Messages under a legal hold will be kept as long as legally necessary. Please do not include health or other sensitive information in your message. <Legal /></li>
+        <li>The form says on the <Link href="/contact">Contact page</Link> whether it is available. While it is unavailable, nothing can be sent.</li>
+        <li>When you send a message, Cloudflare's email service delivers it to the operator's designated Gmail mailbox. ValueScope's server does not store your message and does not log its contents.</li>
+        <li>Contact messages in that mailbox are cleaned up automatically once a month. A conversation becomes eligible for clean-up when at least three calendar months have passed since its latest message, so any reply, from you or from ValueScope, restarts that period. Eligible conversations are moved to the mailbox's Trash, so a conversation can stay in the active mailbox for up to about four months. Gmail ordinarily deletes messages in Trash permanently after about another 30 days. Copies in Google's own backup systems are governed by Google's policies, and ValueScope does not control them.</li>
+        <li>A conversation placed under a legal hold, for example because of a dispute or a legal request, is excluded from the ordinary clean-up for as long as the hold applies. A reply that Gmail does not group into its conversation is handled by hand under the same policy.</li>
+        <li>Please do not include health or other sensitive information in your message.</li>
         <li>Any reply is sent to the email address you give.</li>
         <li>Your message is not saved in your browser's storage.</li>
       </ul>
       <h2 id="future">If search processing is enabled in a future release</h2>
       <p>This release does not store your searches. If a future release stores search data, this page will state what is kept and for how long before that release goes live.</p>
       <h2 id="retention">Retention</h2>
-      <p>This release stores no searches and no rate-limit counters. How contact messages will be handled is described under <Link href="/privacy#contact-form">Contact form</Link> above.</p>
+      <p>This release stores no searches and no rate-limit counters. How contact messages are handled and how long they are kept is described under <Link href="/privacy#contact-form">Contact form</Link> above.</p>
       <h2 id="no-tracking">No tracking</h2>
       <p>ValueScope's own code sets no cookies and loads no analytics, advertising or other third-party scripts. Its only use of browser storage is the recently used nutrients list described above. Product images, when shown, load directly from the retailer's image server without sending this site as the referrer. Links to retailer listings open the retailer's own site, which has its own privacy policy.</p>
       <h2 id="legal">Who is responsible and your rights</h2>
-      <p>ValueScope is operated by an individual under the ValueScope name, who decides how the information described on this page is used. You can ask to access, correct or delete information we hold about you, including a message you sent, by using the <Link href="/contact">contact form</Link>. We will handle such requests as required by applicable law. <Legal /></p>
+      <p>ValueScope is operated by an individual under the ValueScope name, who decides how the information described on this page is used. You can ask to access, correct or delete information we hold about you, including a message you sent, by using the <Link href="/contact">contact form</Link>. We will handle such requests as required by applicable law.</p>
       <h2 id="categories">Information collected and third parties</h2>
-      <p>In this release, ValueScope's server can receive only the search text you submit (used to answer that request and not stored) and, once the contact form is switched on, what you type into it (name if given, email address, subject and message). Cloudflare, which hosts the site and will deliver contact messages, processes technical information as described above. When the contact form is switched on, your message will also be held by Gmail, the email provider that hosts the operator's mailbox, under Google's policies. The recently used nutrients list described under In your browser stays in your browser. If product images are shown in a future release, your browser loads them directly from the retailer's image server, which receives your IP address and the image request under its own privacy policy.</p>
+      <p>In this release, ValueScope's server can receive only the search text you submit (used to answer that request and not stored) and, if you send a message, what you type into the contact form (name if given, email address, subject and message). Cloudflare, which hosts the site and delivers contact messages, processes technical information as described above. A message you send is also held by Gmail, the email provider that hosts the operator's mailbox, under Google's policies. The recently used nutrients list described under In your browser stays in your browser. If product images are shown in a future release, your browser loads them directly from the retailer's image server, which receives your IP address and the image request under its own privacy policy.</p>
       <h2 id="dnt">Do Not Track</h2>
       <p>ValueScope does not track visitors across other websites, so it does not change its behaviour in response to Do Not Track signals.</p>
       <h2 id="changes">Changes and effective date</h2>
@@ -151,21 +148,21 @@ export function PrivacyPage() {
 
 export function TermsPage() {
   return (
-    <Page title="Terms of use" lead="Please read these short draft terms before relying on ValueScope.">
+    <Page title="Terms of use" lead="Please read these short terms before relying on ValueScope.">
       <h2 id="information">Information only</h2>
-      <p>ValueScope provides general information about nutrition and supplement labels for comparison only. It is not medical, nutritional or dietary advice, and it is not a substitute for advice from a doctor, registered dietitian or other qualified health professional. A ratio is arithmetic on label values, not a recommendation to buy or consume any product. Talk to a qualified professional before changing your diet or supplements. <Legal /></p>
+      <p>ValueScope provides general information about nutrition and supplement labels for comparison only. It is not medical, nutritional or dietary advice, and it is not a substitute for advice from a doctor, registered dietitian or other qualified health professional. A ratio is arithmetic on label values, not a recommendation to buy or consume any product. Talk to a qualified professional before changing your diet or supplements.</p>
       <h2 id="accuracy">Accuracy</h2>
-      <p>Values on ValueScope are read automatically from images of product labels. They can be incomplete or wrong and are not independently verified. A missing value is not a zero. ValueScope does not promise that any value, ranking or comparison is accurate, complete or current. Always check the label on the product itself before relying on a value. <Legal /></p>
+      <p>Product values on ValueScope, when shown, are read automatically from images of product labels. They can be incomplete or wrong and are not independently verified. A missing value is not a zero. ValueScope does not promise that any value, ranking or comparison is accurate, complete or current. Always check the label on the product itself before relying on a value.</p>
       <h2 id="trademarks">Names and trademarks</h2>
-      <p>Product names, brands and trademarks belong to their owners and are used only to identify products. ValueScope is not affiliated with, endorsed by or sponsored by any manufacturer, brand or retailer, and showing a product is not an endorsement of it. <Legal /></p>
+      <p>Product names, brands and trademarks belong to their owners and are used only to identify products. ValueScope is not affiliated with, endorsed by or sponsored by any manufacturer, brand or retailer, and showing a product is not an endorsement of it.</p>
       <h2 id="operator">Operator</h2>
-      <p>These terms apply to the ValueScope website (valuescope.shop), operated by an individual under the ValueScope name.</p>
+      <p>These terms apply to the ValueScope website (valuescope.shop), an independently operated educational website run by an individual under the ValueScope name.</p>
       <h2 id="acceptable-use">Acceptable use</h2>
       <p>Please do not misuse the site, for example by trying to disrupt it or get around its limits, or by sending unlawful, abusive or automated messages through the contact form.</p>
       <h2 id="effective">Effective date</h2>
       <p>{effectiveText("These terms")}</p>
       <h2 id="liability">Limitation of liability</h2>
-      <p>To the fullest extent permitted by law, the operator is not liable for loss arising from your use of, or reliance on, information on this site. Nothing in these terms excludes or limits any liability that cannot be excluded or limited by law. <Legal /></p>
+      <p>To the fullest extent permitted by law, the operator is not liable for loss arising from your use of, or reliance on, information on this site. Nothing in these terms excludes or limits any liability that cannot be excluded or limited by law.</p>
     </Page>
   );
 }
@@ -186,9 +183,6 @@ export function ContactPage() {
   );
 }
 
-/** The Amazon Operating Agreement disclosure phrase (m34-sources B4). NOT ACTIVE: shown only inside the inactive template. */
-export const ASSOCIATES_TEMPLATE_PHRASE = "As an Amazon Associate I earn from qualifying purchases.";
-
 export function AffiliatePage() {
   return (
     <Page title="Affiliate disclosure" lead="ValueScope does not currently participate in any affiliate programme.">
@@ -199,15 +193,7 @@ export function AffiliatePage() {
       <h2 id="rankings">Rankings are not for sale</h2>
       <p>Rankings are calculated only from label values. No payment, link or relationship affects which product ranks where.</p>
       <h2 id="future">If this changes</h2>
-      <p>Before any affiliate link appears, this page will be updated and a clear disclosure will appear next to the links themselves. <Legal /></p>
-      <section class="inactive-template" aria-labelledby="template-title" data-active="false">
-        <h3 id="template-title">Not active: to be used only after approval</h3>
-        <p class="muted">The text below is a template for a possible future disclosure. It does not apply today, and ValueScope is not an Amazon Associate.</p>
-        <blockquote class="template-text">
-          <p>{`Template (inactive): "${ASSOCIATES_TEMPLATE_PHRASE}"`}</p>
-        </blockquote>
-        <p class="hint"><Owner /> <Legal /> Use only after written approval, and confirm current programme wording and placement rules first.</p>
-      </section>
+      <p>Affiliate links and commissions are not active. Before any affiliate link appears, this page will be updated and a clear disclosure will appear next to the links themselves.</p>
     </Page>
   );
 }
@@ -217,7 +203,7 @@ export function NotFoundPage() {
     <article class="page prose">
       <h1 class="page-title" tabIndex={-1}>Page not found</h1>
       <p class="lead">We could not find that page.</p>
-      <p><Link href="/">Go to the home page</Link>, <Link href="/learn">browse the Learn guides</Link> or <Link href="/search">start a search</Link>.</p>
+      <p><Link href="/">Go to the home page</Link> or <Link href="/learn">browse the Learn guides</Link>.</p>
     </article>
   );
 }

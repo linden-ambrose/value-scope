@@ -44,29 +44,35 @@ describe("launch-date mechanism", () => {
 });
 
 describe("privacy contact retention (M38)", () => {
-  it("states the activated-state handling conditionally and keeps the inactive sentence", async () => {
+  it("states the state-independent contact handling in the present tense", async () => {
     const { text } = await page("/privacy");
-    expect(text).toContain("The contact form is currently switched off and nothing is sent.");
     for (const s of [
-      "When the contact form is switched on, your message will be delivered by Cloudflare's email service to the operator's Gmail mailbox.",
-      "The ValueScope website will store no message bodies.",
-      "A monthly clean-up will move conversations whose latest message is at least three calendar months old to the mailbox's Trash, so a conversation can stay in the active mailbox for up to about four months.",
-      "Gmail permanently deletes Trash after up to 30 days.",
+      "The form says on the Contact page whether it is available. While it is unavailable, nothing can be sent.",
+      "Cloudflare's email service delivers it to the operator's designated Gmail mailbox.",
+      "cleaned up automatically once a month",
+      "at least three calendar months have passed since its latest message",
+      "any reply, from you or from ValueScope, restarts that period",
+      "moved to the mailbox's Trash",
+      "up to about four months",
+      "about another 30 days",
       "Copies in Google's own backup systems are governed by Google's policies, and ValueScope does not control them.",
-      "Messages under a legal hold will be kept as long as legally necessary.",
-    ]) expect(text).toContain(s);
-    expect(text).not.toMatch(/clean-up (?:moves|runs|is running|is active)|(?:is|are) now delivered|then delete them/i);
-    expect(text).not.toContain("When the contact form is active");
+      "legal hold",
+      "excluded from the ordinary clean-up",
+      "A reply that Gmail does not group into its conversation is handled by hand",
+    ]) expect(text, s).toContain(s);
+    expect(text).not.toMatch(/currently switched off|not running yet|will be delivered|will store no message bodies|clean-up will move|When the contact form is (?:switched on|active)/i);
   });
-  it("shows 'Draft last revised' and not 'Last updated'", async () => {
+  it("shows no draft banner and no 'Last updated' on the privacy page", async () => {
     const { text } = await page("/privacy");
-    expect(text).toContain("Draft last revised");
+    expect(text).not.toMatch(/Draft last revised|editorial draft/i);
     expect(text).not.toContain("Last updated");
   });
-  it("keeps 1 owner and 8 legal markers across the trust pages", async () => {
-    let o = 0, l = 0;
-    for (const p of PATHS) { const r = await page(p); o += r.owner; l += r.legal; }
-    expect([o, l]).toEqual([1, 8]);
+  it("has no owner or legal review markers on any trust page", async () => {
+    for (const p of PATHS) {
+      const r = await page(p);
+      expect([r.owner, r.legal], p).toEqual([0, 0]);
+      expect(r.text, p).not.toMatch(/\[(OWNER|LEGAL) REVIEW\]/);
+    }
   });
 });
 
@@ -116,7 +122,7 @@ describe("terms, about, affiliate wording", () => {
       expectNoPrivateTokens(headText(), `${p} head`);
       expect(document.title.length, `${p} title`).toBeGreaterThan(0);
     }
-    expect((await page("/terms")).text).toContain("operated by an individual under the ValueScope name.");
+    expect((await page("/terms")).text).toContain("run by an individual under the ValueScope name.");
     expect((await page("/about")).main.querySelector("a[href='/contact']")).not.toBeNull();
   });
   const dist = join(import.meta.dirname, "../../dist");
@@ -127,7 +133,7 @@ describe("terms, about, affiliate wording", () => {
     expect(files.length).toBeGreaterThan(2);
     for (const f of files) expectNoPrivateTokens(readFileSync(f, "utf8"), f);
   });
-  it("terms carry C4-C7 wording, the L1 draft and no governing law", async () => {
+  it("terms carry C4-C7 wording, the L1 clause and no governing law", async () => {
     const { text } = await page("/terms");
     for (const s of [
       "is not a substitute for advice from a doctor, registered dietitian or other qualified health professional",
@@ -138,11 +144,13 @@ describe("terms, about, affiliate wording", () => {
     ]) expect(text).toContain(s);
     expect(text).not.toMatch(/as is|as available|governed by the laws|governing law|arbitrat|venue|exclusive jurisdiction|\$\s?\d|US\$/i);
   });
-  it("affiliate page has the C8 sentences and keeps the template inactive", async () => {
+  it("affiliate page has the C8 sentences and no Amazon Associate template", async () => {
     const { text, main } = await page("/affiliate-disclosure");
     expect(text).toContain("ValueScope does not take part in any affiliate program and earns nothing from links on this site.");
+    expect(text).toContain("Affiliate links and commissions are not active.");
     expect(text).toContain("Before any affiliate link appears, this page will be updated and a clear disclosure will appear next to the links themselves.");
-    expect(main.querySelector(".inactive-template")?.getAttribute("data-active")).toBe("false");
+    expect(main.querySelector(".inactive-template")).toBeNull();
+    expect(text).not.toMatch(/amazon associate/i);
   });
 });
 
@@ -154,17 +162,8 @@ describe("identity guards and marker counts", () => {
       expect(text, p).not.toMatch(/\b\d{5}(?:-\d{4})?\b/);
     }
   });
-  it("remaining OWNER / LEGAL markers", async () => {
-    const counts: Record<string, [number, number]> = {};
-    for (const p of PATHS) { const r = await page(p); counts[p] = [r.owner, r.legal]; }
-    expect(counts).toEqual({
-      "/about": [0, 0],
-      "/privacy": [0, 2],
-      "/terms": [0, 4],
-      "/contact": [0, 0],
-      "/affiliate-disclosure": [1, 2],
-      "/methodology": [0, 0],
-    });
+  it("no OWNER / LEGAL markers remain on any trust page", async () => {
+    for (const p of PATHS) { const r = await page(p); expect([r.owner, r.legal], p).toEqual([0, 0]); }
   });
 });
 
@@ -196,11 +195,11 @@ describe("article corrections (M37)", () => {
       expect(text, a.slug).toContain(`Last revised ${longDate(a.updated)}`);
     }
   });
-  it("the Learn index and trust pages still show the draft banner", async () => {
+  it("the Learn index and trust pages show no draft banner", async () => {
     for (const p of ["/learn", ...PATHS]) {
       const { main, text } = await page(p);
-      expect(main.querySelector(".draft-status"), p).not.toBeNull();
-      expect(text, p).toContain("Editorial draft, pending owner review");
+      expect(main.querySelector(".draft-status"), p).toBeNull();
+      expect(text, p).not.toMatch(/Editorial draft|pending owner review|Draft last revised/i);
     }
   });
 });
@@ -316,9 +315,10 @@ describe("M42 privacy accuracy", () => {
     ]) expect(text, s).toContain(s);
     expect(text).not.toMatch(/updated only when|kept only in this browser|stays empty/i);
   });
-  it("describes contact delivery and the clean-up as inactive, and promises no response deadline", async () => {
+  it("describes contact delivery and the clean-up in the present tense, and promises no response deadline", async () => {
     const { text } = await page("/privacy");
-    expect(text).toContain("The mailbox clean-up described below is not running yet either.");
+    expect(text).toContain("Contact messages in that mailbox are cleaned up automatically once a month.");
+    expect(text).not.toContain("not running yet");
     expect(text).toContain("You can ask to access, correct or delete information we hold about you");
     expect(text).toContain("We will handle such requests as required by applicable law.");
     expect(text).not.toMatch(/within (a )?(reasonable time|\d+ (days|weeks))|respond within/i);

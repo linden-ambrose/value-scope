@@ -7,18 +7,18 @@ import { getArticle, type Article } from "../learn/index";
 
 export const CANONICAL_ORIGIN = SITE_ORIGIN;
 export const SITE_NAME = "ValueScope";
-export const ARTICLE_AUTHOR = "ValueScope editorial (draft)";
+export const ARTICLE_AUTHOR = "ValueScope";
 
 export const ROUTE_META: Readonly<Record<RouteName, { readonly title: string; readonly description: string }>> = {
-  home: { title: "ValueScope: compare nutrient ratios from product labels", description: "Rank products by any nutrient ratio, such as magnesium per sodium or EPA per DHA, using values read from Nutrition Facts labels." },
-  search: { title: "Search and rank by nutrient ratio | ValueScope", description: "Search products and rank them by a nutrient ratio you choose, with every value's label source and limits shown." },
+  home: { title: "ValueScope: reading labels and nutrient ratios", description: "An independently operated educational website about Nutrition Facts and Supplement Facts labels and nutrient ratios. Product rankings are being developed." },
+  search: { title: "Search and rank by nutrient ratio | ValueScope", description: "Product search and rankings by nutrient ratio are being developed and are not available yet." },
   product: { title: "Product label details | ValueScope", description: "Label-derived nutrients for one product, grouped and searchable, with provenance and warnings." },
-  compare: { title: "Compare products | ValueScope", description: "Compare up to four products from one search side by side, with basis differences flagged." },
+  compare: { title: "Compare products | ValueScope", description: "Side-by-side product comparison is being developed and is not available yet." },
   learn: { title: "Learn: reading labels and nutrient ratios | ValueScope", description: "Plain-language guides to Nutrition and Supplement Facts labels, serving sizes, units, missing data and how nutrient ratios work." },
-  about: { title: "About | ValueScope", description: "What ValueScope is, what it does today and what it does not do yet." },
+  about: { title: "About | ValueScope", description: "What ValueScope is, what it offers today and what is being developed." },
   methodology: { title: "Methodology | ValueScope", description: "Label-first eligibility, OCR uncertainty, serving bases, missing data, ranking reasons and the limits of ValueScope rankings." },
   privacy: { title: "Privacy | ValueScope", description: "What ValueScope stores, what stays in your browser and what is never collected." },
-  terms: { title: "Terms of use | ValueScope", description: "Draft terms for using ValueScope, an informational nutrient-ratio comparison tool." },
+  terms: { title: "Terms of use | ValueScope", description: "Terms for using ValueScope, an independently operated educational website about labels and nutrient ratios." },
   contact: { title: "Contact | ValueScope", description: "How to reach ValueScope about corrections or questions, and what to include when reporting a misread label." },
   affiliate: { title: "Affiliate disclosure | ValueScope", description: "ValueScope does not currently take part in any affiliate programme. How links work today and what would change first." },
   article: { title: "Learn | ValueScope", description: "A ValueScope Learn article." },

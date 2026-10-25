@@ -13,7 +13,7 @@ const EMAIL_RE = /^[^\s@,;<>]+@[^\s@,;<>.]+(\.[^\s@,;<>.]+)+$/;
 const CONTROL_RE = /[\u0000-\u0008\u000b-\u001f\u007f]/;
 const CRLF_RE = /[\r\n]/;
 
-export const CONTACT_UNAVAILABLE = "The contact form is not available yet. Messages cannot be sent from this site at the moment.";
+export const CONTACT_UNAVAILABLE = "The contact form is not available at the moment, so messages cannot be sent from this site.";
 export const CONTACT_SENT = "Message sent. Thank you. Any reply will go to the email address you gave.";
 
 type Field = "name" | "email" | "subject" | "message";

@@ -100,8 +100,8 @@ Sources were read on 2026-10-20/21 at developers.cloudflare.com: `/email-service
      original".
    - The Email Routing summary may show Worker sends as "dropped" even when they were delivered; Gmail is the source of
      truth.
-7. **Gmail retention** (`docs/m38-gmail-retention.md`): labels and filter, then `inspectDryRun`, one manual run, then
-   the monthly trigger. This is required before the Privacy page's contact wording moves to the present tense.
+7. **Gmail retention** (`docs/m38-gmail-retention.md`): done and owner-confirmed by 2026-10-22 (labels, filter, dry
+   run, first live run with 0 threads trashed, monthly trigger). The first scheduled run still needs checking.
 8. **Privacy wording:** keep the "switched off" and "not running yet" sentences until steps 6 and 7 are verified.
    Changing them is a separate milestone with the `[LEGAL REVIEW]` markers kept.
 
